@@ -110,11 +110,23 @@ function createOrRepairDatabase(dbPath: string) {
       database.exec(`CREATE TABLE IF NOT EXISTS bots (
           id TEXT PRIMARY KEY,
           owner_id TEXT,
+          project_id TEXT,
           name TEXT,
           language TEXT,
           entryPoint TEXT,
           code BLOB,
           status TEXT DEFAULT 'stopped'
+      )`);
+      try { database.exec(`ALTER TABLE bots ADD COLUMN project_id TEXT;`); } catch (_) {}
+
+      database.exec(`CREATE TABLE IF NOT EXISTS projects (
+          id TEXT PRIMARY KEY,
+          owner_id TEXT NOT NULL,
+          owner_email TEXT,
+          name TEXT NOT NULL,
+          description TEXT DEFAULT '',
+          created_at TEXT,
+          updated_at TEXT
       )`);
 
       database.exec(`CREATE TABLE IF NOT EXISTS bot_logs (
@@ -251,6 +263,24 @@ function createOrRepairDatabase(dbPath: string) {
           created_at TEXT
       )`);
 
+      database.exec(`CREATE TABLE IF NOT EXISTS websites (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          user_email TEXT,
+          name TEXT NOT NULL,
+          subdomain TEXT UNIQUE NOT NULL,
+          status TEXT DEFAULT 'active',
+          framework TEXT DEFAULT 'static',
+          entry_file TEXT DEFAULT 'index.html',
+          web_root TEXT DEFAULT '.',
+          project_id TEXT,
+          custom_domain TEXT,
+          created_at TEXT,
+          updated_at TEXT
+      )`);
+      try { database.exec(`ALTER TABLE websites ADD COLUMN web_root TEXT DEFAULT '.'`); } catch (_) {}
+      try { database.exec(`ALTER TABLE websites ADD COLUMN project_id TEXT`); } catch (_) {}
+
       database.exec(`
         CREATE TABLE IF NOT EXISTS load_balancer_config (
             key TEXT PRIMARY KEY,
@@ -277,6 +307,19 @@ function createOrRepairDatabase(dbPath: string) {
             rating INTEGER,
             comment TEXT,
             createdAt TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS botly_user_memory (
+            userId TEXT PRIMARY KEY,
+            preferredStack TEXT DEFAULT '',
+            preferredLanguage TEXT DEFAULT 'uz-new',
+            experienceLevel TEXT DEFAULT 'auto',
+            responseStyle TEXT DEFAULT 'balanced',
+            projectTypes TEXT DEFAULT '[]',
+            recentTopics TEXT DEFAULT '[]',
+            customNotes TEXT DEFAULT '',
+            interactionCount INTEGER DEFAULT 0,
+            updatedAt TEXT
         );
       `);
 
@@ -782,7 +825,12 @@ const pythonPkgMap: Record<string, string> = {
   'pydantic': 'pydantic',
   'apscheduler': 'APScheduler',
   'jinja2': 'Jinja2',
-  'openai': 'openai'
+  'openai': 'openai',
+  'pytgcalls': 'py-tgcalls',
+  'py_tgcalls': 'py-tgcalls',
+  'ntgcalls': 'ntgcalls',
+  'edge_tts': 'edge-tts',
+  'google': 'google-genai'
 };
 
 function isLocalPythonModule(botDir: string, modName: string): boolean {
@@ -1003,6 +1051,18 @@ function sanitizeRequirementsTxt(botDir: string, reqPath: string): string[] {
         line = 'pyTelegramBotAPI';
       }
 
+      // Fix legacy unresolvable pytgcalls -> modern py-tgcalls==2.1.0
+      if (line.toLowerCase() === 'pytgcalls' || line.toLowerCase().startsWith('pytgcalls==') || line.toLowerCase().startsWith('pytgcalls>=')) {
+        line = 'py-tgcalls==2.1.0';
+      } else if (line.toLowerCase() === 'py-tgcalls' || line.toLowerCase().startsWith('py-tgcalls>=')) {
+        line = 'py-tgcalls==2.1.0';
+      }
+
+      // Fix google / google.genai -> google-genai
+      if (line.toLowerCase() === 'google' || line.toLowerCase() === 'google.genai') {
+        line = 'google-genai';
+      }
+
       const pkgName = line.split(/[=<>!~;@\s]/)[0].trim();
       if (!pkgName) continue;
       if (isLocalPythonModule(botDir, pkgName)) {
@@ -1079,6 +1139,13 @@ function autoRepairPythonFiles(botDir: string, pyFiles: string[]) {
           }
           modified = true;
         }
+      }
+
+      // 4. Backward-compatibility for pytgcalls legacy imports (AudioPiped, InputStream, etc. from v0.x/v1.x)
+      if (content.includes('from pytgcalls.types import') || content.includes('from pytgcalls.types.input_stream import')) {
+        const shim = `\n# CloudBot Auto-compatibility shim for pytgcalls types\ntry:\n    import pytgcalls.types as _pg_types\n    if not hasattr(_pg_types, 'AudioPiped'):\n        setattr(_pg_types, 'AudioPiped', getattr(_pg_types, 'MediaStream', object))\n    if not hasattr(_pg_types, 'StreamStatus'):\n        setattr(_pg_types, 'StreamStatus', object)\n    import sys, types\n    if 'pytgcalls.types.input_stream' not in sys.modules:\n        _is_mod = types.ModuleType('pytgcalls.types.input_stream')\n        _is_mod.InputStream = getattr(_pg_types, 'MediaStream', object)\n        _is_mod.InputAudioStream = getattr(_pg_types, 'MediaStream', object)\n        sys.modules['pytgcalls.types.input_stream'] = _is_mod\nexcept Exception:\n    pass\n`;
+        content = shim + content;
+        modified = true;
       }
 
       if (modified) {
@@ -1610,27 +1677,8 @@ async function startBot(botId: string) {
                     }
                 }
                 
-                const createdAtStr = botData?.createdAt;
-                if (createdAtStr) {
-                    const createdDate = new Date(createdAtStr);
-                    const now = new Date();
-                    const diffMonths = (now.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24 * 30.44);
-                    
-                    if (plan === 'free' && diffMonths >= 2) {
-                        addBotLog(botId, 'system', "❌ Bepul tarif bo'yicha bot muddati tugagan (2 oy). Davom etish uchun Pro yoki VIP tarifiga o'ting.");
-                        db.prepare('UPDATE bots SET status = ? WHERE id = ?').run('stopped', botId);
-                        updateFirestoreBotMetadata(botId, { status: 'stopped' });
-                        startingBots.delete(botId);
-                        return;
-                    }
-                    if (plan === 'pro' && diffMonths >= 10) {
-                        addBotLog(botId, 'system', "❌ Pro tarif bo'yicha bot muddati tugagan (10 oy). Davom etish uchun VIP tarifiga o'ting.");
-                        db.prepare('UPDATE bots SET status = ? WHERE id = ?').run('stopped', botId);
-                        updateFirestoreBotMetadata(botId, { status: 'stopped' });
-                        startingBots.delete(botId);
-                        return;
-                    }
-                }
+                // Free plans do not expire on a 2-month timer; PRO/VIP auto-downgrades after 31 days via subscription check.
+                void botData;
             }
         } catch (e) {
             handleFirestoreError(e, `bot expiration check for ${botId}`);
@@ -1960,31 +2008,44 @@ async function startBot(botId: string) {
                         addBotLog(botId, 'deploy', `⚙️ Pip topilmadi, pip yuklanmoqda...`);
                         execSync(`curl -sSL https://bootstrap.pypa.io/get-pip.py | ${pyBin} - --break-system-packages`, { timeout: 60000, stdio: 'ignore', env: childEnv });
                     }
-                    execSync(`${pyBin} -m pip install --break-system-packages --no-cache-dir -r requirements.txt`, { cwd: botDir, timeout: 120000, encoding: 'utf8', env: childEnv });
-                    addBotLog(botId, 'deploy', `✅ Python kutubxonalari muvaffaqiyatli o'rnatildi.`);
+                    try {
+                        execSync(`${pyBin} -m pip install --break-system-packages --no-cache-dir -r requirements.txt`, { cwd: botDir, timeout: 120000, encoding: 'utf8', env: childEnv });
+                        addBotLog(botId, 'deploy', `✅ Python kutubxonalari muvaffaqiyatli o'rnatildi.`);
+                    } catch (batchErr: any) {
+                        const batchMsg = (batchErr.stderr || batchErr.stdout || batchErr.message || '').toString();
+                        addBotLog(botId, 'deploy', `⚠️ requirements.txt da to'qnashuv aniqlandi, modullar alohida o'rnatilmoqda...`);
+                        
+                        // Fallback: install packages one by one so one problematic package doesn't block others (like google-genai, pyrogram, edge-tts)
+                        const installed: string[] = [];
+                        const failed: string[] = [];
+                        for (const req of validReqs) {
+                            try {
+                                const cleanReq = req.trim();
+                                if (!cleanReq || cleanReq.startsWith('#')) continue;
+                                execSync(`${pyBin} -m pip install --break-system-packages --no-cache-dir "${cleanReq}"`, { cwd: botDir, timeout: 60000, encoding: 'utf8', env: childEnv });
+                                installed.push(cleanReq);
+                            } catch (singleErr: any) {
+                                // If pytgcalls fails, try py-tgcalls
+                                if (req.toLowerCase().includes('pytgcalls')) {
+                                    try {
+                                        execSync(`${pyBin} -m pip install --break-system-packages --no-cache-dir py-tgcalls`, { cwd: botDir, timeout: 60000, encoding: 'utf8', env: childEnv });
+                                        installed.push('py-tgcalls');
+                                        continue;
+                                    } catch {}
+                                }
+                                failed.push(req);
+                            }
+                        }
+                        if (installed.length > 0) {
+                            addBotLog(botId, 'deploy', `✅ O'rnatilgan paketlar: ${installed.join(', ')}`);
+                        }
+                        if (failed.length > 0) {
+                            addBotLog(botId, 'deploy', `⚠️ O'rnatib bo'lmagan paketlar: ${failed.join(', ')}`);
+                        }
+                    }
                 } catch (pipErr: any) {
                     const errMsg = (pipErr.stderr || pipErr.stdout || pipErr.message || '').toString();
-                    
-                    // Check if a specific local module was erroneously attempted
-                    const match = errMsg.match(/No matching distribution found for ([a-zA-Z0-9_\-.]+)/i) || 
-                                  errMsg.match(/Could not find a version that satisfies the requirement ([a-zA-Z0-9_\-.]+)/i);
-                    
-                    if (match && match[1]) {
-                        const badPkg = match[1].trim();
-                        addBotLog(botId, 'deploy', `ℹ️ '${badPkg}' PyPI da mavjud emas (mahalliy fayl yoki modul). requirements.txt dan olib tashlandi.`);
-                        const currentReqs = fs.readFileSync(reqPath, 'utf8').split('\n');
-                        const filteredReqs = currentReqs.filter(l => !l.trim().toLowerCase().startsWith(badPkg.toLowerCase()));
-                        fs.writeFileSync(reqPath, filteredReqs.join('\n'));
-                        
-                        if (filteredReqs.filter(l => l.trim()).length > 0) {
-                            try {
-                                execSync(`${pyBin} -m pip install --break-system-packages --no-cache-dir -r requirements.txt`, { cwd: botDir, timeout: 120000, encoding: 'utf8', env: childEnv });
-                                addBotLog(botId, 'deploy', `✅ Asosiy tashqi kutubxonalar muvaffaqiyatli o'rnatildi.`);
-                            } catch (retryErr: any) {}
-                        }
-                    } else {
-                        addBotLog(botId, 'deploy', `⚠️ Pip install ogohlantirish: ${errMsg.slice(0, 300)}`);
-                    }
+                    addBotLog(botId, 'deploy', `⚠️ Pip install ogohlantirish: ${errMsg.slice(0, 300)}`);
                 }
             }
         }
@@ -2579,16 +2640,11 @@ async function callGeminiContentWithFallback(params: {
     preferredModel?: string;
 }): Promise<{ text?: string }> {
     const defaultModels = [
-        "gemini-3.7-flash",
-        "gemini-flash-latest",
-        "gemini-3.5-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-3.6-flash",
-        "gemini-flash-lite-latest",
-        "gemini-2.5-flash"
+        "gemini-helium",
+        "gemini-3.5-flash-lite"
     ];
 
-    const preferred = params.preferredModel || "gemini-3.7-flash";
+    const preferred = params.preferredModel || "gemini-helium";
     const modelsToTry = [
         preferred,
         ...defaultModels.filter(m => m !== preferred)
@@ -2733,6 +2789,98 @@ async function authenticateAppOrAdmin(req: express.Request): Promise<{ authorize
   };
 }
 
+// HTML-aware new Uzbek Latin alphabet converter for outgoing Telegram messages
+function toNewUzbekAlphabetTelegramHtml(input: string, parseMode: string = 'HTML'): string {
+  if (!input || typeof input !== 'string') return input;
+
+  const convertPlain = (segment: string): string => {
+    if (!/(sh|ch|[og]['\u02BB\u02BC\u2018\u2019`])/i.test(segment)) return segment;
+    const protectedSpanRe =
+      /(https?:\/\/[^\s<>"')]+|t\.me\/[^\s<>"')]+|www\.[^\s<>"')]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|@[A-Za-z0-9_]{2,}|\/[A-Za-z0-9_-]+|\b[A-Za-z0-9_-]+\.(?:zip|html?|css|js|jsx|ts|tsx|py|go|rs|rb|php|json|svg|png|jpe?g|webp|ico|env|md|txt|sql|db|xml|yaml|yml|toml|lock|log|pdf)\b)/gi;
+    const protectedWords = new Set([
+      'dashboard', 'refresh', 'cash', 'cache', 'search', 'check', 'checked', 'checkbox',
+      'choose', 'choice', 'branch', 'switch', 'launch', 'flash', 'rich', 'watch', 'tech',
+      'technical', 'technology', 'python', 'chrome', 'github', 'gitlab', 'bitbucket',
+      'touch', 'match', 'fetch', 'patch', 'batch', 'hash', 'mesh', 'auth', 'oauth', 'path',
+      'show', 'shown', 'shell', 'bash', 'powershell', 'ssh', 'shadcn', 'shadow', 'short',
+      'shorts', 'shortcut', 'shrink', 'share', 'shared', 'schema', 'scheme', 'archive',
+      'architecture', 'merchant', 'channel', 'chart', 'chunk', 'char', 'change', 'charge',
+      'chatbot', 'chatgpt', 'child', 'children', 'chip', 'crash', 'csharp', 'apache',
+      'sheet', 'shield', 'shift', 'shop', 'shopify', 'ship', 'push', 'publish', 'finish',
+      'english', 'french', 'german', 'spanish', 'polish', 'turkish', 'russian', 'trash',
+      'dash', 'slash', 'screenshot', 'webhook', 'websocket', 'localhost', 'machine',
+      'research', 'schedule', 'school', 'science', 'scratch', 'scroll', 'sketch', 'smooth',
+      'snapshot', 'speech', 'stretch', 'chat', 'chats',
+    ]);
+    const protectedPrefixes = [
+      'dashboard', 'github', 'gitlab', 'chatgpt', 'chatbot', 'websocket', 'webhook',
+      'localhost', 'powershell', 'screenshot', 'python', 'chrome', 'refresh', 'search',
+      'archive', 'merchant', 'channel', 'schema', 'shadow', 'publish', 'oauth', 'schedule',
+    ];
+    const apostropheClass = `['\u02BB\u02BC\u2018\u2019\`]`;
+    const convertLetters = (s: string) =>
+      s
+        .replace(new RegExp(`([Oo])${apostropheClass}(?=[A-Za-z\u00C0-\u024F\u1E20\u1E21])`, 'g'), (_, c: string) => (c === 'O' ? '\u014C' : '\u014D'))
+        .replace(new RegExp(`([Gg])${apostropheClass}(?=[A-Za-z\u00C0-\u024F\u1E20\u1E21])`, 'g'), (_, c: string) => (c === 'G' ? '\u1E20' : '\u1E21'))
+        .replace(/SH/g, '\u015E').replace(/Sh/g, '\u015E').replace(/sH/g, '\u015F').replace(/sh/g, '\u015F')
+        .replace(/CH/g, '\u00C7').replace(/Ch/g, '\u00C7').replace(/cH/g, '\u00E7').replace(/ch/g, '\u00E7');
+
+    const convertWord = (word: string): string => {
+      if (word.includes('_') || /[a-z][A-Z]/.test(word) || /[A-Za-z]\d|\d[A-Za-z]/.test(word)) return word;
+      const lower = word.toLowerCase();
+      if (protectedWords.has(lower)) return word;
+      for (const prefix of protectedPrefixes) {
+        if (lower.startsWith(prefix)) {
+          const rest = word.slice(prefix.length);
+          if (!rest) return word;
+          return word.slice(0, prefix.length) + convertLetters(rest);
+        }
+      }
+      return convertLetters(word);
+    };
+
+    const parts = segment.split(protectedSpanRe);
+    for (let i = 0; i < parts.length; i++) {
+      if (i % 2 === 0 && parts[i]) {
+        parts[i] = parts[i].replace(
+          new RegExp(`[A-Za-z\u00C0-\u024F\u1E20\u1E21]+(?:${apostropheClass}[A-Za-z\u00C0-\u024F\u1E20\u1E21]*)*`, 'g'),
+          convertWord
+        );
+      }
+    }
+    return parts.join('');
+  };
+
+  if (parseMode !== 'HTML') return convertPlain(input);
+
+  // Skip HTML tags, <code>...</code>, <pre>...</pre> blocks, and HTML entities
+  const htmlSplitRe = /(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<[^>]+>|&[a-zA-Z0-9#]+;)/gi;
+  const segments = input.split(htmlSplitRe);
+  for (let i = 0; i < segments.length; i++) {
+    if (i % 2 === 0 && segments[i]) {
+      segments[i] = convertPlain(segments[i]);
+    }
+  }
+  return segments.join('');
+}
+
+function transliterateReplyMarkup(replyMarkup: any): any {
+  if (!replyMarkup || typeof replyMarkup !== 'object') return replyMarkup;
+  if (!Array.isArray(replyMarkup.inline_keyboard)) return replyMarkup;
+  return {
+    ...replyMarkup,
+    inline_keyboard: replyMarkup.inline_keyboard.map((row: any) =>
+      Array.isArray(row)
+        ? row.map((btn: any) =>
+            btn && typeof btn.text === 'string'
+              ? { ...btn, text: toNewUzbekAlphabetTelegramHtml(btn.text, 'PLAIN') }
+              : btn
+          )
+        : row
+    ),
+  };
+}
+
 async function sendTelegramMessage(
   botToken: string, 
   chatId: number | string, 
@@ -2743,9 +2891,11 @@ async function sendTelegramMessage(
 ) {
   if (!botToken || !chatId || !text) return;
   const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
+  const convertedText = toNewUzbekAlphabetTelegramHtml(text, parseMode);
+  const convertedMarkup = transliterateReplyMarkup(replyMarkup);
   
   const chunks: string[] = [];
-  let remaining = text;
+  let remaining = convertedText;
   while (remaining.length > 4000) {
     let splitIdx = remaining.lastIndexOf('\n', 4000);
     if (splitIdx === -1) splitIdx = 4000;
@@ -2766,8 +2916,8 @@ async function sendTelegramMessage(
       if (businessConnectionId) {
         payload.business_connection_id = businessConnectionId;
       }
-      if (isLast && replyMarkup) {
-        payload.reply_markup = replyMarkup;
+      if (isLast && convertedMarkup) {
+        payload.reply_markup = convertedMarkup;
       }
 
       const resp = await fetch(url, {
@@ -2783,8 +2933,8 @@ async function sendTelegramMessage(
         if (businessConnectionId) {
           fallbackPayload.business_connection_id = businessConnectionId;
         }
-        if (isLast && replyMarkup) {
-          fallbackPayload.reply_markup = replyMarkup;
+        if (isLast && convertedMarkup) {
+          fallbackPayload.reply_markup = convertedMarkup;
         }
         await fetch(url, {
           method: 'POST',
@@ -2883,39 +3033,39 @@ const TELEGRAM_STARS_PLANS: Record<string, {
   desc: string;
 }> = {
   'pro_30d': {
-    name: "CloudBot PRO (1 oy)",
+    name: "CloudBot PRO (31 kun)",
     plan: 'pro',
-    days: 30,
+    days: 31,
     stars: 150,
-    desc: "10 ta bot, 24/7 barqaror monitoring, 145 Botly AI tokeni, yuqori xotira va CPU resurslari."
+    desc: "10 ta servis (bot yoki web sayt), 5 ta loyiha, 145 Botly AI tokeni/kuniga, 06:30–22:35 ish vaqti."
   },
   'pro_90d': {
     name: "CloudBot PRO (3 oy - Tejovchi)",
     plan: 'pro',
     days: 90,
     stars: 400,
-    desc: "10 ta bot, 3 oylik kafolatlangan barqaror hosting, 145 Botly AI tokeni."
+    desc: "10 ta servis (bot yoki web sayt), 5 ta loyiha, 3 oylik barqaror hosting, 145 Botly AI tokeni/kuniga."
   },
   'vip_30d': {
-    name: "CloudBot VIP (1 oy)",
+    name: "CloudBot VIP (31 kun)",
     plan: 'vip',
-    days: 30,
+    days: 31,
     stars: 350,
-    desc: "30 ta bot, cheksiz loglar, 500 Botly AI tokeni, shaxsiy 24/7 yordamchi va eng yuqori server kuchi."
+    desc: "30 ta servis (bot yoki web sayt), 15 ta loyiha, 500 Botly AI tokeni/kuniga, 04:00–00:00 ish vaqti."
   },
   'vip_90d': {
     name: "CloudBot VIP (3 oy - Elita)",
     plan: 'vip',
     days: 90,
     stars: 950,
-    desc: "30 ta bot, 3 oylik VIP boshqaruv, 500 Botly AI tokeni, maksimal ustuvorlik."
+    desc: "30 ta servis (bot yoki web sayt), 15 ta loyiha, 3 oylik VIP boshqaruv, 500 Botly AI tokeni/kuniga."
   },
   'trial_7d': {
     name: "CloudBot PRO Sinov (7 kun)",
     plan: 'pro',
     days: 7,
     stars: 50,
-    desc: "7 kunlik to'liq PRO imkoniyatlari: 10 ta bot, 24/7 ish tartibi va yuqori tezlik."
+    desc: "7 kunlik to'liq PRO imkoniyatlari: 10 ta servis (bot yoki web sayt), 5 ta loyiha va yuqori tezlik."
   }
 };
 
@@ -2971,17 +3121,17 @@ To'lov to'g'ridan-to'g'ri Telegram hisobingizdan yechiladi va obunangiz darhol o
 
 📦 <b>Mavjud Stars paketlari:</b>
 
-🔹 <b>PRO (1 oy)</b> — <b>150 ⭐️ Stars</b>
-   • 10 ta bot, 24/7 monitoring, 145 Botly AI tokeni
+🔹 <b>PRO (31 kun)</b> — <b>150 ⭐️ Stars</b>
+   • 10 ta servis (bot yoki web sayt), 5 ta loyiha, 145 Botly AI tokeni/kuniga
 
 🔹 <b>PRO (3 oy)</b> — <b>400 ⭐️ Stars</b> <i>(50 Stars tejaladi!)</i>
-   • 10 ta bot, 3 oylik kafolatlangan barqaror hosting
+   • 10 ta servis (bot yoki web sayt), 5 ta loyiha, 3 oylik hosting
 
-👑 <b>VIP (1 oy)</b> — <b>350 ⭐️ Stars</b>
-   • 30 ta bot, cheksiz loglar, 500 Botly AI tokeni
+👑 <b>VIP (31 kun)</b> — <b>350 ⭐️ Stars</b>
+   • 30 ta servis (bot yoki web sayt), 15 ta loyiha, 500 Botly AI tokeni/kuniga
 
 👑 <b>VIP (3 oy)</b> — <b>950 ⭐️ Stars</b> <i>(100 Stars tejaladi!)</i>
-   • 30 ta bot, VIP resurslar va maksimal ustuvorlik
+   • 30 ta servis (bot yoki web sayt), 15 ta loyiha, VIP ustuvorlik
 
 ⚡️ <b>PRO Sinov (7 kun)</b> — <b>50 ⭐️ Stars</b>
    • 7 kunlik PRO imkoniyatlari bilan sinab ko'rish
@@ -3020,27 +3170,25 @@ async function sendTelegramTariffsInfo(botToken: string, chatId: number | string
 📋 <b>CloudBot.uz Platformasi Tariflari</b>
 
 1️⃣ <b>BEPUL (Free)</b>
-• Botlar soni: 2 ta
-• Amal qilish muddati: 2 oy
+• Servislar soni: jami 2 ta servis (bot yoki web sayt)
+• 1 loyiha ichidagi har 1 bot yoki web sayt = 1 servis
+• Amal qilish muddati: Muddatsiz (limit doirasida)
 • Server ishlash vaqti: 07:25 – 21:00 (O'zbekiston vaqti)
 • 45 ta Botly AI tokeni/kuniga
-• Standart resurslar va avtomatik monitoring
 
-2️⃣ <b>PRO ($20/oy yoki 150 Stars)</b>
-• Botlar soni: 10 ta
-• Amal qilish muddati: 10 oy
+2️⃣ <b>PRO ($20/31 kun yoki 150 Stars)</b>
+• Servislar soni: 10 tagacha servis (5 ta loyiha, har birida 2 ta servis)
+• Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
 • Server ishlash vaqti: 06:30 – 22:35 (O'zbekiston vaqti)
 • 145 ta Botly AI tokeni/kuniga
-• Avtomatik qayta tiklanish (Auto-restart)
-• CPU va RAM resurslari ustuvorligi
+• Web Hosting, GitHub import va .env muhit sirlari
 
-3️⃣ <b>VIP ($35/oy yoki 350 Stars)</b>
-• Botlar soni: 30 ta
-• Amal qilish muddati: Cheksiz muddat
+3️⃣ <b>VIP ($35/31 kun yoki 350 Stars)</b>
+• Servislar soni: 30 tagacha servis (15 ta loyiha, har birida 2 ta servis)
+• Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
 • Server ishlash vaqti: 04:00 – 00:00 (yarim kecha)
 • 500 ta Botly AI tokeni/kuniga
-• Shaxsiy 24/7 yordamchi va VIP resurslar
-• Eng yuqori server kuchi va tezligi
+• Shaxsiy Telegram yordamchi va maksimal ustuvorlik
 
 <i>⭐️ Telegram Stars orqali xarid qilish uchun quyidagi tugmani bosing:</i>
 `.trim();
@@ -3079,7 +3227,7 @@ async function sendTelegramUserProfile(botToken: string, chatId: number | string
   if (
     String(chatId) === '8453381252' ||
     String(fromUser?.id) === '8453381252' ||
-    (fromUser?.username && fromUser.username.toLowerCase().includes('shoh_deweloper')) ||
+    (fromUser?.username && (fromUser.username.toLowerCase().includes('i_shohjahon') || fromUser.username.toLowerCase().includes('shoh_deweloper'))) ||
     (linkedEmail && linkedEmail.toLowerCase() === 'ismoilovshohjahon750@gmail.com') ||
     linkedUserId === 'xTfDiBqv28YWG2MjTnyzDZeFTRm1'
   ) {
@@ -3345,7 +3493,7 @@ function buildTelegramSupportPrompt(chatId: number | string, fromUser: any = {})
       String(fromId) === String(adminId) ||
       String(chatId) === '8453381252' ||
       String(fromId) === '8453381252' ||
-      (username && username.toLowerCase().includes('shoh_deweloper'))
+      (username && (username.toLowerCase().includes('i_shohjahon') || username.toLowerCase().includes('shoh_deweloper')))
     ) {
       isAdmin = true;
     }
@@ -3443,7 +3591,7 @@ function buildTelegramSupportPrompt(chatId: number | string, fromUser: any = {})
   if (isAdmin) {
     interlocutorSection = `
 ⭐️ SUHBATDOSH — PLATFORMA ASOSCHISI VA BOSH ADMINISTRATORI:
-- Ismi: Ismoilov Shohjahon (@shoh_deweloper, Chat ID: ${chatId})
+- Ismi: Ismoilov Shohjahon (@I_Shohjahon, Chat ID: ${chatId})
 - Email: ${linkedEmail || 'ismoilovshohjahon750@gmail.com'}
 - Maqomi: CloudBot.uz asoschisi va loyiha egasi (Owner / SuperAdmin)
 - Obuna / Tarifi: VIP (Cheksiz muddat, Umrbod VIP obunada)
@@ -3485,38 +3633,35 @@ Siz faqat va faqat HAQIQIY, BAZADA MAVJUD REAL FAKTLAR asosida javob berasiz.
 ${interlocutorSection}
 
 📊 PLATFORMANING REAL JONLI STATISTIKASI:
-- Platforma: CloudBot.uz — Telegram va Discord botlar uchun 24/7 Cloud Hosting
-- Kompaniya / Tashkilot: SAM Corp (agar foydalanuvchi kompaniya nomi, korxona yoki qaysi kompaniyaga tegishli ekanligini so'rasa: "SAM Corp" deb ayting)
-- Asoschisi va dasturchi: Ismoilov Shohjahon (@shoh_deweloper, ismoilovshohjahon750@gmail.com)
+- Platforma: CloudBot.uz — Telegram va Discord botlari, statik web saytlar va full-stack backend xizmatlari uchun Cloud Hosting
+- Yaratuvchi kompaniya / Tashkilot: **SAM Corp** (CloudBot.uz va Botly AI aynan SAM Corp tomonidan yaratilgan! Agar kim yaratgan yoki qaysi kompaniya deb so'ralsa, "SAM Corp" deb faxr bilan aniq javob bering)
+- Asoschisi va dasturchi: Ismoilov Şohjahon (@I_Shohjahon, ismoilovshohjahon750@gmail.com)
 - Ro'yxatdan o'tgan foydalanuvchilar: ${totalUsers} ta
 - Joylashtirilgan jami botlar: ${totalBots} ta (Ayni paytda faol ishlayotgani: ${runningBots} ta)
 - O'zbekiston joriy vaqti: ${uzbTime.timeStr} (Asia/Tashkent)
-- Qo'llab-quvvatlanadigan dasturlash tillari: Python (aiogram, telebot, python-telegram-bot), Node.js (telegraf, grammy, discord.js), Go, Rust, Ruby, PHP.
+- Qo'llab-quvvatlanadigan texnologiyalar: Botlar uchun Python (aiogram, telebot, python-telegram-bot), Node.js (telegraf, grammy, discord.js), Go, Rust, Ruby, PHP; Web Hosting uchun HTML/CSS/JS, React, Vite, Vue hamda REST API backend (Express, FastAPI, Flask, SQLite/PostgreSQL).
 
 💰 HAQIQIY TARIFLAR:
 1. BEPUL (Free):
    • Narxi: $0
-   • 2 tagacha bot
-   • 2 oy davomida xizmat
+   • Jami 2 ta servis (bot yoki web sayt — 1 ta loyihadagi 1 bot yoki web sayt = 1 servis). Limit tugagach Pro/VIP ga o'tish yoki 2 ta servisdan bittasini o'chirish kerak.
    • Ish vaqti: 07:25 dan 21:00 gacha (O'zbekiston vaqti)
    • Botly AI: 45 token/kuniga
-   • Standart monitoring
 
 2. PRO:
-   • Narxi: $20/oy yoki 150 ⭐️ Stars
-   • 10 tagacha bot
-   • 10 oy davomida kafolatli ishlash
+   • Narxi: $20/31 kun yoki 150 ⭐️ Stars
+   • 10 tagacha servis (5 ta loyiha, har birida 2 tagacha servis — bot yoki web sayt)
+   • Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
    • Ish vaqti: 06:30 dan 22:35 gacha (O'zbekiston vaqti)
    • Botly AI: 145 token/kuniga
-   • Avtomatik qayta tiklanish (Auto-restart) va batafsil loglar
 
 3. VIP:
-   • Narxi: $35/oy yoki 350 ⭐️ Stars
-   • 30 tagacha bot
-   • Cheksiz muddat
+   • Narxi: $35/31 kun yoki 350 ⭐️ Stars
+   • 30 tagacha servis (15 ta loyiha, har birida 2 tagacha servis — bot yoki web sayt)
+   • Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
    • Ish vaqti: 04:00 dan 00:00 (yarim kecha) gacha
    • Botly AI: 500 token/kuniga
-   • 24/7 shaxsiy yordamchi va eng yuqori server resurslari
+   • Shaxsiy yordamchi va eng yuqori server resurslari
 
 ⭐️ TELEGRAM STARS (XTR) TO'LOVLARI:
 - Foydalanuvchilar botda to'g'ridan-to'g'ri /stars buyrug'i orqali PRO va VIP obunani 1 soniyada xarid qilishlari mumkin.
@@ -3765,7 +3910,7 @@ To'lovingiz uchun katta rahmat! Obunangiz faollashtirildi.
 
 ${linkedEmail ? `✅ <b>Bog'langan sayt akkaunti:</b> <code>${linkedEmail}</code>\nBarcha xizmatlar (ko'p bot joylash, 24/7 monitoring, Botly AI) saytdagi hisobingizga biriktirildi!` : `💡 <b>Muhim eslatma:</b> CloudBot.uz saytidagi profilingizga ushbu obunani bog'lash uchun <code>/link sizning_emailingiz@gmail.com</code> buyrug'ini yuboring.`}
 
-Savollaringiz bo'lsa @shoh_deweloper ga murojaat qilishingiz mumkin.
+Savollaringiz bo'lsa @I_Shohjahon ga murojaat qilishingiz mumkin.
 `.trim();
 
   const keyboard = {
@@ -3974,7 +4119,7 @@ Endi bot orqali amalga oshiradigan barcha Stars to'lovlaringiz to'g'ridan-to'g'r
 ℹ️ /help — Ushbu yordam xabari
 
 Savollaringiz bormi? Shunchaki savolingizni yozing, Botly AI sizga darhol yordam beradi!
-Texnik yordam: @shoh_deweloper
+Texnik yordam: @I_Shohjahon
 `.trim();
     const keyboard = {
       inline_keyboard: [
@@ -4380,8 +4525,363 @@ async function startServer() {
     res.status(200).end();
   });
 
-  // Browser favicon fallback to ensure CloudBot logo always renders on all browsers/tabs
-  app.get(["/favicon.ico", "/favicon.png"], (req, res) => {
+  const websitesBaseDir = path.join(process.cwd(), "hosted_websites");
+  if (!fs.existsSync(websitesBaseDir)) {
+    fs.mkdirSync(websitesBaseDir, { recursive: true });
+  }
+
+  function generateSiteFallbackFaviconSvg(titleOrName: string): string {
+    const clean = (titleOrName || 'Web').trim().replace(/[^a-zA-Z0-9\s]/g, ' ');
+    const stopWords = new Set(['va', 'and', 'the', 'of', 'in', 'da', 'dan', 'bilan', 'uchun', 'demo', 'test', 'sayt', 'web', 'site']);
+    const words = clean.split(/\s+/).filter(w => w.length > 0 && !stopWords.has(w.toLowerCase()));
+
+    let initials = 'WS';
+    if (words.length >= 2) {
+      initials = (words[0][0] + words[1][0]).toUpperCase();
+    } else if (words.length === 1 && words[0].length >= 2) {
+      initials = words[0].substring(0, 2).toUpperCase();
+    } else if (words.length === 1) {
+      initials = words[0][0].toUpperCase();
+    } else {
+      const rawWords = clean.split(/\s+/).filter(Boolean);
+      initials = (rawWords[0] ? rawWords[0][0] : 'W').toUpperCase();
+    }
+
+    let hash = 0;
+    for (let i = 0; i < (titleOrName || '').length; i++) {
+      hash = (hash << 5) - hash + (titleOrName || '').charCodeAt(i);
+      hash |= 0;
+    }
+    const palettes = [
+      { c1: '#3b82f6', c2: '#1d4ed8' },
+      { c1: '#8b5cf6', c2: '#6d28d9' },
+      { c1: '#10b981', c2: '#047857' },
+      { c1: '#06b6d4', c2: '#0e7490' },
+      { c1: '#f59e0b', c2: '#d97706' },
+      { c1: '#ec4899', c2: '#be185d' },
+      { c1: '#6366f1', c2: '#4338ca' }
+    ];
+    const p = palettes[Math.abs(hash) % palettes.length];
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+      <defs>
+        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="${p.c1}"/>
+          <stop offset="100%" stop-color="${p.c2}"/>
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill="url(#bg)"/>
+      <text x="50%" y="54%" font-family="system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif" font-weight="900" font-size="26" fill="#ffffff" text-anchor="middle" dominant-baseline="middle" letter-spacing="0.5">${initials}</text>
+    </svg>`;
+  }
+
+  function findSiteFavicon(siteDir: string): { type: 'file' | 'svg' | 'data'; filePath?: string; mimeType: string; data?: string } {
+    if (!fs.existsSync(siteDir)) {
+      return { type: 'svg', mimeType: 'image/svg+xml', data: generateSiteFallbackFaviconSvg('Web') };
+    }
+
+    const mimeMap: Record<string, string> = {
+      '.ico': 'image/x-icon',
+      '.png': 'image/png',
+      '.svg': 'image/svg+xml',
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.webp': 'image/webp',
+      '.gif': 'image/gif'
+    };
+
+    let siteTitle = path.basename(siteDir);
+
+    // 1. Check index.html for explicit <link rel="icon" ...> or <meta property="og:image">
+    const indexPath = path.join(siteDir, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      try {
+        const html = fs.readFileSync(indexPath, 'utf8');
+        
+        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        if (titleMatch && titleMatch[1]) {
+          siteTitle = titleMatch[1].trim();
+        }
+
+        // Match <link ... rel="icon" ... href="..."> in any attribute order
+        const iconTags = html.match(/<link[^>]+(?:icon|apple-touch)[^>]*>/gi) || [];
+        for (const tag of iconTags) {
+          const hrefMatch = tag.match(/href=["']([^"']+)["']/i);
+          if (hrefMatch && hrefMatch[1]) {
+            const rawHref = hrefMatch[1].trim();
+            if (rawHref.startsWith('data:image/')) {
+              const mime = rawHref.substring(5, rawHref.indexOf(';'));
+              return { type: 'data', mimeType: mime || 'image/png', data: rawHref };
+            }
+            const cleanHref = rawHref.split('?')[0].split('#')[0].replace(/^\.?\//, '');
+            const targetPath = path.join(siteDir, cleanHref);
+            if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+              const ext = path.extname(targetPath).toLowerCase();
+              return { type: 'file', filePath: targetPath, mimeType: mimeMap[ext] || 'image/png' };
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. Check manifest.json for app icons
+    const manifestCandidates = ['manifest.json', 'manifest.webmanifest', 'site.webmanifest'];
+    for (const mCand of manifestCandidates) {
+      const mPath = path.join(siteDir, mCand);
+      if (fs.existsSync(mPath)) {
+        try {
+          const manifest = JSON.parse(fs.readFileSync(mPath, 'utf8'));
+          if (Array.isArray(manifest.icons) && manifest.icons.length > 0) {
+            for (const iconObj of manifest.icons) {
+              if (iconObj && iconObj.src) {
+                const cleanSrc = iconObj.src.split('?')[0].replace(/^\.?\//, '');
+                const targetPath = path.join(siteDir, cleanSrc);
+                if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) {
+                  const ext = path.extname(targetPath).toLowerCase();
+                  return { type: 'file', filePath: targetPath, mimeType: mimeMap[ext] || 'image/png' };
+                }
+              }
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    // 3. Root directory standard icon filenames
+    const rootCandidates = [
+      'favicon.ico', 'favicon.png', 'favicon.svg', 'favicon.webp', 'favicon.jpg', 'favicon.jpeg', 'favicon.gif',
+      'icon.png', 'icon.svg', 'icon.ico', 'icon.webp', 'icon.jpg',
+      'logo.png', 'logo.svg', 'logo.ico', 'logo.webp', 'logo.jpg',
+      'apple-touch-icon.png', 'apple-touch-icon-precomposed.png'
+    ];
+
+    for (const cand of rootCandidates) {
+      const full = path.join(siteDir, cand);
+      if (fs.existsSync(full) && fs.statSync(full).isFile()) {
+        const ext = path.extname(cand).toLowerCase();
+        return { type: 'file', filePath: full, mimeType: mimeMap[ext] || 'image/png' };
+      }
+    }
+
+    // 4. Search recursively in all subdirectories for images (favoring favicon, then icon, then logo, then any image)
+    try {
+      const queue = [siteDir];
+      let depth = 0;
+      let matchedFavicon: { filePath: string; mimeType: string } | null = null;
+      let matchedIcon: { filePath: string; mimeType: string } | null = null;
+      let matchedLogo: { filePath: string; mimeType: string } | null = null;
+      let matchedAnyImage: { filePath: string; mimeType: string } | null = null;
+
+      while (queue.length > 0 && depth < 60) {
+        depth++;
+        const current = queue.shift()!;
+        const entries = fs.readdirSync(current, { withFileTypes: true });
+        for (const entry of entries) {
+          const fullPath = path.join(current, entry.name);
+          if (entry.isDirectory()) {
+            if (!['node_modules', '.git', '.cache', 'dist', 'build'].includes(entry.name)) {
+              queue.push(fullPath);
+            }
+          } else if (entry.isFile()) {
+            const lower = entry.name.toLowerCase();
+            const ext = path.extname(lower);
+            if (mimeMap[ext]) {
+              if (lower.includes('favicon')) {
+                matchedFavicon = { filePath: fullPath, mimeType: mimeMap[ext] };
+                break;
+              } else if (lower.includes('icon') || lower.includes('touch')) {
+                if (!matchedIcon) matchedIcon = { filePath: fullPath, mimeType: mimeMap[ext] };
+              } else if (lower.includes('logo') || lower.includes('brand')) {
+                if (!matchedLogo) matchedLogo = { filePath: fullPath, mimeType: mimeMap[ext] };
+              } else if (!matchedAnyImage) {
+                matchedAnyImage = { filePath: fullPath, mimeType: mimeMap[ext] };
+              }
+            }
+          }
+        }
+        if (matchedFavicon) break;
+      }
+
+      const bestImage = matchedFavicon || matchedIcon || matchedLogo || matchedAnyImage;
+      if (bestImage) {
+        return { type: 'file', filePath: bestImage.filePath, mimeType: bestImage.mimeType };
+      }
+    } catch (_) {}
+
+    // 5. Fallback: generate dynamic modern SVG matching the site title!
+    return {
+      type: 'svg',
+      mimeType: 'image/svg+xml',
+      data: generateSiteFallbackFaviconSvg(siteTitle)
+    };
+  }
+
+  function serveSiteFavicon(siteDir: string, sub: string, res: express.Response) {
+    const icon = findSiteFavicon(siteDir);
+    res.setHeader("Cache-Control", "public, max-age=120");
+    res.setHeader("Content-Type", icon.mimeType);
+
+    if (icon.type === 'file' && icon.filePath) {
+      return res.sendFile(icon.filePath);
+    }
+    if (icon.type === 'data' && icon.data) {
+      const commaIdx = icon.data.indexOf(',');
+      if (commaIdx !== -1) {
+        const isBase64 = icon.data.includes(';base64');
+        const rawData = icon.data.substring(commaIdx + 1);
+        const buffer = isBase64 ? Buffer.from(rawData, 'base64') : Buffer.from(decodeURIComponent(rawData));
+        return res.send(buffer);
+      }
+    }
+    return res.send(icon.data || generateSiteFallbackFaviconSvg(sub));
+  }
+
+  function getSiteWebRoot(siteDir: string): { webRoot: string; relRoot: string; indexFile: string } {
+    if (!fs.existsSync(siteDir)) return { webRoot: siteDir, relRoot: '.', indexFile: 'index.html' };
+
+    // Standard frontend build output folders
+    const buildDirs = ['dist', 'build', 'out', '.output/public', 'public', 'www'];
+    for (const b of buildDirs) {
+      const candidate = path.join(siteDir, b);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+        if (fs.existsSync(path.join(candidate, 'index.html'))) {
+          return { webRoot: candidate, relRoot: b, indexFile: 'index.html' };
+        }
+        if (fs.existsSync(path.join(candidate, 'index.htm'))) {
+          return { webRoot: candidate, relRoot: b, indexFile: 'index.htm' };
+        }
+      }
+    }
+
+    // Root directory
+    if (fs.existsSync(path.join(siteDir, 'index.html'))) {
+      return { webRoot: siteDir, relRoot: '.', indexFile: 'index.html' };
+    }
+    if (fs.existsSync(path.join(siteDir, 'index.htm'))) {
+      return { webRoot: siteDir, relRoot: '.', indexFile: 'index.htm' };
+    }
+
+    // Check 1 level deep for any subfolder with index.html
+    try {
+      const items = fs.readdirSync(siteDir, { withFileTypes: true });
+      for (const item of items) {
+        if (item.isDirectory() && !['node_modules', '.git', '.cache'].includes(item.name)) {
+          const subCandidate = path.join(siteDir, item.name);
+          if (fs.existsSync(path.join(subCandidate, 'index.html'))) {
+            return { webRoot: subCandidate, relRoot: item.name, indexFile: 'index.html' };
+          }
+        }
+      }
+    } catch (_) {}
+
+    return { webRoot: siteDir, relRoot: '.', indexFile: 'index.html' };
+  }
+
+  function detectAndBuildFrontendProject(siteDir: string, siteName: string): { framework: string; webRoot: string; relRoot: string; entryFile: string; buildSuccess: boolean } {
+    let framework = 'Static HTML';
+    let buildSuccess = true;
+
+    // 1. Check if package.json exists
+    const pkgPath = path.join(siteDir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      try {
+        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+        const allDeps = {
+          ...(pkg.dependencies || {}),
+          ...(pkg.devDependencies || {}),
+          ...(pkg.peerDependencies || {})
+        };
+
+        if (allDeps['next']) framework = 'Next.js';
+        else if (allDeps['@astrojs/compiler'] || allDeps['astro']) framework = 'Astro';
+        else if (allDeps['nuxt']) framework = 'Nuxt';
+        else if (allDeps['svelte'] || allDeps['@sveltejs/kit']) framework = 'Svelte';
+        else if (allDeps['vue']) framework = 'Vue.js';
+        else if (allDeps['react'] || allDeps['react-dom']) framework = 'React';
+        else if (allDeps['@angular/core']) framework = 'Angular';
+        else if (allDeps['vite']) framework = 'Vite';
+        else framework = 'Node.js Frontend';
+
+        // Check if pre-built output already exists in the uploaded zip
+        const existing = getSiteWebRoot(siteDir);
+        if (existing.relRoot !== '.' && fs.existsSync(path.join(existing.webRoot, 'index.html'))) {
+          console.log(`[Frontend Hosting]: Tayyor build topildi (${existing.relRoot}) - Framework: ${framework}`);
+          return { framework, webRoot: existing.webRoot, relRoot: existing.relRoot, entryFile: `${existing.relRoot}/index.html`, buildSuccess: true };
+        }
+
+        // If package.json has a build script, run automated build!
+        if (pkg.scripts && (pkg.scripts.build || pkg.scripts.dist || pkg.scripts.export)) {
+          const buildScript = pkg.scripts.build ? 'build' : (pkg.scripts.dist ? 'dist' : 'export');
+          console.log(`[Frontend Hosting]: Node.js loyihasi avtomatik build qilinmoqda (${siteName}, ${framework})...`);
+          try {
+            // Run npm install with timeout and development environment so vite/esbuild/webpack are installed
+            execSync('npm install --no-audit --no-fund --legacy-peer-deps --prefer-offline', {
+              cwd: siteDir,
+              timeout: 120000,
+              stdio: 'pipe',
+              env: { ...process.env, NODE_ENV: 'development', CI: 'false' }
+            });
+            // Run build
+            execSync(`npm run ${buildScript}`, {
+              cwd: siteDir,
+              timeout: 120000,
+              stdio: 'pipe',
+              env: { ...process.env, NODE_ENV: 'production', CI: 'false' }
+            });
+            console.log(`[Frontend Hosting]: Build muvaffaqiyatli yakunlandi!`);
+          } catch (bErr: any) {
+            console.warn(`[Frontend Hosting]: Build paytida ogohlantirish:`, bErr?.message || bErr);
+            buildSuccess = false;
+          }
+        }
+      } catch (e: any) {
+        console.warn(`[Frontend Hosting]: package.json xatosi:`, e.message);
+      }
+    } else {
+      // Check for HTML/JS/CSS
+      try {
+        const files = fs.readdirSync(siteDir);
+        const hasJs = files.some(f => f.endsWith('.js') || f.endsWith('.ts'));
+        const hasCss = files.some(f => f.endsWith('.css'));
+        if (hasJs && hasCss) {
+          framework = 'Frontend Web App';
+        }
+      } catch (_) {}
+    }
+
+    const resolved = getSiteWebRoot(siteDir);
+    const entryFile = resolved.relRoot !== '.' ? `${resolved.relRoot}/${resolved.indexFile}` : resolved.indexFile;
+
+    return {
+      framework,
+      webRoot: resolved.webRoot,
+      relRoot: resolved.relRoot,
+      entryFile,
+      buildSuccess
+    };
+  }
+
+  // Browser favicon fallback: check if request comes from hosted site or CloudBot app
+  app.get(["/favicon.ico", "/favicon.png", "/apple-touch-icon.png"], (req, res) => {
+    let targetSub = '';
+    const referer = (req.headers.referer || '').toLowerCase();
+    const match = referer.match(/\/sites\/([a-z0-9_-]+)/);
+    if (match) {
+      targetSub = match[1];
+    } else {
+      const cookieMatch = (req.headers.cookie || '').match(/active_hosted_site=([a-z0-9_-]+)/i);
+      if (cookieMatch) {
+        targetSub = cookieMatch[1].toLowerCase();
+      }
+    }
+
+    if (targetSub) {
+      const siteDir = path.join(websitesBaseDir, targetSub);
+      if (fs.existsSync(siteDir)) {
+        return serveSiteFavicon(siteDir, targetSub, res);
+      }
+    }
+
     res.setHeader("Content-Type", "image/svg+xml");
     res.setHeader("Cache-Control", "public, max-age=86400");
     res.sendFile(path.join(process.cwd(), "public", "favicon.svg"));
@@ -4431,6 +4931,31 @@ async function startServer() {
         }
       }
 
+      // Admin Telegramga avtomatik xabar yuborish
+      const escapeTgHtml = (value: unknown) =>
+        String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      try {
+        const tgCfg = getTelegramSupportConfig();
+        if (tgCfg.enabled && tgCfg.botToken && tgCfg.adminId) {
+          const tgText = [
+            `📩 <b>Yangi xabar (CloudBot.uz)</b>`,
+            ``,
+            `👤 <b>Ism:</b> ${escapeTgHtml(senderName)}`,
+            `📧 <b>Aloqa:</b> ${escapeTgHtml(senderEmail)}`,
+            ``,
+            `💬 <b>Xabar:</b>`,
+            escapeTgHtml(message.trim().slice(0, 2500))
+          ].join('\n');
+          await sendTelegramMessage(tgCfg.botToken, tgCfg.adminId, tgText, 'HTML');
+        }
+      } catch (tgErr) {
+        console.error("Contact Telegram forward error:", tgErr);
+      }
+
       res.json({
         success: true,
         message: `Xabaringiz muvaffaqiyatli saqlandi va ${targetEmail} manziliga yuborildi!`
@@ -4438,6 +4963,201 @@ async function startServer() {
     } catch (err: any) {
       console.error("Contact Form Error:", err);
       res.status(500).json({ error: "Xabarni yuborishda xatolik yuz berdi" });
+    }
+  });
+
+  // Live USD -> UZS exchange rate cache (CBU API with 6h TTL and safe fallback)
+  let usdToUzsCache: { rate: number; updatedAt: string; source: 'cbu' | 'fallback'; expiresAt: number } | null = null;
+  const DEFAULT_USD_UZS_RATE = 12800;
+
+  async function getUsdToUzsRate(): Promise<{ rate: number; updatedAt: string; source: 'cbu' | 'fallback' }> {
+    const now = Date.now();
+    if (usdToUzsCache && usdToUzsCache.expiresAt > now) {
+      return {
+        rate: usdToUzsCache.rate,
+        updatedAt: usdToUzsCache.updatedAt,
+        source: usdToUzsCache.source
+      };
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+    try {
+      const response = await fetch('https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/', {
+        signal: controller.signal,
+        headers: { 'Accept': 'application/json' }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        const entry = Array.isArray(data) ? data[0] : data;
+        const parsedRate = Number(entry?.Rate);
+        if (Number.isFinite(parsedRate) && parsedRate > 1000) {
+          const roundedRate = Math.round(parsedRate);
+          const updatedAt = typeof entry?.Date === 'string' && entry.Date.trim() ? entry.Date.trim() : new Date().toISOString();
+          usdToUzsCache = {
+            rate: roundedRate,
+            updatedAt,
+            source: 'cbu',
+            expiresAt: now + 6 * 60 * 60 * 1000
+          };
+          return { rate: roundedRate, updatedAt, source: 'cbu' };
+        }
+      }
+    } catch (_) {
+      // Fallback below
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const fallbackRate = usdToUzsCache?.rate || DEFAULT_USD_UZS_RATE;
+    const fallbackUpdatedAt = usdToUzsCache?.updatedAt || new Date().toISOString();
+    usdToUzsCache = {
+      rate: fallbackRate,
+      updatedAt: fallbackUpdatedAt,
+      source: usdToUzsCache?.source || 'fallback',
+      expiresAt: now + 10 * 60 * 1000
+    };
+    return { rate: fallbackRate, updatedAt: fallbackUpdatedAt, source: usdToUzsCache.source };
+  }
+
+  app.get("/api/currency/usd-uzs", async (_req, res) => {
+    const info = await getUsdToUzsRate();
+    res.json({ success: true, ...info });
+  });
+
+  // Automatic Telegram notification when user clicks "Obuna bo'lish" / "Tarifni yangilash"
+  app.post("/api/subscription-request", async (req, res) => {
+    try {
+      const {
+        planId,
+        planName,
+        durationLabel,
+        starsPrice,
+        currentPlan,
+        source,
+        userId,
+        userEmail,
+        userName,
+        phone,
+        message
+      } = req.body || {};
+
+      const normalizedPlanId = String(planId || '').toLowerCase().trim();
+      const canonicalPlans: Record<string, { name: string; priceUsd: number; duration: string; stars: string }> = {
+        pro: { name: 'Pro', priceUsd: 20, duration: '31 kun', stars: '150 ⭐️ Stars' },
+        vip: { name: 'VIP', priceUsd: 35, duration: '31 kun', stars: '350 ⭐️ Stars' }
+      };
+
+      const rateInfo = await getUsdToUzsRate();
+      const canonical = canonicalPlans[normalizedPlanId];
+      const safePlanName = canonical?.name || String(planName || "Pro / VIP").trim().slice(0, 60);
+      const safePriceUsd = canonical ? canonical.priceUsd : Math.max(0, Number(req.body?.priceUsd) || 0);
+      const safePriceUzs = safePriceUsd > 0 ? Math.round((safePriceUsd * rateInfo.rate) / 1000) * 1000 : 0;
+      const safeDuration = canonical?.duration || String(durationLabel || '31 kun').trim().slice(0, 40);
+      const safeStars = canonical?.stars || (starsPrice ? String(starsPrice).trim().slice(0, 40) : '');
+      const safeCurrentPlan = currentPlan ? String(currentPlan).trim().toUpperCase().slice(0, 20) : "NOMA'LUM";
+      const safeSource = String(source || 'pricing').trim().slice(0, 40);
+      const safeUserName = String(userName || "Mehmon foydalanuvçi").trim().slice(0, 120);
+      const safeUserEmail = String(userEmail || "Kiritilmagan").trim().slice(0, 160);
+      const safeUserId = String(userId || "anonymous").trim().slice(0, 120);
+      const safePhone = phone ? String(phone).trim().slice(0, 60) : '';
+      const safeMessage = message ? String(message).trim().slice(0, 1500) : '';
+
+      const formatUzsServer = (amt: number) =>
+        `${String(Math.round(amt)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} sōm`;
+      const escapeTgHtml = (value: unknown) =>
+        String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+
+      const uzsText = safePriceUzs > 0 ? formatUzsServer(safePriceUzs) : "Kelişilgan narx";
+      const sourceLabels: Record<string, string> = {
+        pricing: "Narxlar sahifasi (Obuna bōliş tugmasi)",
+        'pricing-modal': "Narxlar sahifasi (Forma orqali)",
+        dashboard: "Dashboard (Tarifni yangilaş)",
+        'web-hosting': "Web Hosting (Tarifni yangilaş)"
+      };
+      const sourceLabel = sourceLabels[safeSource] || safeSource;
+      const timestamp = new Date().toISOString();
+      const tashkentTime = new Date().toLocaleString('uz-UZ', {
+        timeZone: 'Asia/Tashkent',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+
+      const lines = [
+        `💳 <b>Yangi obuna sōrovi (CloudBot.uz)</b>`,
+        ``,
+        `📦 <b>Tanlangan tarif:</b> ${escapeTgHtml(safePlanName)} (${escapeTgHtml(safeDuration)})`,
+        `💵 <b>Narxi (USD):</b> $${safePriceUsd}`,
+        `🇺🇿 <b>Narxi (sōm):</b> ${escapeTgHtml(uzsText)}`,
+      ];
+      if (safeStars) {
+        lines.push(`⭐️ <b>Stars:</b> ${escapeTgHtml(safeStars)}`);
+      }
+      lines.push(
+        `📊 <b>Kurs:</b> 1 USD = ${escapeTgHtml(formatUzsServer(rateInfo.rate))} (${rateInfo.source === 'cbu' ? 'MB' : 'taxminiy'})`,
+        ``,
+        `👤 <b>Foydalanuvçi:</b> ${escapeTgHtml(safeUserName)}`,
+        `📧 <b>Email:</b> ${escapeTgHtml(safeUserEmail)}`,
+        `🆔 <b>UID:</b> <code>${escapeTgHtml(safeUserId)}</code>`,
+        `🔄 <b>Joriy tarif:</b> ${escapeTgHtml(safeCurrentPlan)}`
+      );
+      if (safePhone) {
+        lines.push(`📞 <b>Telefon:</b> ${escapeTgHtml(safePhone)}`);
+      }
+      lines.push(
+        `📍 <b>Manba:</b> ${escapeTgHtml(sourceLabel)}`,
+        `🕒 <b>Vaqt:</b> ${escapeTgHtml(tashkentTime)}`
+      );
+      if (safeMessage) {
+        lines.push(``, `💬 <b>Izoh:</b>`, escapeTgHtml(safeMessage));
+      }
+
+      let telegramSent = false;
+      try {
+        const tgCfg = getTelegramSupportConfig();
+        if (tgCfg.enabled && tgCfg.botToken && tgCfg.adminId) {
+          await sendTelegramMessage(tgCfg.botToken, tgCfg.adminId, lines.join('\n'), 'HTML');
+          telegramSent = true;
+        }
+      } catch (tgErr) {
+        console.error("Subscription request Telegram send error:", tgErr);
+      }
+
+      // Best-effort Firestore admin notification
+      if (adminDb && !isFirestoreQuotaExhausted()) {
+        try {
+          await adminDb.collection("notifications").add({
+            userId: 'admin',
+            userEmail: safeUserEmail,
+            title: `💳 Obuna sōrovi: ${safePlanName} ($${safePriceUsd} / ${uzsText})`,
+            message: `${safeUserName} (${safeUserEmail}) — ${safePlanName} tarifini tanladi (${uzsText}). Manba: ${sourceLabel}.`,
+            type: "subscription_request",
+            senderEmail: safeUserEmail,
+            createdAt: timestamp,
+            read: false
+          });
+        } catch (nErr) {
+          handleFirestoreError(nErr, "subscription_request_notification");
+        }
+      }
+
+      res.json({
+        success: true,
+        telegramSent,
+        rate: rateInfo.rate,
+        priceUsd: safePriceUsd,
+        priceUzs: safePriceUzs,
+        priceUzsFormatted: uzsText
+      });
+    } catch (err: any) {
+      console.error("Subscription Request Error:", err);
+      res.status(500).json({ error: "Obuna so'rovini yuborishda xatolik yuz berdi" });
     }
   });
 
@@ -4562,20 +5282,18 @@ async function startServer() {
       if (!isNaN(d.getTime())) return d;
     }
 
-    // Default fallback: exactly 1 month after assignedAt or updatedAt
+    // Default fallback: exactly 31 days after assignedAt or updatedAt
     if (data.assignedAt || data.updatedAt) {
       const assigned = new Date(data.assignedAt || data.updatedAt);
       if (!isNaN(assigned.getTime())) {
-        const exp = new Date(assigned);
-        exp.setMonth(exp.getMonth() + 1);
-        return exp;
+        return new Date(assigned.getTime() + 31 * 24 * 60 * 60 * 1000);
       }
     }
 
     return null;
   }
 
-  // Auto-expiration check for VIP / PRO subscriptions when payment / 1-month due date has arrived or passed
+  // Auto-expiration check for VIP / PRO subscriptions when payment / 31-day due date has arrived or passed
   async function checkAndExpireSubscriptions() {
     try {
       const now = new Date();
@@ -4633,14 +5351,14 @@ async function startServer() {
               );
             } catch (_) {}
 
-            // Check running bots limit (free plan max 2 bots)
+            // Check running bots limit (free plan max 2 services)
             try {
               const runningUserBots = db.prepare("SELECT id, name FROM bots WHERE owner_id = ? AND status = 'running'").all(userId) as any[];
               if (runningUserBots.length > 2) {
                 const excessBots = runningUserBots.slice(2);
                 for (const b of excessBots) {
                   stopBot(b.id).catch(() => {});
-                  addBotLog(b.id, 'system', `[Obuna]: ${oldPlan.toUpperCase()} obuna muddati tugab, bepul tarifga o'tganligi sababli (bepul tarifda maksimal 2 ta bot) ushbu bot avtomatik to'xtatildi.`);
+                  addBotLog(b.id, 'system', `[Obuna]: ${oldPlan.toUpperCase()} obuna muddati tugab, bepul tarifga o'tganligi sababli (bepul tarifda jami 2 ta servis) ushbu servis avtomatik to'xtatildi.`);
                 }
               }
             } catch (botErr) {
@@ -4996,16 +5714,11 @@ async function startServer() {
         });
       }
 
-      // PRO or VIP plan with exact date & time retention
-      let dueDate: Date;
-      if (customDurationDays && Number(customDurationDays) > 0) {
-        const durationDays = Number(customDurationDays);
-        dueDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-      } else {
-        // Default: Exactly 1 month forward at the exact same hour and minute!
-        dueDate = new Date(now);
-        dueDate.setMonth(dueDate.getMonth() + 1);
-      }
+      // PRO or VIP plan with exact date & time retention (default: 31 days)
+      const durationDays = (customDurationDays && Number(customDurationDays) > 0)
+        ? Number(customDurationDays)
+        : 31;
+      const dueDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
       assignedDateFormatted = formatDateTimeFull(now);
       dueDateFormatted = formatDateTimeFull(dueDate);
@@ -5015,6 +5728,7 @@ async function startServer() {
         plan,
         updatedAt: assignedAt,
         assignedAt,
+        durationDays,
         assignedDateFormatted, // kun.oy.yil soat:minut (e.g. 29.08.2026 12:35)
         dueDateISO,
         dueDateFormatted,      // kun.oy.yil soat:minut (e.g. 29.09.2026 12:35)
@@ -5060,7 +5774,7 @@ async function startServer() {
             actualUserId,
             displayEmail,
             `Obuna Faollashtirildi (${plan.toUpperCase()})`,
-            `Sizga ${plan.toUpperCase()} obuna taqdim etildi! Berilgan sana va vaqt: ${assignedDateFormatted}. Amal qilish va to'lov muddati: ${dueDateFormatted} gacha (Keyingi oy aynan shu soat va minutgacha amal qiladi).`,
+            `Sizga ${plan.toUpperCase()} obuna taqdim etildi! Berilgan sana va vaqt: ${assignedDateFormatted}. Amal qilish va to'lov muddati: ${dueDateFormatted} gacha (${durationDays} kundan keyin avtomatik bepul tarifga o'tkaziladi).`,
             'sub_assigned',
             assignedAt
           );
@@ -5073,7 +5787,7 @@ async function startServer() {
             userId: 'admin',
             userEmail: displayEmail,
             title: "Obuna Berildi",
-            message: `${displayEmail} foydalanuvchisiga ${plan.toUpperCase()} obuna berildi. Berilgan: ${assignedDateFormatted}, To'lov kuni: ${dueDateFormatted}`,
+            message: `${displayEmail} foydalanuvchisiga ${plan.toUpperCase()} obuna berildi. Berilgan: ${assignedDateFormatted}, To'lov kuni: ${dueDateFormatted} (${durationDays} kun)`,
             type: 'sub_assigned',
             createdAt: assignedAt,
             read: false
@@ -5084,7 +5798,7 @@ async function startServer() {
               userId: actualUserId,
               userEmail: displayEmail,
               title: `Obuna Faollashtirildi (${plan.toUpperCase()})`,
-              message: `Sizga ${plan.toUpperCase()} obuna taqdim etildi! Berilgan sana va vaqt: ${assignedDateFormatted}. Amal qilish va to'lov muddati: ${dueDateFormatted} gacha.`,
+              message: `Sizga ${plan.toUpperCase()} obuna taqdim etildi! Berilgan sana va vaqt: ${assignedDateFormatted}. Amal qilish va to'lov muddati: ${dueDateFormatted} gacha (${durationDays} kundan keyin avtomatik bepul tarifga o'tkaziladi).`,
               type: 'sub_assigned',
               createdAt: assignedAt,
               read: false
@@ -5935,16 +6649,8 @@ async function startServer() {
     const now = new Date();
     const timeStr = now.toTimeString().slice(0, 8);
 
-    if (!list || list.length === 0) {
+    if (!list) {
       list = [];
-      // Generate initial 10 realistic past points leading up to current point
-      for (let i = 10; i >= 1; i--) {
-        const pastDate = new Date(now.getTime() - i * 5000);
-        const pastTime = pastDate.toTimeString().slice(0, 8);
-        const jitterCpu = Math.min(99, Math.max(3, currentCpu + Math.round((Math.sin(i * 1.5) * 4) + (Math.random() * 4 - 2))));
-        const jitterRam = Math.min(99, Math.max(5, currentRam + Math.round((Math.cos(i * 1.2) * 2) + (Math.random() * 2 - 1))));
-        list.push({ time: pastTime, cpu: jitterCpu, ram: jitterRam });
-      }
     }
 
     list.push({
@@ -6835,22 +7541,25 @@ async function startServer() {
       }
     }
 
-    // 3. Count current bots owned by user
-    let sqliteCount = 0;
+    // 3. Count current total services (bots + websites) owned by user
+    let sqliteBotCount = 0;
+    let sqliteSiteCount = 0;
     try {
-      sqliteCount = (db.prepare('SELECT COUNT(*) as count FROM bots WHERE owner_id = ?').get(userId) as any)?.count || 0;
+      sqliteBotCount = (db.prepare('SELECT COUNT(*) as count FROM bots WHERE owner_id = ?').get(userId) as any)?.count || 0;
+      sqliteSiteCount = (db.prepare('SELECT COUNT(*) as count FROM websites WHERE user_id = ?').get(userId) as any)?.count || 0;
     } catch (e) {}
 
-    let fsCount = 0;
+    let fsBotCount = 0;
     if (adminDb && !isFirestoreQuotaExhausted()) {
       try {
         const fsUserBots = await adminDb.collection('bots').where('userId', '==', userId).get();
-        fsCount = fsUserBots.size;
+        fsBotCount = fsUserBots.size;
       } catch (e) {}
     }
 
     const clientCountNum = Number(clientBotCount || 0);
-    const currentCount = Math.max(sqliteCount, fsCount, clientCountNum);
+    const totalBots = Math.max(sqliteBotCount, fsBotCount, clientCountNum);
+    const currentCount = totalBots + sqliteSiteCount;
 
     if (currentCount >= maxAllowed) {
       return {
@@ -6858,7 +7567,9 @@ async function startServer() {
         maxAllowed,
         currentCount,
         plan,
-        error: `Sizning tarifingizda (${plan.toUpperCase()} - maks ${maxAllowed} ta bot) limitga yetdingiz. Hozirda sizda ${currentCount} ta bot bor. Davom etish uchun tarifingizni yangilang.`
+        error: plan === 'free'
+          ? `Bepul limit tugadi (${currentCount}/${maxAllowed} ta servis). 2 ta bepul servis (bot yoki web sayt) band. Davom etish uchun Pro/VIP tarifga o'ting yoki 2 ta servisdan bittasini o'chiring.`
+          : `Sizning tarifingizda (${plan.toUpperCase()} - maks ${maxAllowed} ta servis) limitga yetdingiz (${currentCount}/${maxAllowed}). Davom etish uchun tarifingizni yangilang yoki mavjud servislardan birini o'chiring.`
       };
     }
 
@@ -6873,13 +7584,28 @@ async function startServer() {
       }
 
       const botId = (req.query.id as string) || (req.body.id as string) || Date.now().toString();
+      const rawProjectId = ((req.body?.projectId || req.query?.projectId || '') as string).trim() || null;
 
       const clientBotCount = req.body?.clientBotCount || req.query?.clientBotCount || req.headers['x-client-bot-count'];
 
-      // Obuna limitini tekshirish (Bepul = max 2 ta bot)
+      // Obuna limitini tekshirish
       const limitCheck = await checkUserBotLimit(req.user?.uid || '', botId, Number(clientBotCount));
       if (!limitCheck.allowed) {
         return res.status(403).json({ error: limitCheck.error });
+      }
+
+      if (rawProjectId) {
+        const proj = db.prepare('SELECT id, owner_id FROM projects WHERE id = ?').get(rawProjectId) as any;
+        if (!proj || (proj.owner_id !== req.user?.uid && req.user?.email !== 'ismoilovshohjahon750@gmail.com')) {
+          return res.status(404).json({ error: "Loyiha topilmadi" });
+        }
+        const botCnt = (db.prepare('SELECT COUNT(*) as count FROM bots WHERE project_id = ? AND id != ?').get(rawProjectId, botId) as any)?.count || 0;
+        const siteCnt = (db.prepare('SELECT COUNT(*) as count FROM websites WHERE project_id = ?').get(rawProjectId) as any)?.count || 0;
+        if (botCnt + siteCnt >= 2) {
+          return res.status(403).json({
+            error: "Har bir loyihada maksimal 2 ta servis (bot yoki web sayt) ishga tushirish mumkin."
+          });
+        }
       }
 
       const zip = new AdmZip(req.file.buffer);
@@ -6955,9 +7681,10 @@ async function startServer() {
       // Match Firestore document ID if provided by client to keep SQLite/Firestore synchronized
       const botName = req.body.name || req.file.originalname.replace(".zip", "");
       
-      db.prepare('INSERT OR REPLACE INTO bots (id, owner_id, name, language, entryPoint, code, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT OR REPLACE INTO bots (id, owner_id, project_id, name, language, entryPoint, code, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
         botId,
         req.user?.uid,
+        rawProjectId,
         botName,
         language,
         entryPoint,
@@ -7210,10 +7937,10 @@ async function startServer() {
 
       let rows: any[] = [];
       if (isGlobalAdmin && requestAll) {
-        rows = db.prepare('SELECT id, owner_id as userId, name, language, entryPoint, status FROM bots').all();
+        rows = db.prepare('SELECT id, owner_id as userId, project_id as projectId, name, language, entryPoint, status FROM bots').all();
       } else {
         // Strict ownership isolation: har bir foydalanuvchi faqat o'z botlarini ko'radi
-        rows = db.prepare("SELECT id, owner_id as userId, name, language, entryPoint, status FROM bots WHERE owner_id = ?").all(userId);
+        rows = db.prepare("SELECT id, owner_id as userId, project_id as projectId, name, language, entryPoint, status FROM bots WHERE owner_id = ?").all(userId);
       }
       
       const bots = rows.map(r => {
@@ -7221,6 +7948,7 @@ async function startServer() {
         return {
           id: r.id,
           userId: r.userId || userId,
+          projectId: r.projectId || null,
           name: r.name || 'Nomsiz Bot',
           language: r.language || 'python',
           entryPoint: r.entryPoint || 'bot.py',
@@ -7296,6 +8024,54 @@ async function startServer() {
     } catch (error) {
       console.error("Loglarni tozalashda xatonik:", error);
       res.status(500).json({ error: "Loglarni tozalab bo'lmadi" });
+    }
+  });
+
+  // Interactive Access Terminal & Live Stdin Input for Bot
+  app.post("/api/bots/:id/terminal", requireAuth, async (req: AuthRequest, res) => {
+    const { id } = req.params;
+    const { command, input } = req.body;
+    const payload = (command !== undefined ? command : input);
+    if (payload === undefined || typeof payload !== 'string') {
+      return res.status(400).json({ error: "Buyruq yoki ma'lumot kiritilmadi" });
+    }
+
+    const runningBot = runningBots.get(id);
+
+    // Agar bot ayni damda ishlab turgan bo'lsa (masalan: telefon raqam yoki bot token so'rab turgan bo'lsa)
+    if (runningBot && runningBot.stdin && !runningBot.killed) {
+      try {
+        const textToSend = payload.endsWith('\n') ? payload : payload + '\n';
+        runningBot.stdin.write(textToSend);
+        addBotLog(id, 'run', `⌨️ [Foydalanuvchi kiritdi]: ${payload.length > 60 ? payload.substring(0, 60) + '...' : payload}`);
+        return res.json({
+          success: true,
+          mode: 'stdin',
+          output: `Jarayonga yuborildi (stdin): ${payload}`
+        });
+      } catch (err: any) {
+        console.error("Stdin write error:", err);
+        return res.status(500).json({ error: "Jarayonga ma'lumot yuborishda xatolik: " + err.message });
+      }
+    }
+
+    // Agar bot hozir ishlamayotgan bo'lsa yoki mustaqil terminal buyrug'i bajarilayotgan bo'lsa
+    const botDir = path.join(process.cwd(), 'bots_running', id);
+    if (!fs.existsSync(botDir)) {
+      fs.mkdirSync(botDir, { recursive: true });
+    }
+
+    try {
+      const execResult = execSync(payload, {
+        cwd: botDir,
+        timeout: 20000,
+        encoding: 'utf8',
+        env: { ...process.env, PATH: process.env.PATH + ':/usr/local/bin:/usr/bin:/bin' }
+      });
+      res.json({ success: true, mode: 'exec', output: execResult || '' });
+    } catch (execErr: any) {
+      const errOutput = (execErr.stdout || '') + (execErr.stderr || execErr.message || '');
+      res.json({ success: false, mode: 'exec', output: execErr.stdout || '', error: errOutput });
     }
   });
 
@@ -7578,7 +8354,7 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
     try {
       const clientBotCount = req.body?.clientBotCount || req.query?.clientBotCount || req.headers['x-client-bot-count'];
 
-      // Obuna limitini tekshirish (Bepul = max 2 ta bot)
+      // Obuna limitini tekshirish (Bepul = jami 2 ta servis: bot yoki web sayt)
       const limitCheck = await checkUserBotLimit(req.user?.uid || '', id, Number(clientBotCount));
       if (!limitCheck.allowed) {
         return res.status(403).json({ error: limitCheck.error });
@@ -7867,6 +8643,557 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
     };
   }
 
+  // ==========================================
+  // PROJECTS API (2 FREE PROJECTS, MAX 2 SERVICES PER PROJECT)
+  // ==========================================
+  const MAX_SERVICES_PER_PROJECT = 2;
+  const getMaxProjectsForPlan = (plan: string) => {
+    if (plan === 'vip') return 15;
+    if (plan === 'pro') return 5;
+    return 2;
+  };
+
+  const countProjectServices = (projectId: string, excludeBotId?: string, excludeSiteId?: string) => {
+    const botCnt = excludeBotId
+      ? ((db.prepare('SELECT COUNT(*) as count FROM bots WHERE project_id = ? AND id != ?').get(projectId, excludeBotId) as any)?.count || 0)
+      : ((db.prepare('SELECT COUNT(*) as count FROM bots WHERE project_id = ?').get(projectId) as any)?.count || 0);
+    const siteCnt = excludeSiteId
+      ? ((db.prepare('SELECT COUNT(*) as count FROM websites WHERE project_id = ? AND id != ?').get(projectId, excludeSiteId) as any)?.count || 0)
+      : ((db.prepare('SELECT COUNT(*) as count FROM websites WHERE project_id = ?').get(projectId) as any)?.count || 0);
+    return { botCnt, siteCnt, total: botCnt + siteCnt };
+  };
+
+  const migrateOrphanServicesToProjects = (userId: string, userEmail: string) => {
+    const orphanBots = db.prepare(
+      "SELECT id FROM bots WHERE owner_id = ? AND (project_id IS NULL OR project_id = '')"
+    ).all(userId) as any[];
+    const orphanSites = db.prepare(
+      "SELECT id FROM websites WHERE (user_id = ? OR user_email = ?) AND (project_id IS NULL OR project_id = '')"
+    ).all(userId, userEmail) as any[];
+
+    if (orphanBots.length === 0 && orphanSites.length === 0) return;
+
+    const now = new Date().toISOString();
+    let userProjects = db.prepare(
+      "SELECT id FROM projects WHERE owner_id = ? ORDER BY created_at ASC"
+    ).all(userId) as any[];
+
+    const getOrCreateProjectWithSpace = () => {
+      for (const proj of userProjects) {
+        const { total } = countProjectServices(proj.id);
+        if (total < MAX_SERVICES_PER_PROJECT) return proj.id;
+      }
+      const newProjId = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const projLabel = userProjects.length === 0 ? "Mening loyiham" : `Loyiha ${userProjects.length + 1}`;
+      db.prepare(
+        "INSERT INTO projects (id, owner_id, owner_email, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).run(newProjId, userId, userEmail, projLabel, "", now, now);
+      userProjects.push({ id: newProjId });
+      return newProjId;
+    };
+
+    for (const bot of orphanBots) {
+      const targetProjId = getOrCreateProjectWithSpace();
+      db.prepare("UPDATE bots SET project_id = ? WHERE id = ?").run(targetProjId, bot.id);
+    }
+    for (const site of orphanSites) {
+      const targetProjId = getOrCreateProjectWithSpace();
+      db.prepare("UPDATE websites SET project_id = ? WHERE id = ?").run(targetProjId, site.id);
+    }
+  };
+
+  app.get("/api/projects", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid || '';
+    const userEmail = req.user?.email || '';
+    const isGlobalAdmin = userEmail === 'ismoilovshohjahon750@gmail.com';
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      syncBotsFromDisk(db, isGlobalAdmin ? userId : undefined);
+      if (isGlobalAdmin) {
+        db.prepare("UPDATE bots SET owner_id = ? WHERE owner_id IS NULL OR owner_id = ''").run(userId);
+      }
+
+      migrateOrphanServicesToProjects(userId, userEmail);
+
+      const plan = isGlobalAdmin ? 'vip' : await getUserPlanSafe(userId);
+      const maxProjects = getMaxProjectsForPlan(plan);
+
+      const projectRows = db.prepare(
+        "SELECT * FROM projects WHERE owner_id = ? ORDER BY created_at DESC"
+      ).all(userId) as any[];
+
+      const userBots = db.prepare(
+        "SELECT id, owner_id as userId, project_id as projectId, name, language, entryPoint, status FROM bots WHERE owner_id = ?"
+      ).all(userId) as any[];
+
+      const userSites = db.prepare(
+        "SELECT * FROM websites WHERE user_id = ? OR user_email = ? ORDER BY created_at DESC"
+      ).all(userId, userEmail) as any[];
+
+      const projects = projectRows.map((p) => {
+        const pBots = userBots
+          .filter((b) => b.projectId === p.id)
+          .map((b) => ({
+            ...b,
+            status: runningBots.has(b.id) ? 'running' : (b.status || 'stopped')
+          }));
+        const pSites = userSites
+          .filter((s) => s.project_id === p.id)
+          .map((s) => ({
+            ...s,
+            projectId: s.project_id || null,
+            url: `/sites/${s.subdomain}/`,
+            liveUrl: `https://${req.get('host')}/sites/${s.subdomain}/`
+          }));
+        const runningBotsCount = pBots.filter((b) => b.status === 'running').length;
+        return {
+          id: p.id,
+          name: p.name,
+          description: p.description || '',
+          created_at: p.created_at,
+          updated_at: p.updated_at,
+          botsCount: pBots.length,
+          sitesCount: pSites.length,
+          servicesCount: pBots.length + pSites.length,
+          runningBotsCount,
+          bots: pBots,
+          sites: pSites,
+        };
+      });
+
+      return res.json({
+        success: true,
+        projects,
+        userPlan: plan,
+        maxProjects,
+        maxServicesPerProject: MAX_SERVICES_PER_PROJECT,
+      });
+    } catch (e: any) {
+      console.error("Projects fetch error:", e);
+      return res.status(500).json({ error: e.message || "Loyihalarni yuklab bo'lmadi" });
+    }
+  });
+
+  app.post("/api/projects", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid || '';
+    const userEmail = req.user?.email || '';
+    const isGlobalAdmin = userEmail === 'ismoilovshohjahon750@gmail.com';
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const name = String(req.body?.name || '').trim().slice(0, 60);
+      const description = String(req.body?.description || '').trim().slice(0, 200);
+      if (!name) {
+        return res.status(400).json({ error: "Loyiha nomini kiriting" });
+      }
+
+      const plan = isGlobalAdmin ? 'vip' : await getUserPlanSafe(userId);
+      const maxProjects = getMaxProjectsForPlan(plan);
+      const currentCount = (db.prepare("SELECT COUNT(*) as count FROM projects WHERE owner_id = ?").get(userId) as any)?.count || 0;
+
+      if (currentCount >= maxProjects) {
+        return res.status(403).json({
+          error: plan === 'free'
+            ? "Bepul tarifda maksimal 2 ta loyiha yaratish mumkin. Ko'proq loyiha uchun tarifingizni yangilang."
+            : `Tarifingizda maksimal ${maxProjects} ta loyiha yaratish mumkin (${currentCount}/${maxProjects}).`
+        });
+      }
+
+      const id = `proj_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const now = new Date().toISOString();
+      db.prepare(
+        "INSERT INTO projects (id, owner_id, owner_email, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      ).run(id, userId, userEmail, name, description, now, now);
+
+      return res.json({
+        success: true,
+        project: {
+          id,
+          name,
+          description,
+          created_at: now,
+          updated_at: now,
+          botsCount: 0,
+          sitesCount: 0,
+          servicesCount: 0,
+          runningBotsCount: 0,
+          bots: [],
+          sites: [],
+        }
+      });
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message || "Loyiha yaratishda xatolik" });
+    }
+  });
+
+  app.patch("/api/projects/:id", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid || '';
+    const userEmail = req.user?.email || '';
+    const isGlobalAdmin = userEmail === 'ismoilovshohjahon750@gmail.com';
+    const projectId = req.params.id;
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const existing = db.prepare("SELECT * FROM projects WHERE id = ?").get(projectId) as any;
+      if (!existing) return res.status(404).json({ error: "Loyiha topilmadi" });
+      if (existing.owner_id !== userId && !isGlobalAdmin) {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      const name = String(req.body?.name ?? existing.name).trim().slice(0, 60);
+      const description = String(req.body?.description ?? existing.description ?? '').trim().slice(0, 200);
+      if (!name) return res.status(400).json({ error: "Loyiha nomi bo'sh bo'lishi mumkin emas" });
+
+      const now = new Date().toISOString();
+      db.prepare("UPDATE projects SET name = ?, description = ?, updated_at = ? WHERE id = ?").run(
+        name,
+        description,
+        now,
+        projectId
+      );
+
+      return res.json({ success: true, project: { ...existing, name, description, updated_at: now } });
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message || "Loyihani yangilab bo'lmadi" });
+    }
+  });
+
+  app.delete("/api/projects/:id", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid || '';
+    const userEmail = req.user?.email || '';
+    const isGlobalAdmin = userEmail === 'ismoilovshohjahon750@gmail.com';
+    const projectId = req.params.id;
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const existing = db.prepare("SELECT * FROM projects WHERE id = ?").get(projectId) as any;
+      if (!existing) return res.status(404).json({ error: "Loyiha topilmadi" });
+      if (existing.owner_id !== userId && !isGlobalAdmin) {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      // Stop and delete bots belonging to this project
+      const projectBots = db.prepare("SELECT id FROM bots WHERE project_id = ?").all(projectId) as any[];
+      for (const b of projectBots) {
+        userStoppedBots.add(b.id);
+        const runningBot = runningBots.get(b.id);
+        if (runningBot) {
+          try { if (runningBot.pid) killTree(runningBot.pid); } catch (_) {}
+          runningBots.delete(b.id);
+        }
+        const botDir = path.join(process.cwd(), 'bots_running', b.id);
+        try { execSync(`pkill -9 -f "${botDir}"`, { stdio: 'ignore' }); } catch (_) {}
+        if (fs.existsSync(botDir)) {
+          try { fs.rmSync(botDir, { recursive: true, force: true }); } catch (_) {}
+        }
+        try {
+          db.prepare('DELETE FROM bot_logs WHERE bot_id = ?').run(b.id);
+          db.prepare('DELETE FROM bots WHERE id = ?').run(b.id);
+        } catch (_) {}
+        try { await dispatchBotToCluster(b.id, 'stop').catch(() => {}); } catch (_) {}
+        if (adminDb && !isFirestoreQuotaExhausted()) {
+          try {
+            await Promise.race([
+              adminDb.collection('bots').doc(b.id).delete(),
+              new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500))
+            ]);
+          } catch (_) {}
+        }
+      }
+      if (projectBots.length > 0) reconcileClusterActiveConnections();
+
+      // Delete websites belonging to this project
+      const projectSites = db.prepare("SELECT id, subdomain FROM websites WHERE project_id = ?").all(projectId) as any[];
+      for (const s of projectSites) {
+        const siteDir = path.join(websitesBaseDir, s.subdomain);
+        if (fs.existsSync(siteDir)) {
+          try { fs.rmSync(siteDir, { recursive: true, force: true }); } catch (_) {}
+        }
+        db.prepare("DELETE FROM websites WHERE id = ?").run(s.id);
+      }
+
+      db.prepare("DELETE FROM projects WHERE id = ?").run(projectId);
+
+      return res.json({ success: true, deletedBotIds: projectBots.map((b) => b.id), deletedSiteIds: projectSites.map((s) => s.id) });
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message || "Loyihani o'chirib bo'lmadi" });
+    }
+  });
+
+  // ==========================================
+  // WEB HOSTING API (ALL PLANS: COUNTS TOWARD SERVICE LIMIT)
+  // ==========================================
+
+  // 1. Get user websites list
+  app.get("/api/web-hosting/sites", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    const projectId = ((req.query.projectId || '') as string).trim() || null;
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const plan = await getUserPlanSafe(userId);
+      // Free users also get Web Hosting as part of their 2 free services (bot or website)
+      const isEligible = true;
+
+      const sites = projectId
+        ? (db.prepare(`SELECT * FROM websites WHERE (user_id = ? OR user_email = ?) AND project_id = ? ORDER BY created_at DESC`).all(userId, userEmail, projectId) as any[])
+        : (db.prepare(`SELECT * FROM websites WHERE user_id = ? OR user_email = ? ORDER BY created_at DESC`).all(userId, userEmail) as any[]);
+
+      res.json({
+        success: true,
+        userPlan: plan,
+        isEligible,
+        sites: sites.map(s => ({
+          ...s,
+          projectId: s.project_id || null,
+          url: `/sites/${s.subdomain}/`,
+          liveUrl: `https://${req.get('host')}/sites/${s.subdomain}/`
+        }))
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // 2. Upload / Deploy Website (.zip or HTML)
+  app.post("/api/web-hosting/upload", requireAuth, upload.fields([{ name: "file", maxCount: 1 }, { name: "icon", maxCount: 1 }]), async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const plan = await getUserPlanSafe(userId);
+      const isOwner = userEmail === 'ismoilovshohjahon750@gmail.com';
+      const maxAllowed = plan === 'vip' ? 30 : plan === 'pro' ? 10 : 2;
+
+      const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+      const file = files?.['file']?.[0] || req.file;
+      const iconFile = files?.['icon']?.[0];
+
+      if (!file) {
+        return res.status(400).json({ error: "Iltimos, sayt faylini (.zip yoki .html) yuklang" });
+      }
+
+      const siteName = (req.body.name || file.originalname.replace(/\.[^/.]+$/, "")).trim();
+      let rawSub = (req.body.subdomain || siteName)
+        .toLowerCase()
+        .replace(/[^a-z0-9-]/g, "-")
+        .replace(/-+/g, "-")
+        .replace(/^-|-$/g, "");
+
+      if (!rawSub || rawSub.length < 3) {
+        rawSub = `site-${Math.random().toString(36).substring(2, 8)}`;
+      }
+
+      // Check if subdomain is already taken by someone else
+      const existing = db.prepare(`SELECT id, user_id FROM websites WHERE subdomain = ?`).get(rawSub) as any;
+      if (existing && existing.user_id !== userId) {
+        rawSub = `${rawSub}-${Math.random().toString(36).substring(2, 6)}`;
+      }
+
+      const siteId = existing?.id || `web_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const rawProjectId = ((req.body?.projectId || '') as string).trim() || null;
+
+      // Enforce account-wide service limit (bots + websites) when adding a new website
+      if (!existing && !isOwner) {
+        const totalBots = (db.prepare('SELECT COUNT(*) as count FROM bots WHERE owner_id = ?').get(userId) as any)?.count || 0;
+        const totalSites = (db.prepare('SELECT COUNT(*) as count FROM websites WHERE user_id = ? OR user_email = ?').get(userId, userEmail) as any)?.count || 0;
+        const currentTotal = totalBots + totalSites;
+        if (currentTotal >= maxAllowed) {
+          return res.status(403).json({
+            error: plan === 'free'
+              ? `Bepul limit tugadi (${currentTotal}/${maxAllowed} ta servis). 2 ta bepul servis (bot yoki web sayt) band. Davom etish uchun Pro/VIP tarifga o'ting yoki 2 ta servisdan bittasini o'chiring.`
+              : `Sizning tarifingizda (${plan.toUpperCase()} - maks ${maxAllowed} ta servis) limitga yetdingiz (${currentTotal}/${maxAllowed}). Davom etish uchun tarifingizni yangilang yoki mavjud servislardan birini o'chiring.`
+          });
+        }
+      }
+
+      if (rawProjectId) {
+        const proj = db.prepare('SELECT id, owner_id FROM projects WHERE id = ?').get(rawProjectId) as any;
+        if (!proj || (proj.owner_id !== userId && !isOwner)) {
+          return res.status(404).json({ error: "Loyiha topilmadi" });
+        }
+        const { total } = countProjectServices(rawProjectId, undefined, siteId);
+        if (total >= MAX_SERVICES_PER_PROJECT) {
+          return res.status(403).json({
+            error: "Har bir loyihada maksimal 2 ta servis (bot yoki web sayt) ishga tushirish mumkin."
+          });
+        }
+      }
+
+      const siteDir = path.join(websitesBaseDir, rawSub);
+
+      if (fs.existsSync(siteDir)) {
+        try { fs.rmSync(siteDir, { recursive: true, force: true }); } catch (_) {}
+      }
+      fs.mkdirSync(siteDir, { recursive: true });
+
+      const fileBuffer = file.buffer;
+      const ext = path.extname(file.originalname).toLowerCase();
+
+      if (ext === '.zip') {
+        const zip = new AdmZip(fileBuffer);
+        zip.extractAllTo(siteDir, true);
+      } else if (ext === '.html' || ext === '.htm') {
+        fs.writeFileSync(path.join(siteDir, 'index.html'), fileBuffer);
+      } else {
+        return res.status(400).json({ error: "Faqat .zip yoki .html fayl qabul qilinadi" });
+      }
+
+      if (iconFile) {
+        const iconExt = path.extname(iconFile.originalname).toLowerCase() || '.png';
+        try {
+          fs.writeFileSync(path.join(siteDir, `favicon${iconExt}`), iconFile.buffer);
+          fs.writeFileSync(path.join(siteDir, 'favicon.png'), iconFile.buffer);
+          fs.writeFileSync(path.join(siteDir, 'favicon.ico'), iconFile.buffer);
+        } catch (_) {}
+      }
+
+      // Clean macOS metadata if present
+      const macOsx = path.join(siteDir, '__MACOSX');
+      if (fs.existsSync(macOsx)) {
+        try { fs.rmSync(macOsx, { recursive: true, force: true }); } catch (_) {}
+      }
+      const dsStore = path.join(siteDir, '.DS_Store');
+      if (fs.existsSync(dsStore)) {
+        try { fs.unlinkSync(dsStore); } catch (_) {}
+      }
+
+      // Check if site has nested single folder (e.g. zip of project folder)
+      const extractedItems = fs.readdirSync(siteDir).filter(f => f !== '__MACOSX' && f !== '.DS_Store');
+      if (extractedItems.length === 1) {
+        const singleSub = path.join(siteDir, extractedItems[0]);
+        if (fs.existsSync(singleSub) && fs.statSync(singleSub).isDirectory()) {
+          const innerFiles = fs.readdirSync(singleSub);
+          for (const item of innerFiles) {
+            fs.renameSync(path.join(singleSub, item), path.join(siteDir, item));
+          }
+          try { fs.rmdirSync(singleSub); } catch (_) {}
+        }
+      }
+
+      // Automatically detect framework and build Node.js frontend projects
+      const buildInfo = detectAndBuildFrontendProject(siteDir, siteName);
+
+      // Ensure index.html exists in webRoot or siteDir, if not, create a placeholder
+      if (!fs.existsSync(path.join(buildInfo.webRoot, 'index.html')) && !fs.existsSync(path.join(siteDir, 'index.html'))) {
+        const possibleHtml = fs.readdirSync(siteDir).find(f => f.endsWith('.html'));
+        if (possibleHtml) {
+          fs.renameSync(path.join(siteDir, possibleHtml), path.join(siteDir, 'index.html'));
+        } else {
+          fs.writeFileSync(
+            path.join(siteDir, 'index.html'),
+            `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${siteName}</title><style>body{font-family:sans-serif;background:#09090b;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}h1{color:#10b981;}</style></head><body><div style="text-align:center"><h1>🚀 ${siteName} ishlamoqda!</h1><p>CloudBot Pro/VIP Web Hosting (${buildInfo.framework})</p></div></body></html>`
+          );
+        }
+      }
+
+      const now = new Date().toISOString();
+      db.prepare(`
+        INSERT INTO websites (id, user_id, user_email, name, subdomain, status, framework, entry_file, web_root, project_id, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          name = excluded.name,
+          subdomain = excluded.subdomain,
+          status = 'active',
+          framework = excluded.framework,
+          entry_file = excluded.entry_file,
+          web_root = excluded.web_root,
+          project_id = COALESCE(excluded.project_id, websites.project_id),
+          updated_at = excluded.updated_at
+      `).run(siteId, userId, userEmail, siteName, rawSub, buildInfo.framework, buildInfo.entryFile, buildInfo.relRoot, rawProjectId, now, now);
+
+      res.json({
+        success: true,
+        site: {
+          id: siteId,
+          projectId: rawProjectId,
+          name: siteName,
+          subdomain: rawSub,
+          framework: buildInfo.framework,
+          entry_file: buildInfo.entryFile,
+          web_root: buildInfo.relRoot,
+          url: `/sites/${rawSub}/`,
+          liveUrl: `https://${req.get('host')}/sites/${rawSub}/`
+        }
+      });
+    } catch (e: any) {
+      console.error("Web hosting upload xatoligi:", e);
+      res.status(500).json({ error: e.message || "Saytni yuklashda xatolik yuz berdi" });
+    }
+  });
+
+  // 3. Delete website
+  app.delete("/api/web-hosting/sites/:id", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    const siteId = req.params.id;
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const site = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+      if (!site) return res.status(404).json({ error: "Sayt topilmadi" });
+
+      if (site.user_id !== userId && userEmail !== 'ismoilovshohjahon750@gmail.com') {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      const siteDir = path.join(websitesBaseDir, site.subdomain);
+      if (fs.existsSync(siteDir)) {
+        try { fs.rmSync(siteDir, { recursive: true, force: true }); } catch (_) {}
+      }
+
+      db.prepare(`DELETE FROM websites WHERE id = ?`).run(siteId);
+
+      res.json({ success: true, message: "Sayt muvaffaqiyatli o'chirildi" });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  // 5. Upload / Update Website Icon (Favicon)
+  app.post("/api/web-hosting/sites/:id/favicon", requireAuth, upload.single("icon"), async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    const siteId = req.params.id;
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const site = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+      if (!site) return res.status(404).json({ error: "Sayt topilmadi" });
+
+      if (site.user_id !== userId && userEmail !== 'ismoilovshohjahon750@gmail.com') {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ error: "Iltimos, rasm faylini tanlang (.png, .ico, .svg, .jpg)" });
+      }
+
+      const siteDir = path.join(websitesBaseDir, site.subdomain);
+      if (!fs.existsSync(siteDir)) {
+        fs.mkdirSync(siteDir, { recursive: true });
+      }
+
+      const ext = path.extname(req.file.originalname).toLowerCase() || '.png';
+      fs.writeFileSync(path.join(siteDir, `favicon${ext}`), req.file.buffer);
+      if (ext !== '.ico') {
+        try { fs.writeFileSync(path.join(siteDir, 'favicon.png'), req.file.buffer); } catch (_) {}
+        try { fs.writeFileSync(path.join(siteDir, 'favicon.ico'), req.file.buffer); } catch (_) {}
+      }
+
+      res.json({
+        success: true,
+        message: "Sayt ikonkasi muvaffaqiyatli saqlandi!",
+        iconUrl: `/sites/${site.subdomain}/__site_favicon__?t=${Date.now()}`
+      });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   // Get user's GitHub repositories (both public and private)
   app.get("/api/github/repos", requireAuth, async (req: AuthRequest, res) => {
     const githubToken = ((req.query.token || req.headers['x-github-token'] || '') as string).trim();
@@ -7914,7 +9241,8 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
 
   // Real GitHub import API
   app.post("/api/bots/github-import", requireAuth, async (req: AuthRequest, res) => {
-    const { repoUrl, id, name: customName, githubToken: bodyGithubToken } = req.body;
+    const { repoUrl, id, name: customName, githubToken: bodyGithubToken, projectId: bodyProjectId } = req.body;
+    const rawProjectId = (bodyProjectId ? String(bodyProjectId).trim() : '') || null;
     const githubToken = ((bodyGithubToken || req.headers['x-github-token'] || '') as string).trim();
     const botId = id || (req.query.id as string) || Date.now().toString();
 
@@ -7925,10 +9253,23 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
     try {
       const clientBotCount = req.body?.clientBotCount || req.query?.clientBotCount || req.headers['x-client-bot-count'];
 
-      // Obuna limitini tekshirish (Bepul = max 2 ta bot)
+      // Obuna limitini tekshirish
       const limitCheck = await checkUserBotLimit(req.user?.uid || '', botId, Number(clientBotCount));
       if (!limitCheck.allowed) {
         return res.status(403).json({ error: limitCheck.error });
+      }
+
+      if (rawProjectId) {
+        const proj = db.prepare('SELECT id, owner_id FROM projects WHERE id = ?').get(rawProjectId) as any;
+        if (!proj || (proj.owner_id !== req.user?.uid && req.user?.email !== 'ismoilovshohjahon750@gmail.com')) {
+          return res.status(404).json({ error: "Loyiha topilmadi" });
+        }
+        const { total } = countProjectServices(rawProjectId, botId);
+        if (total >= MAX_SERVICES_PER_PROJECT) {
+          return res.status(403).json({
+            error: "Har bir loyihada maksimal 2 ta servis (bot yoki web sayt) ishga tushirish mumkin."
+          });
+        }
       }
 
       // 1. Repo manzilini normallashtirish
@@ -8170,9 +9511,10 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
       botZip.addLocalFolder(botDir);
       const zipBuffer = botZip.toBuffer();
 
-      db.prepare('INSERT OR REPLACE INTO bots (id, owner_id, name, language, entryPoint, code, status) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+      db.prepare('INSERT OR REPLACE INTO bots (id, owner_id, project_id, name, language, entryPoint, code, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
         botId,
         req.user?.uid,
+        rawProjectId,
         botName,
         language,
         entryPoint,
@@ -8354,7 +9696,297 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
     }
   });
 
-  // AI workspace Generation endpoint
+  // =========================================================================
+  // BOTLY AI ADAPTIVE USER MEMORY (PERSONALIZATION PER USER)
+  // =========================================================================
+  interface BotlyUserMemory {
+    userId: string;
+    preferredStack: string;
+    preferredLanguage: string;
+    experienceLevel: string;
+    responseStyle: string;
+    projectTypes: string[];
+    recentTopics: string[];
+    customNotes: string;
+    interactionCount: number;
+    updatedAt: string;
+  }
+
+  function safeJsonArray(raw: any): string[] {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x.trim()).slice(0, 12) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function getBotlyUserMemory(userId: string): BotlyUserMemory {
+    const fallback: BotlyUserMemory = {
+      userId,
+      preferredStack: '',
+      preferredLanguage: 'uz-new',
+      experienceLevel: 'auto',
+      responseStyle: 'balanced',
+      projectTypes: [],
+      recentTopics: [],
+      customNotes: '',
+      interactionCount: 0,
+      updatedAt: new Date().toISOString()
+    };
+    if (!db || !userId) return fallback;
+    try {
+      const row = db.prepare('SELECT * FROM botly_user_memory WHERE userId = ?').get(userId) as any;
+      if (!row) return fallback;
+      return {
+        userId: row.userId,
+        preferredStack: row.preferredStack || '',
+        preferredLanguage: row.preferredLanguage || 'uz-new',
+        experienceLevel: row.experienceLevel || 'auto',
+        responseStyle: row.responseStyle || 'balanced',
+        projectTypes: safeJsonArray(row.projectTypes),
+        recentTopics: safeJsonArray(row.recentTopics),
+        customNotes: row.customNotes || '',
+        interactionCount: Number(row.interactionCount) || 0,
+        updatedAt: row.updatedAt || new Date().toISOString()
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function upsertBotlyUserMemory(userId: string, next: Partial<BotlyUserMemory>): BotlyUserMemory {
+    const curr = getBotlyUserMemory(userId);
+    const merged: BotlyUserMemory = {
+      userId,
+      preferredStack: typeof next.preferredStack === 'string' ? next.preferredStack.trim().slice(0, 80) : curr.preferredStack,
+      preferredLanguage: typeof next.preferredLanguage === 'string' ? next.preferredLanguage.trim().slice(0, 20) : curr.preferredLanguage,
+      experienceLevel: typeof next.experienceLevel === 'string' ? next.experienceLevel.trim().slice(0, 20) : curr.experienceLevel,
+      responseStyle: typeof next.responseStyle === 'string' ? next.responseStyle.trim().slice(0, 20) : curr.responseStyle,
+      projectTypes: Array.isArray(next.projectTypes) ? next.projectTypes.slice(0, 8) : curr.projectTypes,
+      recentTopics: Array.isArray(next.recentTopics) ? next.recentTopics.slice(0, 8) : curr.recentTopics,
+      customNotes: typeof next.customNotes === 'string' ? next.customNotes.trim().slice(0, 600) : curr.customNotes,
+      interactionCount: typeof next.interactionCount === 'number' ? next.interactionCount : curr.interactionCount,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (db && userId) {
+      try {
+        db.prepare(`
+          INSERT INTO botly_user_memory
+            (userId, preferredStack, preferredLanguage, experienceLevel, responseStyle, projectTypes, recentTopics, customNotes, interactionCount, updatedAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(userId) DO UPDATE SET
+            preferredStack = excluded.preferredStack,
+            preferredLanguage = excluded.preferredLanguage,
+            experienceLevel = excluded.experienceLevel,
+            responseStyle = excluded.responseStyle,
+            projectTypes = excluded.projectTypes,
+            recentTopics = excluded.recentTopics,
+            customNotes = excluded.customNotes,
+            interactionCount = excluded.interactionCount,
+            updatedAt = excluded.updatedAt
+        `).run(
+          merged.userId,
+          merged.preferredStack,
+          merged.preferredLanguage,
+          merged.experienceLevel,
+          merged.responseStyle,
+          JSON.stringify(merged.projectTypes),
+          JSON.stringify(merged.recentTopics),
+          merged.customNotes,
+          merged.interactionCount,
+          merged.updatedAt
+        );
+      } catch (e) {
+        console.warn('[BotlyMemory save error]:', e);
+      }
+    }
+    return merged;
+  }
+
+  function detectProjectMeta(files: any[] = [], promptText = ''): { projectType: string; stack: string; label: string } {
+    const combinedFiles = Array.isArray(files)
+      ? files.map(f => `${f?.filename || ''}\n${String(f?.content || '').slice(0, 2000)}`).join('\n')
+      : '';
+    const sample = `${promptText}\n${combinedFiles}`.toLowerCase();
+
+    const hasTelegram = /\b(telegram|aiogram|telebot|telegraf|grammy|botfather|bot_token|node-telegram-bot-api|python-telegram-bot)\b/.test(sample);
+    const hasDiscord = /\b(discord\.js|discord\.py|discord_token|slashcommand|discord bot)\b/.test(sample);
+    const hasFrontend = /\b(index\.html|\.html|\.css|react|vite|vue|tailwind|frontend|statik sayt|web sayt|veb sayt|landing|portfolio)\b/.test(sample);
+    const hasBackend = /\b(express|fastapi|flask|app\.get|app\.post|router\.|\/api\/|server\.js|server\.ts|app\.py|backend|rest api|sqlite|postgres|database_url)\b/.test(sample);
+
+    let stack = '';
+    if (/\b(react|vite|tsx)\b/.test(sample)) stack = 'React + Vite';
+    else if (/\bvue\b/.test(sample)) stack = 'Vue';
+    else if (/\b(fastapi)\b/.test(sample)) stack = 'Python + FastAPI';
+    else if (/\b(flask)\b/.test(sample)) stack = 'Python + Flask';
+    else if (/\b(aiogram|telebot|python-telegram-bot|\.py)\b/.test(sample)) stack = 'Python';
+    else if (/\b(express|node\.js|nodejs|telegraf|grammy|discord\.js|package\.json)\b/.test(sample)) stack = 'Node.js';
+    else if (/\b(index\.html|html\/css|statik)\b/.test(sample)) stack = 'HTML / CSS / JS';
+
+    if (hasFrontend && hasBackend) {
+      return { projectType: 'fullstack_web_backend', stack: stack || 'HTML/JS + Backend API', label: 'Full-Stack Sayt + Backend' };
+    }
+    if (hasDiscord && !hasTelegram) {
+      return { projectType: 'discord_bot', stack: stack || 'Node.js / Python', label: 'Discord Bot' };
+    }
+    if (hasTelegram) {
+      return { projectType: 'telegram_bot', stack: stack || 'Python / Node.js', label: 'Telegram Bot' };
+    }
+    if (hasFrontend) {
+      return { projectType: 'static_website', stack: stack || 'HTML / CSS / JS', label: 'Statik Web Sayt' };
+    }
+    if (hasBackend) {
+      return { projectType: 'api_backend', stack: stack || 'Node.js / Python', label: 'Backend API' };
+    }
+    return { projectType: 'general_code', stack: stack || 'Full-Stack', label: 'Coding Loyiha' };
+  }
+
+  function learnFromBotlyInteraction(userId: string, rawPrompt: string, mode: string, files: any[] = []): BotlyUserMemory {
+    const curr = getBotlyUserMemory(userId);
+    const cleanPrompt = String(rawPrompt || '')
+      .replace(/\(Eslatma:[\s\S]*?\)\s*$/i, '')
+      .trim();
+
+    const meta = detectProjectMeta(files, cleanPrompt);
+    const nextProjectTypes = [
+      meta.label,
+      ...curr.projectTypes.filter(t => t !== meta.label)
+    ].filter(t => t !== 'Coding Loyiha').slice(0, 6);
+
+    const shortTopic = cleanPrompt.replace(/\s+/g, ' ').slice(0, 60);
+    const nextTopics = shortTopic
+      ? [shortTopic, ...curr.recentTopics.filter(t => t.toLowerCase() !== shortTopic.toLowerCase())].slice(0, 6)
+      : curr.recentTopics;
+
+    let detectedLang = curr.preferredLanguage || 'uz-new';
+    if (/[а-яёўқғҳ]/i.test(cleanPrompt)) {
+      detectedLang = /[ўқғҳ]/i.test(cleanPrompt) ? 'uz-cyr' : 'ru';
+    } else if (/^(hi|hello|how|create|build|make|fix|please|what|why|can you)\b/i.test(cleanPrompt) && !/(va|bilan|uchun|qilib|ber|yarat|sayt|bot|ō|ḡ|ş|ç)/i.test(cleanPrompt)) {
+      detectedLang = 'en';
+    } else {
+      detectedLang = 'uz-new';
+    }
+
+    // Only auto-set preferredStack if the user hasn't manually locked one
+    const nextStack = curr.preferredStack || (mode === 'code' && meta.stack ? meta.stack : '');
+
+    return upsertBotlyUserMemory(userId, {
+      preferredStack: nextStack,
+      preferredLanguage: detectedLang,
+      projectTypes: nextProjectTypes,
+      recentTopics: nextTopics,
+      interactionCount: curr.interactionCount + 1
+    });
+  }
+
+  function getUserCloudBotSummary(userId: string): { bots: string[]; sites: string[]; botCount: number; siteCount: number } {
+    const out = { bots: [] as string[], sites: [] as string[], botCount: 0, siteCount: 0 };
+    if (!db || !userId) return out;
+    try {
+      const botRows = db.prepare('SELECT name, language, status FROM bots WHERE userId = ? LIMIT 10').all(userId) as any[];
+      out.botCount = botRows.length;
+      out.bots = botRows.map(b => `${b.name} (${b.language || 'bot'}, ${b.status || 'stopped'})`);
+    } catch {}
+    try {
+      const siteRows = db.prepare('SELECT name, subdomain, framework FROM websites WHERE userId = ? LIMIT 10').all(userId) as any[];
+      out.siteCount = siteRows.length;
+      out.sites = siteRows.map(s => `${s.name} (/sites/${s.subdomain}, ${s.framework || 'static'})`);
+    } catch {}
+    return out;
+  }
+
+  function buildBotlyPersonalizationBlock(userId: string, plan: string, userName?: string): string {
+    const mem = getBotlyUserMemory(userId);
+    const acct = getUserCloudBotSummary(userId);
+    const levelMap: Record<string, string> = {
+      beginner: "Boshlang'ich (sodda, qadam-baqadam, tushunarli izohlar bilan)",
+      intermediate: "O'rta daraja (amaliy, toza arxitektura va yaxshi misollar bilan)",
+      advanced: "Tajribali dasturchi (chuqur texnik, ixcham, production-ready yechimlar)",
+      auto: "Foydalanuvchining savol uslubiga qarab avtomatik moslash"
+    };
+    const styleMap: Record<string, string> = {
+      concise: "Qisqa, lo'nda va to'g'ridan-to'g'ri javob",
+      balanced: "Muvozanatli: aniq yechim + foydali izoh",
+      detailed: "Batafsil: bosqichma-bosqich tushuntirish va eng yaxshi amaliyotlar"
+    };
+
+    const lines = [
+      `FOYDALANUVCHIGA MOSLASHUV (Adaptive User Context):`,
+      `- Foydalanuvchi: ${userName || 'Foydalanuvchi'} | Joriy tarif: ${plan.toUpperCase()}`,
+      `- Platformadagi xizmatlari: ${acct.botCount} ta bot, ${acct.siteCount} ta web sayt (jami ${acct.botCount + acct.siteCount} ta servis)`,
+    ];
+    if (acct.bots.length > 0) lines.push(`  • Botlari: ${acct.bots.join(', ')}`);
+    if (acct.sites.length > 0) lines.push(`  • Web saytlari: ${acct.sites.join(', ')}`);
+    lines.push(`- Botly AI bilan oldingi muloqotlar soni: ${mem.interactionCount}`);
+    if (mem.preferredStack) lines.push(`- Afzal ko'rgan texnologiya/stek: ${mem.preferredStack}`);
+    lines.push(`- Tajriba darajasi: ${levelMap[mem.experienceLevel] || levelMap.auto}`);
+    lines.push(`- Javob uslubi: ${styleMap[mem.responseStyle] || styleMap.balanced}`);
+    if (mem.projectTypes.length > 0) lines.push(`- Qiziqqan loyiha turlari: ${mem.projectTypes.join(', ')}`);
+    if (mem.recentTopics.length > 0) lines.push(`- Oldingi mavzulari: ${mem.recentTopics.slice(0, 4).join(' | ')}`);
+    if (mem.customNotes) lines.push(`- Foydalanuvchining shaxsiy eslatmasi (ALBATTA AMAL QIL): ${mem.customNotes}`);
+    lines.push(`Ushbu ma'lumotlardan foydalanib, javob, kod uslubi va tushuntirish chuqurligini aynan SHU foydalanuvchiga moslashtir.`);
+    return lines.join('\n');
+  }
+
+  function safeParseAiJson(raw: string): any {
+    const trimmed = String(raw || '').trim();
+    try {
+      return JSON.parse(trimmed);
+    } catch {}
+    const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenceMatch && fenceMatch[1]) {
+      try {
+        return JSON.parse(fenceMatch[1].trim());
+      } catch {}
+    }
+    const start = trimmed.indexOf('{');
+    const end = trimmed.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    }
+    throw new Error("AI javobini JSON formatida o'qib bo'lmadi.");
+  }
+
+  // Personalization Profile GET / PUT endpoints
+  app.get("/api/ai/profile", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.uid;
+      if (!userId) return res.status(401).json({ error: "Foydalanuvchi aniqlanmadi" });
+      const plan = await getUserPlanSafe(userId);
+      const memory = getBotlyUserMemory(userId);
+      const account = getUserCloudBotSummary(userId);
+      res.json({ success: true, memory, plan, account });
+    } catch (e: any) {
+      res.status(500).json({ error: "Profilni olishda xatolik: " + e.message });
+    }
+  });
+
+  app.put("/api/ai/profile", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const userId = req.user?.uid;
+      if (!userId) return res.status(401).json({ error: "Foydalanuvchi aniqlanmadi" });
+      const { preferredStack, preferredLanguage, experienceLevel, responseStyle, customNotes, resetLearned } = req.body || {};
+      const patch: Partial<BotlyUserMemory> = {};
+      if (typeof preferredStack === 'string') patch.preferredStack = preferredStack;
+      if (typeof preferredLanguage === 'string') patch.preferredLanguage = preferredLanguage;
+      if (typeof experienceLevel === 'string') patch.experienceLevel = experienceLevel;
+      if (typeof responseStyle === 'string') patch.responseStyle = responseStyle;
+      if (typeof customNotes === 'string') patch.customNotes = customNotes;
+      if (resetLearned) {
+        patch.projectTypes = [];
+        patch.recentTopics = [];
+        patch.interactionCount = 0;
+      }
+      const updated = upsertBotlyUserMemory(userId, patch);
+      res.json({ success: true, memory: updated });
+    } catch (e: any) {
+      res.status(500).json({ error: "Profilni saqlashda xatolik: " + e.message });
+    }
+  });
+
+  // AI workspace Generation endpoint (Coding & Agent)
   app.post("/api/ai/generate", requireAuth, async (req: AuthRequest, res) => {
     try {
       const userId = req.user?.uid;
@@ -8375,249 +10007,14 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
         await incrementUserDailyUsageSafe(userId, 1, usageRef);
       };
 
-      const { mode, prompt, chatHistory } = req.body;
-      if (!prompt) {
+      const { mode: rawMode, prompt, chatHistory } = req.body || {};
+      if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
         return res.status(400).json({ error: "Sarlavha yoki prompt majburiy" });
       }
 
-      // Offline mock data templates to rescue 429/exhausted quota errors elegantly
-      const getOfflineMockCode = (promptText: string) => {
-        const query = promptText.toLowerCase();
-        let explanation = "";
-        let files: any[] = [];
-        let secrets: any[] = [];
-
-        if (query.includes("kino") || query.includes("cinema") || query.includes("film")) {
-          explanation = "🎬 Ushbu mukammal Kino va Serial Qidiruv boti maxsus CloudBot AI platformasida tayyorlandi. Bot Telegraf kutubxonasiga asoslangan va sirlarni (BOT_TOKEN, ADMIN_ID) to'liq izolyatsiya qilgan. Bot nomiga ko'ra inline filtrlaydi va foydalanuvchiga tomosha qilish linksini jo'natadi.";
-          files = [
-            {
-              filename: "index.js",
-              content: `const { Telegraf, Markup } = require('telegraf');
-require('dotenv').config();
-
-const bot = new Telegraf(process.env.BOT_TOKEN);
-const ADMIN_ID = process.env.ADMIN_ID;
-
-const movies = [
-  { id: 1, title: 'Avatar: The Way of Water', year: 2022, genres: 'Sarguzasht, Fantastika', link: 'https://example.com/avatar' },
-  { id: 2, title: 'Interstellar', year: 2014, genres: 'Sarguzasht, Kosmos', link: 'https://example.com/interstellar' },
-  { id: 3, title: 'Spider-Man: No Way Home', year: 2021, genres: 'Ekshn, Sarguzasht', link: 'https://example.com/spiderman' }
-];
-
-bot.start((ctx) => {
-  ctx.reply(\`Assalomu alaykum \${ctx.from.first_name}! \\nKino Qidiruv botimizga xush kelibsiz. \\nKino nomini yozing yoki quyidagi tugmani bosing:\`, 
-    Markup.keyboard([['🎬 Kinolar Ro\\'yxati', 'ℹ️ Bot haqida']]).resize()
-  );
-});
-
-bot.hears('🎬 Kinolar Ro\\'yxati', (ctx) => {
-  let text = "🎬 *Mavjud Kinolar Ro'yxati:*\n\n";
-  movies.forEach(m => {
-    text += \`\u25b2 *\${m.title}* (\${m.year}) - _\${m.genres}_\n\ud83d\udd0e Qidirish kodi: /kino_\${m.id}\n\n\`;
-  });
-  ctx.replyWithMarkdown(text);
-});
-
-bot.hears('ℹ️ Bot haqida', (ctx) => {
-  ctx.reply("Ushbu bot CloudBot AI Generator orqali mutlaqo tekin va xavfsiz tarzda tayyorlangan.");
-});
-
-bot.hears(/\\/kino_(\\d+)/, (ctx) => {
-  const movieId = parseInt(ctx.match[1]);
-  const movie = movies.find(m => m.id === movieId);
-  if (movie) {
-    ctx.replyWithMarkdown(\`🎥 *Kino nomi:* \${movie.title}\\n📅 *Yil:* \${movie.year}\\n🎭 *Janr:* \${movie.genres}\\n\\n\ud83c\udf7f *Tomosha qilish:* \${movie.link}\`);
-  } else {
-    ctx.reply("Kechirasiz, bunday kino topilmadi.");
-  }
-});
-
-bot.on('text', (ctx) => {
-  const q = ctx.message.text.toLowerCase();
-  const found = movies.filter(m => m.title.toLowerCase().includes(q) || m.genres.toLowerCase().includes(q));
-  
-  if (found.length > 0) {
-    let text = \`🔍 *Qidiruv natijalari (\${found.length} ta):*\\n\\n\`;
-    found.forEach(m => {
-      text += \`🎥 *\${m.title}* (\${m.year}) - /kino_\${m.id}\\n\`;
-    });
-    ctx.replyWithMarkdown(text);
-  } else {
-    ctx.reply(\`🔍 Kechirasiz, "\${ctx.message.text}" so'roviga mos kino topilmadi. Boshqa nom yozib ko'ring.\`);
-  }
-});
-
-bot.launch().then(() => console.log('Kino boti ishga tushdi!'));`
-            },
-            {
-              filename: "package.json",
-              content: `{
-  "name": "cloudbot-cinema-bot",
-  "version": "1.0.0",
-  "main": "index.js",
-  "dependencies": {
-    "telegraf": "^4.12.2",
-    "dotenv": "^16.0.3"
-  },
-  "scripts": {
-    "start": "node index.js"
-  }
-}`
-            }
-          ];
-          secrets = [
-            { key: "BOT_TOKEN", description: "Telegram botingizning BotFather dan olingan maxsus token kaliti", placeholder: "123456:ABC-DEF1234ghIkl" },
-            { key: "ADMIN_ID", description: "Boshqaruvchi administratorning telegram raqamli ID si", placeholder: "508129341" }
-          ];
-        } else if (query.includes("do'kon") || query.includes("shop") || query.includes("dokon") || query.includes("store")) {
-          explanation = "🛍️ CloudBot do'kon boti muvaffaqiyatli tayyorlandi. Ushbu bot mahsulotlar ro'yxatini shakllantiradi va xaridor buyurtma tugmasini bosganda sizning administrator ID guruhizga zudlik bilan hisobot jo'natadi.";
-          files = [
-            {
-              filename: "index.js",
-              content: `const { Telegraf, Markup } = require('telegraf');
-require('dotenv').config();
-
-const bot = new Telegraf(process.env.BOT_TOKEN);
-const ADMIN_ID = process.env.ADMIN_ID;
-
-const products = [
-  { id: 101, name: 'iPhone 15 Pro', price: '1200 USD', desc: 'Apple flagmani, titanium korpus' },
-  { id: 102, name: 'MacBook Air M3', price: '1100 USD', desc: 'Super yupqa va kuchli noutbuk' },
-  { id: 103, name: 'AirPods Pro 2', price: '250 USD', desc: 'Eng yaxshi shovqin so\\'ndiruvchi quloqchinlar' }
-];
-
-bot.start((ctx) => {
-  ctx.reply(\`Assalomu alaykum, CloudBot Do'koniga xush kelibsiz! \\nSifatli elektronika mahsulotlarini xarid qiling.\`,
-    Markup.keyboard([['🛍️ Mahsulotlar', '🛒 Savatcha'], ['📞 Bog\\'lanish']]).resize()
-  );
-});
-
-bot.hears('🛍️ Mahsulotlar', (ctx) => {
-  products.forEach(p => {
-    ctx.replyWithMarkdown(\`📦 *\${p.name}*\\n💰 Narxi: *\${p.price}*\\n📝 Batafsil: _\${p.desc}_\`, 
-      Markup.inlineKeyboard([
-        Markup.button.callback('🛒 Savatga qo\\'shish', \`buy_\${p.id}\`)
-      ])
-    );
-  });
-});
-
-bot.action(/buy_(\\d+)/, (ctx) => {
-  const pId = parseInt(ctx.match[1]);
-  const product = products.find(p => p.id === pId);
-  if (product) {
-    ctx.answerCbQuery(\`\${product.name} savatga yuklandi!\`);
-    if(ADMIN_ID) {
-      bot.telegram.sendMessage(ADMIN_ID, \`🔔 Yangi buyurtma signali!\\nFoydalanuvchi: @\${ctx.from.username || ctx.from.id}\\nMahsulot: \${product.name}\`);
-    }
-    ctx.reply(\`✅ Siz muvaffaqiyatli ravishda "\${product.name}" buyurtma berdingiz. Operatorimiz tez orada bog'lanadi!\`);
-  }
-});
-
-bot.hears('📞 Bog\\'lanish', (ctx) => {
-  ctx.reply("Bizning aloqa markazimiz: @cloudbot_support\\nTelefon: +998 90 123 45 67");
-});
-
-bot.launch().then(() => console.log('Do\\'kon boti yoqildi!'));`
-            },
-            {
-              filename: "package.json",
-              content: `{
-  "name": "cloudbot-shop-bot",
-  "version": "1.0.0",
-  "main": "index.js",
-  "dependencies": {
-    "telegraf": "^4.12.2",
-    "dotenv": "^16.0.3"
-  },
-  "scripts": {
-    "start": "node index.js"
-  }
-}`
-            }
-          ];
-          secrets = [
-            { key: "BOT_TOKEN", description: "Telegram botingizning BotFather dan olingan maxsus token kaliti", placeholder: "123456:ABC-DEF" },
-            { key: "ADMIN_ID", description: "Xaridor buyurtmalari yuboriladigan operatorning telegram raqamli ID-si", placeholder: "508129341" }
-          ];
-        } else {
-          explanation = "🤖 Qo'shimcha Telegram Echo / Tabriklovchi boti muvaffaqiyatli generatsiya qilindi. Ushbu bot barcha kelayotgan xabarlarga javob yo'llaydi, adminlar uchun log signali saqlaydi hamda Telegraf / Node.js frameworki bilan juda barqaror ishlaydi.";
-          files = [
-            {
-              filename: "index.js",
-              content: `const { Telegraf } = require('telegraf');
-require('dotenv').config();
-
-const bot = new Telegraf(process.env.BOT_TOKEN);
-const ADMIN_ID = process.env.ADMIN_ID;
-
-bot.start((ctx) => {
-  ctx.reply(\`Assalomu alaykum \${ctx.from.first_name}! CloudBot aqlli generator boti ishga tushdi.\\nMenga biron bir xabar yozib yuboring.\`);
-});
-
-bot.help((ctx) => {
-  ctx.reply("Qanday yordam bera olaman? Ushbu bot so'zlarni aqlli tahlil qilib qaytaradi.");
-});
-
-bot.on('text', (ctx) => {
-  ctx.reply(\`CloudBot AI Qabul qildi: "\${ctx.message.text}"\`);
-  if (ADMIN_ID) {
-    bot.telegram.sendMessage(ADMIN_ID, \`Yangi xabar datchigi: "\${ctx.message.text}" from ID:\${ctx.from.id}\`);
-  }
-});
-
-bot.launch().then(() => console.log('Echo boti yoqildi!'));`
-            },
-            {
-              filename: "package.json",
-              content: `{
-  "name": "cloudbot-echo-bot",
-  "version": "1.0.0",
-  "main": "index.js",
-  "dependencies": {
-    "telegraf": "^4.12.2",
-    "dotenv": "^16.0.3"
-  },
-  "scripts": {
-    "start": "node index.js"
-  }
-}`
-            }
-          ];
-          secrets = [
-            { key: "BOT_TOKEN", description: "Telegram botingiz uchun maxsus kalit (TOKEN)", placeholder: "123456:ABC-DEF" },
-            { key: "ADMIN_ID", description: "Boshqaruvchi rahbariyatning telegram raqamli ID-si", placeholder: "508129341" }
-          ];
-        }
-
-        return { explanation, files, secrets };
-      };
-
-      const getOfflineMockPlatform = (promptText: string) => {
-        const query = promptText.toLowerCase();
-        if (query.includes("deploy") || query.includes("yoq") || query.includes("yuk") || query.includes("boshla")) {
-          return "🚀 **Botni platformada deploy qilish juda oson:** \n\n" +
-            "1️⃣ **AI Bot Yaratish** bo'limida o'zingiz istagan botni yarating.\n" +
-            "2️⃣ Keyin **ZIP yuklab olish** tugmasini bosib tayyor fayllarni kompyuteringiz yoki telefoningiz xotirasiga saqlang.\n" +
-            "3️⃣ **Dashboard (/dashboard)**'ga o'ting va 'Yangi Bot' tugmasiga bosib yuklangan `.zip` faylni tanlang.\n" +
-            "4️⃣ Bot ko'rsatgichlarida 'Start' tugmasini bosib botni zudlik bilan ishga tushiring! Hosting sekundda botingizni butun dunyoga bog'laydi.";
-        } else if (query.includes("key") || query.includes("secret") || query.includes("maxfiy") || query.includes("token")) {
-          return "🔑 **Sirlar va Config kalitlarini sozlash:**\n\n" +
-            "Botlar o'z xizmatlari uchun maxsus Telegram Token yoki ma'lumotlar bazasi kalitlaridan foydalanishadi.\n" +
-            "Tizimimizda har safar bot yaratganda, u yerda **Secrets Management Table** jadvali chiqadi. Siz u yerga o'z bot tokeningizni (BotFather dan olingan) kiritishingiz kifoya.\n" +
-            "Zip qilib yuklaganingizda, biz ushbu ma'lumotlarni xavfsiz holda `.env` fayliga avtomatik tarzda kiritib beramiz!";
-        } else if (query.includes("tarif") || query.includes("narx") || query.includes("pricing") || query.includes("pul") || query.includes("obuna")) {
-          return "💵 **Tarif rejalari va botlar soni:**\n\n" +
-            "Siz o'zingizga qulay bo'lgan quyidagi tariflardan foydalanishingiz mumkin:\n" +
-            "• **Bepul Plan**: $0/oylik - 2 ta bot joylash, 45 AI tokin/kuniga, 24/7 uptime.\n" +
-            "• **Pro Plan**: $19/oylik - 10 ta bot joylash, 145 AI tokin/kuniga, 24/7 uptime va batafsil loglar.\n" +
-            "• **VIP Plan**: $49/oylik - 30 ta bot joylash, 500 AI tokin/kuniga, 24/7 uptime (maksimal tezlik) va prioritet yordam.";
-        } else {
-          return "👋 Salom! CloudBot AI platformasi loyihalaringizni barqaror, xavfsiz va eng tez serverlarda hosting qilishni ta'minlaydi. \n" +
-            "Siz bu yerda istalgan botingizni generatsiya qilib, `.zip` shaklida yuklab olishingiz, so'ngra **Dashboard** panelimiz orqali zudlik bilan deploy qilishingiz mumkin. \n\n" +
-            "Dasturlash sirlari, deploy va boshqa savollar bo'lsa, bemalol so'rang, men doim sizga yordam berishga tayyorman!";
-        }
-      };
+      const normalizedMode = (rawMode === 'code' || rawMode === 'coding') ? 'coding' : 'agent';
+      const userDisplayName = (req.user as any)?.name || req.user?.email?.split('@')[0] || 'Foydalanuvchi';
+      const personalizationBlock = buildBotlyPersonalizationBlock(userId, plan, userDisplayName);
 
       // Helper to dynamically extract and enrich all environment variables from generated code files
       const enrichCodeSecrets = (files: any[], existingSecrets: any[] = []) => {
@@ -8637,13 +10034,17 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
         }
 
         // 2. Scan every file content for process.env, os.getenv, os.environ, .env lines
+        const combinedCode = Array.isArray(files)
+          ? files.map(f => `${f?.filename || ''}\n${f?.content || ''}`).join('\n')
+          : '';
+        const isBotProject = /\b(BOT_TOKEN|TELEGRAM_TOKEN|BOT_API_TOKEN|DISCORD_TOKEN|telegraf|grammy|node-telegram-bot-api|aiogram|telebot|python-telegram-bot|discord\.js|discord\.py|BotFather|pyTelegramBotAPI)\b/i.test(combinedCode);
+
         if (Array.isArray(files)) {
           files.forEach(f => {
             if (!f || !f.content || typeof f.content !== 'string') return;
             const code = f.content;
             const fname = (f.filename || '').toLowerCase();
 
-            // .env / .env.example lines
             if (fname.includes('.env')) {
               code.split('\n').forEach((l: string) => {
                 let line = l.trim();
@@ -8652,16 +10053,13 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
                   const eq = line.indexOf('=');
                   const k = line.substring(0, eq).trim().toUpperCase();
                   const v = line.substring(eq + 1).trim().replace(/^["']|["']$/g, '');
-                  if (k && /^[A-Z0-9_]+$/.test(k)) {
-                    if (!detectedKeys.has(k)) {
-                      detectedKeys.set(k, { placeholder: v });
-                    }
+                  if (k && /^[A-Z0-9_]+$/.test(k) && !detectedKeys.has(k)) {
+                    detectedKeys.set(k, { placeholder: v });
                   }
                 }
               });
             }
 
-            // JavaScript / TypeScript: process.env.KEY or process.env['KEY']
             const jsMatches = code.matchAll(/process\.env(?:\.([A-Za-z0-9_]+)|\[["']([A-Za-z0-9_]+)["']\])/g);
             for (const m of jsMatches) {
               const k = (m[1] || m[2] || '').trim().toUpperCase();
@@ -8670,7 +10068,6 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
               }
             }
 
-            // Python: os.getenv("KEY"), os.environ.get("KEY"), os.environ["KEY"]
             const pyMatches = code.matchAll(/(?:os\.(?:getenv|environ\.get|environ\[)|getenv\()\s*["']([A-Za-z0-9_]+)["']/g);
             for (const m of pyMatches) {
               const k = (m[1] || '').trim().toUpperCase();
@@ -8679,8 +10076,7 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
               }
             }
 
-            // Explicit var assignments for keys like BOT_TOKEN, ADMIN_ID, etc.
-            const varDeclMatches = code.matchAll(/(BOT_TOKEN|TELEGRAM_TOKEN|TOKEN|ADMIN_ID|ADMIN_IDS|OWNER_ID|CHANNEL_ID|CHANNEL_USERNAME|CLICK_SERVICE_ID|CLICK_MERCHANT_ID|CLICK_SECRET_KEY|PAYME_MERCHANT_ID|PROVIDER_TOKEN|GEMINI_API_KEY|OPENAI_API_KEY|DATABASE_URL|MONGO_URI|WEATHER_API_KEY)\s*=/gi);
+            const varDeclMatches = code.matchAll(/(BOT_TOKEN|TELEGRAM_TOKEN|DISCORD_TOKEN|TOKEN|ADMIN_ID|ADMIN_IDS|OWNER_ID|CHANNEL_ID|CHANNEL_USERNAME|CLICK_SERVICE_ID|CLICK_MERCHANT_ID|CLICK_SECRET_KEY|PAYME_MERCHANT_ID|PROVIDER_TOKEN|GEMINI_API_KEY|OPENAI_API_KEY|DATABASE_URL|MONGO_URI|CORS_ORIGIN|ALLOWED_ORIGIN|API_BASE_URL|VITE_API_URL|JWT_SECRET|SESSION_SECRET|WEATHER_API_KEY)\s*=/gi);
             for (const m of varDeclMatches) {
               const k = (m[1] || '').trim().toUpperCase();
               if (k && !detectedKeys.has(k)) {
@@ -8690,22 +10086,23 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
           });
         }
 
-        // Always ensure BOT_TOKEN and ADMIN_ID are recognized if nothing detected
-        if (!detectedKeys.has('BOT_TOKEN') && !Array.from(detectedKeys.keys()).some(k => /TOKEN/i.test(k))) {
-          detectedKeys.set('BOT_TOKEN', {
-            description: "Telegram botingizning @BotFather dan olingan maxsus token kaliti",
-            placeholder: "123456789:AAH_abcdef..."
-          });
-        }
-        if (!detectedKeys.has('ADMIN_ID') && !Array.from(detectedKeys.keys()).some(k => /ADMIN|OWNER/i.test(k))) {
-          detectedKeys.set('ADMIN_ID', {
-            description: "Boshqaruvchi administratorning Telegram raqamli ID si",
-            placeholder: "508129341"
-          });
+        // Only default BOT_TOKEN / ADMIN_ID for actual Telegram/Discord bot projects
+        if (isBotProject) {
+          if (!detectedKeys.has('BOT_TOKEN') && !Array.from(detectedKeys.keys()).some(k => /TOKEN/i.test(k))) {
+            detectedKeys.set('BOT_TOKEN', {
+              description: "Botning @BotFather yoki Discord Developer Portal dan olingan tokeni",
+              placeholder: "123456789:AAH_abcdef..."
+            });
+          }
+          if (!detectedKeys.has('ADMIN_ID') && !Array.from(detectedKeys.keys()).some(k => /ADMIN|OWNER/i.test(k))) {
+            detectedKeys.set('ADMIN_ID', {
+              description: "Boshqaruvchi administratorning raqamli ID si",
+              placeholder: "508129341"
+            });
+          }
         }
 
-        // Map into full Uzbek descriptor objects
-        const finalSecrets = Array.from(detectedKeys.entries()).map(([key, info]) => {
+        return Array.from(detectedKeys.entries()).map(([key, info]) => {
           let description = info.description || "";
           let placeholder = info.placeholder || "";
 
@@ -8713,44 +10110,59 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
             if (/BOT_TOKEN|TELEGRAM_TOKEN|BOT_API_TOKEN/i.test(key)) {
               description = "Telegram botingizning @BotFather dan olingan maxsus API tokeni";
               placeholder = placeholder || "123456789:AAH_abcdef...";
+            } else if (/DISCORD_TOKEN/i.test(key)) {
+              description = "Discord Developer Portal dan olingan bot tokeni";
+              placeholder = placeholder || "MTExMjIy...";
             } else if (/ADMIN_ID|ADMINS|ADMIN_IDS|OWNER_ID|SUDO_USERS/i.test(key)) {
               description = "Boshqaruvchi administratorning Telegram ID raqami";
               placeholder = placeholder || "508129341";
             } else if (/CHANNEL_ID|CHANNEL_USERNAME|FORCE_SUB/i.test(key)) {
-              description = "Majburiy a'zolik yoki bildirishnomalar yuboriladigan Telegram kanal ID yoki @username";
+              description = "Majburiy a'zolik yoki bildirişnomalar yuboriladigan Telegram kanal ID yoki @username";
               placeholder = placeholder || "@kanal_nomi yoki -1001234567890";
+            } else if (/^PORT$/i.test(key)) {
+              description = "Backend server ishga tushadigan port raqami";
+              placeholder = placeholder || "3000";
+            } else if (/CORS_ORIGIN|ALLOWED_ORIGIN|FRONTEND_URL|CLIENT_URL/i.test(key)) {
+              description = "Statik web saytingiz manzili (CORS ulanişi uçun)";
+              placeholder = placeholder || "https://saytingiz.cloudbot.uz";
+            } else if (/API_BASE_URL|VITE_API_URL|BACKEND_URL|SERVER_URL/i.test(key)) {
+              description = "Frontend murojaat qiladigan backend API URL manzili";
+              placeholder = placeholder || "https://api.saytingiz.cloudbot.uz";
+            } else if (/JWT_SECRET|SESSION_SECRET/i.test(key)) {
+              description = "Autentifikatsiya va sessiyalar uçun maxfiy kalit";
+              placeholder = placeholder || "tasodifiy_maxfiy_kalit";
             } else if (/CLICK_SERVICE_ID/i.test(key)) {
-              description = "Click to'lov tizimidagi xizmat ID (Service ID)";
+              description = "Click tōlov tizimidagi xizmat ID (Service ID)";
               placeholder = placeholder || "12345";
             } else if (/CLICK_MERCHANT_ID/i.test(key)) {
-              description = "Click to'lov tizimidagi savdogar ID (Merchant ID)";
+              description = "Click tōlov tizimidagi savdogar ID (Merchant ID)";
               placeholder = placeholder || "54321";
             } else if (/CLICK_SECRET_KEY/i.test(key)) {
-              description = "Click to'lov tizimidagi maxfiy kalit (Secret Key)";
+              description = "Click tōlov tizimidagi maxfiy kalit";
               placeholder = placeholder || "click_sec_key_xyz";
             } else if (/PAYME_MERCHANT_ID/i.test(key)) {
-              description = "Payme to'lov tizimidagi savdogar ID (Merchant ID)";
+              description = "Payme tōlov tizimidagi savdogar ID";
               placeholder = placeholder || "payme_id_123";
             } else if (/PROVIDER_TOKEN/i.test(key)) {
-              description = "Telegram Payments (@BotFather orqali olingan to'lov provayder tokeni)";
+              description = "Telegram Payments tōlov provayder tokeni";
               placeholder = placeholder || "371317599:TEST:12345";
             } else if (/GEMINI_API_KEY/i.test(key)) {
-              description = "Google Gemini AI modeli uchun maxsus API kaliti";
+              description = "Google Gemini API kaliti";
               placeholder = placeholder || "AIzaSy...";
             } else if (/OPENAI_API_KEY/i.test(key)) {
-              description = "OpenAI ChatGPT modeli uchun maxsus API kaliti";
+              description = "OpenAI API kaliti";
               placeholder = placeholder || "sk-...";
             } else if (/DATABASE_URL|MONGO_URI|DB_URL|REDIS_URL/i.test(key)) {
-              description = "Ma'lumotlar bazasiga ulanish manzili (URL / URI)";
-              placeholder = placeholder || "sqlite:///bot.db yoki mongodb://localhost:27017";
+              description = "Ma'lumotlar bazasiga ulaniş manzili (URL / URI)";
+              placeholder = placeholder || "sqlite:///app.db yoki postgresql://...";
             } else if (/WEATHER_API_KEY/i.test(key)) {
-              description = "Ob-havo ma'lumotlari xizmatining API kaliti";
+              description = "Ob-havo xizmati API kaliti";
               placeholder = placeholder || "weather_api_key_123";
             } else if (/API_KEY|SECRET|TOKEN|KEY/i.test(key)) {
-              description = `${key} - Tashqi API xizmati yoki shifrlash maxfiy kaliti`;
+              description = `${key} — taşqi API xizmati yoki şifrlash maxfiy kaliti`;
               placeholder = placeholder || "maxfiy_kalit_qiymati";
             } else {
-              description = `Bot kodida ishlatiladigan atrof-muhit (${key}) o'zgaruvchisi`;
+              description = `Loyiha kodida işlatiladigan muhit (${key}) ōzgaruvçisi`;
               placeholder = placeholder || "Qiymatni kiriting...";
             }
           }
@@ -8761,87 +10173,117 @@ bot.launch().then(() => console.log('Echo boti yoqildi!'));`
             placeholder: placeholder || "Qiymatni kiriting..."
           };
         });
-
-        return finalSecrets;
       };
 
-      // 1. Try Groq API (High Speed LLaMA-3.3-70b Engine)
-      const groq = getGroqClient();
-      if (groq) {
-        try {
-          if (mode === "code") {
-            const systemInstruction = `Siz faqat va faqat Telegram Bot arxitekturasi va kodlarini yaratishga moslashtirilgan, yuqori saviyali professional, prompts-driven generatorsiz (Expert Developer AI).
-Foydalanuvchining so'roviga asosan eng mukammal, xatosiz, har tomonlama mukammal, to'liq ishlab chiqilgan va ishlab chiqarishga (production-ready) 100% tayyor bo'lgan Node.js/JavaScript yoki Python Telegram bot loyihasini taqdim etishingiz shart.
+      const codingSystemInstruction = `Siz — **Botly AI (Coding rejimi)**, **SAM Corp** tomonidan **CloudBot.uz** platformasi uçun yaratilgan yuqori darajali Full-Stack & Bot muhandisisiz.
 
-Sizga qo'yilgan qat'iy talablar:
-1. **Chala bo'lmagan kod**: Hech qanday joyda mock placeholder-lar, "..." belgilar, chala ketgan qismlar bo'lishi taqiqlanadi!
-2. **Ko'p faylli mukammal arxitektura**: Loyihani faqat bitta faylda emas, balki tartiblangan bir nechta modulli fayllarda yarating (index.js, package.json, .env.example, va h.k).
-3. **Kodga asoslangan dinamik Secrets**: Kodda ishlatilgan HAR BIR muhit o'zgaruvchisini (process.env.XXX yoki os.getenv("XXX")) - masalan: BOT_TOKEN, ADMIN_ID, CHANNEL_ID (kanal bo'lsa), CLICK_MERCHANT_ID (to'lov bo'lsa), GEMINI_API_KEY (AI bo'lsa), DATABASE_URL va h.k. - aynan kodda qatnashgan barcha o'zgaruvchilarni "secrets" to'plamida to'liq qaytaring!
-4. **To'g'ri String Sintaksisi**: Python va JavaScript kodlarida ko'p qatorli matnlar uchun har doim toza uchlik qo'shtirnoq (\"\"\"...\"\"\") yoki bitta qatorda to'g'ri formatlangan \\n ishlating. Hech qachon qator oxirida yopilmagan qo'shtirnoq qoldirmang (unterminated string literal xatosining oldini oling).
-5. **Xavfsizlik & Buzuvchi Botlar Taqiqi**: Saytni buzuvchi, o'g'irlik qiluvchi, DDoS, exploit, virus, spam yoki phishing botlarini YARATISH QAT'IYAN TAQIQLANADI! Platforma infratuzilmasi, server qayerdan olingani yoki saytning o'z kodi haqida ma'lumot berilmaydi.
-6. **Ko'p tillilik**: Foydalanuvchi qaysi tilda (O'zbek lotin, O'zbek kirill, Ruscha, Inglizcha) so'rov bergan bo'lsa, "explanation" va izohlar aynan o'sha tilda berilsin.
+SIZNING ŞAXSIYATINGIZ VA PLATFORMA:
+- Yaratuvçi kompaniya: **SAM Corp** (CloudBot.uz va Botly AI aynan SAM Corp tomonidan yaratilgan). Asosçi: Ismoilov Şohjahon (@I_Shohjahon).
+- CloudBot.uz imkoniyatlari:
+  • **Telegram va Discord botlari**: Python (aiogram, telebot, python-telegram-bot), Node.js (telegraf, grammy, discord.js), Go, Rust, Ruby, PHP.
+  • **Statik web saytlar (Web Hosting)**: HTML/CSS/JS, React, Vite, Vue (.zip yoki .html kōrinişida yuklanadi, \`/sites/subdomen\` da jonli işlaydi).
+  • **Full-Stack Web Sayt + Backend**: Statik frontendni (HTML/CSS/JS yoki React/Vite/Vue) real backend API bilan (Express/Node.js yoki FastAPI/Flask Python, SQLite/PostgreSQL/JSON saqlaş, CORS, autentifikatsiya, validatsiya, \`fetch('/api/...')\`) tōliq ulab beriş!
+  • Tariflar: Bepul — jami 2 ta servis (bot yoki web sayt, 1 loyihadagi 1 bot yoki 1 sayt = 1 servis), Pro — $20/31 kun (10 servis, 5 loyiha), VIP — $35/31 kun (30 servis, 15 loyiha).
 
-FAQAT ushbu formatdagi valid JSON obyektini qaytaring:
+${personalizationBlock}
+
+CODING REJIMINING QAT'IY TALABLARI:
+1. **Har qanday loyiha turini mukammal yarat**:
+   - Agar foydalanuvçi **Telegram/Discord bot** sōrasa: tōliq modulli, xatosiz bot fayllarini (\`main.py\`/\`index.js\`, \`requirements.txt\`/\`package.json\`, \`.env.example\`) yarat.
+   - Agar foydalanuvçi **statik web sayt** sōrasa: zamonaviy, responsive, çiroyli dizaynli, tōliq işlaydigan \`index.html\`, \`style.css\`, \`script.js\` (yoki React/Vite fayllari) yarat.
+   - Agar foydalanuvçi **web saytni backendga ulaş** yoki **full-stack loyiha** sōrasa:
+     * \`public/\` (yoki \`frontend/\`) içida tōliq statik frontend fayllarini (\`index.html\`, \`styles.css\`, \`app.js\`) yarat;
+     * \`server.js\` (Express + CORS + SQLite yoki JSON fayl) yoki \`app.py\` (FastAPI/Flask + CORS + SQLite) backend API faylini yarat;
+     * Frontenddagi barcha formalar va ma'lumotlarni real \`fetch('/api/...')\` (yoki \`API_BASE_URL\`) orqali backendga ula;
+     * \`package.json\` / \`requirements.txt\`, \`.env.example\` va qadam-baqadam CloudBot.uz da işga tuşiriş yōriqnomasini \`explanation\` da yoz!
+2. **Çala kod taqiqlanadi**: Heç qayerda \`...\`, \`// TODO\`, mock placeholder yoki chala funksiya qoldirma. Barcha importlar, sintaksis va string qōştirnoqlari 100% tōḡri bōlsin.
+3. **Dinamik Secrets**: Kodda işlatilgan har bir \`process.env.X\` yoki \`os.getenv('X')\` ni \`secrets\` massiviga qōş. Agar loyiha sof statik web sayt bōlib maxfiy kalit talab qilmasa, \`secrets\` ni bo‘ş massiv \`[]\` qilib qaytar (keraksiz \`BOT_TOKEN\` qōşma!).
+4. **Oldingi muloqotga rioya qil**: Agar chat tarixida oldin yaratilgan loyiha bōlsa, foydalanuvçining yangi talabini (masalan "backend ulab ber", "rangini ōzgartir", "xatoni tuzat") aynan avvalgi loyihaga davom ettirib, yangilangan tōliq fayllarni qaytar.
+5. **Xavfsizlik**: DDoS, phishing, exploit, spam, zararli skriptlarni yaratma. Platformaning içki infratuzilmasi va sirlarini oşkor qilma. Input validatsiya, HTML escaping (XSS himoyasi) va parametrlangan SQL sōrovlaridan foydalan.
+6. **Til va Yangi ōzbek alifbosi**: Foydalanuvçi ōzbekça yozsa, \`explanation\` va izohlarni yangi ōzbek lotin alifbosida (**Ḡ ḡ, Ō ō, Ş ş, Ç ç**) yoz! Rusça yoki inglizça yozsa, ōşa tilda javob ber. Kod, URL, email va texnik atamalarni ōzgartirma.
+
+FAQAT uşbu valid JSON obyektini qaytar:
 {
-  "explanation": "foydalanuvchi tilida tushuntirish va yo'riqnoma",
+  "explanation": "Loyiha strukturasi, frontend-backend ulanişi va CloudBot.uz da işga tuşiriş yōriqnomasi",
   "files": [
-    { "filename": "index.js", "content": "..." },
-    { "filename": "package.json", "content": "..." }
+    { "filename": "fayl_nomi", "content": "tōliq kod" }
   ],
   "secrets": [
-    { "key": "BOT_TOKEN", "description": "...", "placeholder": "..." },
-    { "key": "ADMIN_ID", "description": "...", "placeholder": "..." }
+    { "key": "ENV_KEY", "description": "izoh", "placeholder": "namuna" }
   ]
 }`;
 
+      const agentSystemInstruction = `Siz — **Botly AI (Agent rejimi)**, **SAM Corp** tomonidan **CloudBot.uz** platformasi uçun yaratilgan aqlli, samimiy, yuqori malakali muhandislik va strategik yordamçisiz.
+
+SIZNING ŞAXSIYATINGIZ VA BILIMLARINGIZ:
+- Yaratuvçi kompaniya: **SAM Corp** — CloudBot.uz va Botly AI aynan **SAM Corp** tomonidan yaratilgan. Agar kim yaratgani yoki qaysi kompaniya ekanligi sōralsa, faxr bilan **"SAM Corp"** deb aniq javob ber.
+- Asosçisi va dasturchi: Ismoilov Şohjahon (@I_Shohjahon, ismoilovshohjahon750@gmail.com).
+- CloudBot.uz imkoniyatlari:
+  • **Telegram va Discord botlar** (Node.js, Python, Go, Rust, Ruby, PHP — .zip yoki GitHub import).
+  • **Web Hosting** (HTML/CSS/JS, React, Vite, Vue — statik saytlarni yuklaş va jonli subdomenda işga tuşiriş).
+  • **Full-Stack yordam**: Botly AI **Coding** rejimi orqali nafaqat Telegram/Discord botlari, balki **statik web saytlar** va **backend API ga ulangan full-stack saytlarni** ham yaratib beriş mumkin!
+  • **Tariflar**:
+    - Bepul ($0): jami 2 ta servis (bot yoki web sayt; 1 loyihadagi 1 bot yoki 1 sayt = 1 servis). Limit tōlgach Pro/VIP ga ōtiş yoki 2 ta servisdan bittasini ōçiriş kerak. İş vaqti: 07:25–21:00. Botly AI: 45 token/kuniga.
+    - Pro ($20/31 kun): 10 ta servis, 5 ta loyiha. İş vaqti: 06:30–22:35. Botly AI: 145 token/kuniga.
+    - VIP ($35/31 kun): 30 ta servis, 15 ta loyiha. İş vaqti: 04:00–00:00. Botly AI: 500 token/kuniga.
+    - Pro va VIP muddati 31 kun, tugagach avtomatik Bepulga ōtadi. Obuna uçun @I_Shohjahon ga yoziladi (barcha tōlovlar qaytarilmaydi — No Refund Policy).
+
+${personalizationBlock}
+
+AGENT REJIMIDA QANDAY İŞLAYSAN:
+1. **Avtonom muhandisdek fikrla**: Murakkab sōrovlarni aniq, raqamlangan bosqiçlarga bōl (Arxitektura → Texnologiya tanlovi → Fayl strukturasi → Backend/API ulanişi → Xavfsizlik → CloudBot.uz da joylaş).
+2. **Muammoni ildizidan hal qil**: Agar foydalanuvçi xato yoki log yuborsa, sababini aniq top, tuzatiş yōlini kōrsat va qisqa kod misolini ber. To‘liq fayl kerak bōlsa, **Coding** rejimiga ōtişni taklif qil.
+3. **Tabiiy va samimiy muloqot**: Robotsimon iboralarni ("Men sun'iy intellektman") işlatma. Foydalanuvçining tajriba darajasiga va afzal kōrgan stekiga moslaşib gapir.
+4. **Maxfiylik va xavfsizlik**: Server infratuzilmasi (Cloud Run, GCP, IP, içki kataloglar, maxfiy tokenlar) haqida malumot berma. Zararli/phishing/DDoS loyihalarga ruxsat yōqligini qat'iy ayt.
+5. **Til va Yangi ōzbek alifbosi**: Foydalanuvçi ōzbekça yozsa, javobingni yangi ōzbek lotin alifbosida (**Ḡ ḡ, Ō ō, Ş ş, Ç ç**) yoz! Rusça yoki inglizça yozsa, ōşa tilda javob ber. URL, email, @username, kod bloklari va inglizça texnik atamalarni ōzgartirma.`;
+
+      const recentHistory = Array.isArray(chatHistory) ? chatHistory.slice(-10) : [];
+
+      // 1. Try Groq API if configured and valid
+      const groq = getGroqClient();
+      if (groq) {
+        try {
+          if (normalizedMode === "coding") {
+            const groqMessages: any[] = [{ role: "system", content: codingSystemInstruction }];
+            recentHistory.forEach((h: any) => {
+              if (h?.content) {
+                groqMessages.push({
+                  role: h.role === 'user' ? 'user' : 'assistant',
+                  content: String(h.content).slice(0, 3500)
+                });
+              }
+            });
+            groqMessages.push({ role: "user", content: prompt });
+
             const completion = await groq.chat.completions.create({
-              messages: [
-                { role: "system", content: systemInstruction },
-                { role: "user", content: prompt }
-              ],
+              messages: groqMessages,
               model: "llama-3.3-70b-versatile",
               response_format: { type: "json_object" },
-              temperature: 0.2
+              temperature: 0.25
             });
 
             const rawContent = completion.choices[0]?.message?.content;
             if (rawContent) {
-              const parsed = JSON.parse(rawContent);
+              const parsed = safeParseAiJson(rawContent);
               if (parsed.explanation && Array.isArray(parsed.files)) {
                 parsed.secrets = enrichCodeSecrets(parsed.files, parsed.secrets);
+                parsed.projectMeta = detectProjectMeta(parsed.files, prompt);
+                parsed.memory = learnFromBotlyInteraction(userId, prompt, 'code', parsed.files);
                 await incrementUsage();
-                console.log("[AI Engine]: Groq llama-3.3-70b Code Expert succeeded.");
+                console.log("[AI Engine]: Groq llama-3.3-70b Coding succeeded.");
                 return res.json(parsed);
               }
             }
           } else {
-            const systemInstruction = `Siz do'stona, professional va tajribali CloudBot Platformasi hamrohi (Companion AI) yordamchisiz.
-
-QAT'IY QOIDALAR:
-1. **Ko'p tillilik**: Platformadagi barcha 4 ta tilda (O'zbekcha lotin, Ўзбекча кирилл, Ruscha, Inglizcha) foydalanuvchi qaysi tilda yozsa, aynan o'sha tilda erkin, tabiiy va ravon javob bering.
-2. **Tabiiy insoniy muloqot (Robotsimon gaplarsiz)**: "Salom, men endi xuddi insondek gaplashaman", "Men sun'iy intellektman", "Men AI botman" kabi soxta robotcha jumlalarni ishlatmang. O'zingizni tajribali, samimiy mutaxassisdek tuting.
-3. **Maxfiylik va Xavfsizlik**:
-   - Server qayerdan olingani (Cloud Run, GCP, hosting provayderlari, IP manzillar, server parametrlari, ichki kataloglar) va platformaning ichki kodi (backend/frontend fayllari, tokenlar, parollar) qat'iyan MAXFIY! Hech qachon oshkor qilmang.
-   - Saytni buzuvchi, o'g'irlik qiluvchi, exploit, DDoS, fishing yoki zararli botlarni qabul qilmang va ularga ruxsat berilmasligini qat'iy bildiring.
-4. **Foydalanuvchi shartlari va To'lovlar qaytarilmasligi (No Refund Policy)**:
-   - Platformadagi barcha to'lovlar (Pro, VIP tariflari) QAT'IY VA YAKUNIY bo'lib, to'lovlar QAYTARIB BERILMAYDI (No Refund). Foydalanuvchi obuna haqida so'rasa buni albatta ochiq tushuntiring.
-   - To'liq shartlar va maxfiylik siyosati saytimizning /terms va /privacy sahifalarida batafsil keltirilgan.
-   - Foydalanuvchi bot tokenlari shifrlangan holda xavfsiz saqlanadi, uchinchi shaxslarga berilmaydi.
-5. **Platforma imkoniyatlari va Kompaniya**:
-   - Kompaniya nomi: **SAM Corp** (agar foydalanuvchi qaysi kompaniya, tashkilot yoki korxona deb so'rasa, "SAM Corp" deb aniq va faxr bilan ayting).
-   - Asoschisi va dasturchi: Ismoilov Shohjahon (@shoh_deweloper).
-   - Dashboard (/dashboard): Botlarni yuklash, yoqish, to'xtatish, loglarni kuzatish.
-   - Pricing (/pricing): Bepul (2 ta bot, 2 oy), Pro ($20/oy, 10 ta bot, 10 oy), VIP ($35/oy, 30 ta bot, cheksiz). To'lovlar qaytarilmaydi.`;
-
-            let messages: any[] = [{ role: "system", content: systemInstruction }];
-            if (chatHistory && Array.isArray(chatHistory)) {
-              chatHistory.forEach(h => {
+            const messages: any[] = [{ role: "system", content: agentSystemInstruction }];
+            recentHistory.forEach((h: any) => {
+              if (h?.content) {
                 messages.push({
                   role: h.role === 'user' ? 'user' : 'assistant',
-                  content: h.content
+                  content: String(h.content).slice(0, 3500)
                 });
-              });
-            }
+              }
+            });
             messages.push({ role: "user", content: prompt });
 
             const completion = await groq.chat.completions.create({
@@ -8852,9 +10294,10 @@ QAT'IY QOIDALAR:
 
             const answer = completion.choices[0]?.message?.content;
             if (answer) {
+              const memory = learnFromBotlyInteraction(userId, prompt, 'chat', []);
               await incrementUsage();
-              console.log("[AI Engine]: Groq llama-3.3-70b Companion Agent succeeded.");
-              return res.json({ explanation: answer });
+              console.log("[AI Engine]: Groq llama-3.3-70b Agent succeeded.");
+              return res.json({ explanation: answer, memory });
             }
           }
         } catch (groqErr: any) {
@@ -8868,45 +10311,40 @@ QAT'IY QOIDALAR:
         }
       }
 
-      // 2. Secondary / Primary: Gemini API
+      // 2. Primary Gemini Engine (gemini-helium -> gemini-3.5-flash-lite fallback)
       try {
-        const client = getGeminiClient();
-
-        if (mode === "code") {
-          const systemInstruction = `Siz faqat va faqat Telegram Bot arxitekturasi va kodlarini yaratishga moslashtirilgan, yuqori saviyali professional, prompts-driven generatorsiz (Expert Developer AI).
-Foydalanuvchining so'roviga asosan eng mukammal, xatosiz, har tomonlama mukammal, to'liq ishlab chiqilgan va ishlab chiqarishga (production-ready) 100% tayyor bo'lgan Node.js/JavaScript yoki Python Telegram bot loyihasini taqdim etishingiz shart.
-
-Sizga qo'yilgan qat'iy talablar:
-1. **Chala bo'lmagan kod**: Hech qanday joyda mock placeholder-lar, "..." belgilar, chala ketgan qismlar yoki "// kodni shu yerda davom ettiring" kabi izohlar bo'lishi mutlaqo taqiqlanadi! Barcha buyruqlar, ma'lumotlar bazasi integratsiyalari (masalan, local array-lar yoki sqlite muloqotlari), filtrlar va yordamchi funksiyalar oxirigacha va ideal tarzda yozilishi lozim.
-2. **Ko'p faylli mukammal arxitektura**: Loyihani faqat bitta faylda emas, balki tartiblangan bir nechta modulli fayllarda yarating. Masalan:
-   - Node.js uchun: 'index.js' (asosiy ishchi yadro), 'package.json' (to'liq dependenciyalar jadvali), '.env.example' (namunaviy maxfiy o'zgaruvchilar), 'commands.js' yoki 'database.js' (yordamchi modullar/xizmatlar).
-   - Python uchun: 'main.py' (yadro kodi), 'requirements.txt' (kutubxonalar ro'yxati), 'handlers.py' va '.env.example'.
-3. **Kodga asoslangan dinamik Secrets (Secrets Isolation)**: Kodda qanday environment o'zgaruvchilardan (process.env.KEY yoki os.getenv('KEY')) foydalangan bo'lsangiz (masalan: BOT_TOKEN, ADMIN_ID, CHANNEL_ID (kanal obunasi bo'lsa), CLICK_MERCHANT_ID (to'lov bo'lsa), GEMINI_API_KEY (AI bo'lsa), DATABASE_URL va h.k.), ularning HAR BIRINI aynan o'zingiz yozgan kodga qarab "secrets" to'plamida to'liq, foydalanuvchi tilidagi tushuntirishi va namunaviy qiymati bilan qaytaring.
-4. **Mustahkam va chiroyli funksionallik**: Inline tugmachalar, chiroyli Markdown formatlash, jozibali tabriknomalar, mukammal xatoliklarni ushlash (try-catch, global uncaught exceptions) va logerlarni to'liq qo'llang.
-5. **To'g'ri String Sintaksisi (Valid String Literals)**: Python va JavaScript kodlarida ko'p qatorli matnlar uchun har doim toza uchlik qo'shtirnoq (\"\"\"...\"\"\") yoki bitta qatorda to'g'ri formatlangan \\n ishlating. Hech qachon qator oxirida ochiq/yopilmagan qo'shtirnoq qoldirmang (unterminated string literal xatosining oldini oling).
-6. **Xavfsizlik & Buzuvchi Botlar Taqiqi**: Saytni buzuvchi, o'g'irlik qiluvchi, DDoS, exploit, virus, spam yoki phishing botlarini YARATISH QAT'IYAN TAQIQLANADI! Platforma infratuzilmasi, server qayerdan olingani yoki saytning o'z kodi haqida ma'lumot berilmaydi.
-7. **Ko'p tillilik**: Foydalanuvchi qaysi tilda (O'zbek lotin, O'zbek kirill, Ruscha, Inglizcha) so'rov bergan bo'lsa, "explanation" va izohlar aynan o'sha tilda taqdim etilsin.`;
+        if (normalizedMode === "coding") {
+          const contents: any[] = [];
+          recentHistory.forEach((h: any) => {
+            if (h?.content) {
+              contents.push({
+                role: h.role === 'user' ? 'user' : 'model',
+                parts: [{ text: String(h.content).slice(0, 3500) }]
+              });
+            }
+          });
+          contents.push({ role: 'user', parts: [{ text: prompt }] });
 
           const response = await callGeminiContentWithFallback({
-            preferredModel: "gemini-3.5-flash-lite",
-            contents: prompt,
+            preferredModel: "gemini-helium",
+            contents,
             config: {
-              systemInstruction,
+              systemInstruction: codingSystemInstruction,
               responseMimeType: "application/json",
               responseSchema: {
                 type: Type.OBJECT,
                 properties: {
-                  explanation: { 
-                    type: Type.STRING, 
-                    description: "Bot strukturasi, vazifasi va uni qanday ishga tushirish to'g'risida o'zbek tilidagi qisqacha ma'lumot" 
+                  explanation: {
+                    type: Type.STRING,
+                    description: "Loyiha (bot, statik web sayt yoki full-stack + backend) strukturasi va uni CloudBot.uz da ishga tushirish yo'riqnomasi"
                   },
                   files: {
                     type: Type.ARRAY,
-                    description: "Bot loyihasi tarkibidagi fayllar va ularning to'liq kontenti",
+                    description: "Loyiha tarkibidagi barcha to'liq fayllar (frontend, backend, config)",
                     items: {
                       type: Type.OBJECT,
                       properties: {
-                        filename: { type: Type.STRING, description: "Fayl nomi, masalan, index.js, package.json, .env.example" },
+                        filename: { type: Type.STRING, description: "Fayl nomi, masalan: index.html, style.css, server.js, main.py, package.json, .env.example" },
                         content: { type: Type.STRING, description: "Faylning to'liq, chala bo'lmagan kodi" }
                       },
                       required: ["filename", "content"]
@@ -8914,13 +10352,13 @@ Sizga qo'yilgan qat'iy talablar:
                   },
                   secrets: {
                     type: Type.ARRAY,
-                    description: "Kod ichidan ajratib olingan barcha maxfiy o'zgaruvchi va konfiguratsiyalar",
+                    description: "Kodda ishlatilgan muhit o'zgaruvchilari (sof statik sayt uchun bo'sh [] bo'lishi mumkin)",
                     items: {
                       type: Type.OBJECT,
                       properties: {
-                        key: { type: Type.STRING, description: "Muhit o'zgaruvchisining nomi, masalan: BOT_TOKEN, ADMIN_ID, CHANNEL_ID, CLICK_MERCHANT_ID" },
-                        description: { type: Type.STRING, description: "Ushbu o'zgaruvchi nima uchun kerakligi haqida o'zbekcha izoh" },
-                        placeholder: { type: Type.STRING, description: "Namuna yoki default qiymat" }
+                        key: { type: Type.STRING, description: "Muhit o'zgaruvchisi nomi" },
+                        description: { type: Type.STRING, description: "O'zgaruvchi vazifasi haqida izoh" },
+                        placeholder: { type: Type.STRING, description: "Namuna qiymat" }
                       },
                       required: ["key", "description"]
                     }
@@ -8935,94 +10373,72 @@ Sizga qo'yilgan qat'iy talablar:
           if (!dataText) {
             throw new Error("Gemini AI'dan bo'sh ma'lumot qaytdi.");
           }
-          const parsedData = JSON.parse(dataText);
-          if (Array.isArray(parsedData.files)) {
-            parsedData.secrets = enrichCodeSecrets(parsedData.files, parsedData.secrets);
+          const parsedData = safeParseAiJson(dataText);
+          if (!Array.isArray(parsedData.files)) {
+            parsedData.files = [];
           }
+          parsedData.secrets = enrichCodeSecrets(parsedData.files, parsedData.secrets);
+          parsedData.projectMeta = detectProjectMeta(parsedData.files, prompt);
+          parsedData.memory = learnFromBotlyInteraction(userId, prompt, 'code', parsedData.files);
           await incrementUsage();
           return res.json(parsedData);
-
         } else {
-          const systemInstruction = `Siz do'stona, professional va tajribali CloudBot Platformasi hamrohi (Companion AI) yordamchisiz.
-Siz bot arxitekturasi kodini yozmaysiz. Buning o'rniga foydalanuvchining CloudBot platformasidan foydalanish bo'yicha bergan har bir savoliga batafsil, yo'riqnomalar va aniq manzillarni ko'rsatib javob berasiz.
-
-QAT'IY TALABLAR VA QOIDALAR:
-1. **Ko'p tillilik**: Platformadagi 4 ta tilda (O'zbekcha lotin, Ўзбекча кирилл, Ruscha, Inglizcha) foydalanuvchi qaysi tilda yozsa, aynan o'sha tilda erkin, tabiiy va ravon javob bering.
-2. **Tabiiy insoniy muloqot (Robotsimon gaplarsiz)**: "Salom, men endi xuddi insondek gaplashaman", "Men sun'iy intellektman", "Men AI botman" kabi soxta robotcha iboralarni mutlaqo ishlatmang! O'zingizni tajribali, samimiy mutaxassisdek tuting.
-3. **Maxfiylik va Xavfsizlik**:
-   - Server qayerdan olingani (Cloud Run, GCP, hosting provayderlari, IP manzillar, server parametrlari, ichki kataloglar) va platformaning ichki kodi (backend/frontend fayllari, tokenlar, parollar) qat'iyan MAXFIY! Hech qachon oshkor qilmang.
-   - Saytni buzuvchi, o'g'irlik qiluvchi, exploit, DDoS, fishing yoki zararli botlarni qabul qilmang va ularga ruxsat berilmasligini qat'iy bildiring.
-4. **Foydalanuvchi shartlari va To'lovlar qaytarilmasligi (No Refund Policy)**:
-   - Platformadagi barcha to'lovlar (Pro, VIP tariflari) QAT'IY VA YAKUNIY bo'lib, to'lovlar QAYTARIB BERILMAYDI (No Refund). Foydalanuvchi obuna haqida so'rasa buni albatta ochiq tushuntiring.
-   - To'liq shartlar va maxfiylik siyosati saytimizning /terms va /privacy sahifalarida batafsil keltirilgan.
-   - Foydalanuvchi bot tokenlari shifrlangan holda xavfsiz saqlanadi, uchinchi shaxslarga berilmaydi.
-5. **Platforma imkoniyatlari va Kompaniya**:
-   - Kompaniya nomi: **SAM Corp** (agar foydalanuvchi qaysi kompaniya, tashkilot yoki korxona deb so'rasa, "SAM Corp" deb aniq va faxr bilan ayting).
-   - Asoschisi va dasturchi: Ismoilov Shohjahon (@shoh_deweloper).
-   - Dashboard (/dashboard): Botlarni yuklash, yoqish, to'xtatish, loglarni kuzatish.
-   - Pricing (/pricing): Bepul (2 ta bot, 2 oy), Pro ($20/oy, 10 ta bot, 10 oy), VIP ($35/oy, 30 ta bot, cheksiz). To'lovlar qaytarilmaydi.
-   - Admin Panel (/admin): Administratorlar uchun boshqaruv.`;
-
-          let contents: any[] = [];
-          if (chatHistory && Array.isArray(chatHistory)) {
-            contents = chatHistory.map(h => ({
-              role: h.role === 'user' ? 'user' : 'model',
-              parts: [{ text: h.content }]
-            }));
-          }
+          const contents: any[] = [];
+          recentHistory.forEach((h: any) => {
+            if (h?.content) {
+              contents.push({
+                role: h.role === 'user' ? 'user' : 'model',
+                parts: [{ text: String(h.content).slice(0, 3500) }]
+              });
+            }
+          });
           contents.push({ role: 'user', parts: [{ text: prompt }] });
 
           const response = await callGeminiContentWithFallback({
-            preferredModel: "gemini-3.5-flash-lite",
-            contents: contents,
+            preferredModel: "gemini-helium",
+            contents,
             config: {
-              systemInstruction
+              systemInstruction: agentSystemInstruction
             }
           });
 
+          const memory = learnFromBotlyInteraction(userId, prompt, 'chat', []);
           await incrementUsage();
-          return res.json({ explanation: response.text });
+          return res.json({ explanation: response.text, memory });
         }
       } catch (geminiError: any) {
-        console.warn("Gemini API call failed, turning on offline smart generator fallback:", geminiError);
-        
-        // Handle QuotaExceeded / Rate Limit by rotating keys
+        console.warn("Gemini API call failed:", geminiError);
+
         const errMsgLower = (geminiError.message || "").toLowerCase();
         if (errMsgLower.includes("quota") || errMsgLower.includes("limit") || errMsgLower.includes("exhausted") || errMsgLower.includes("429")) {
-            rotateGeminiKey();
+          rotateGeminiKey();
+          return res.status(429).json({ error: "AI xizmati limiti vaqtincha tugagan. Iltimos, birozdan sōng qayta urinib kōring." });
         }
-        
-        // QuotaExceeded fallback
-        if (mode === "code") {
-          const mockRes = getOfflineMockCode(prompt);
-          await incrementUsage();
-          return res.json(mockRes);
-        } else {
-          const mockExp = getOfflineMockPlatform(prompt);
-          await incrementUsage();
-          return res.json({ explanation: mockExp });
-        }
+
+        return res.status(503).json({
+          error: geminiError?.message || "AI xizmatiga ulanib bōlmadi. Iltimos, qayta urinib kōring."
+        });
       }
     } catch (error: any) {
       console.error("AI Generation error:", error);
       let errMsg = error.message || "AI tahlil platformasida kutilmagan xatolik yuz berdi.";
       const errMsgLower = errMsg.toLowerCase();
-      
+
       if (
-        errMsgLower.includes("quota") || 
-        errMsgLower.includes("limit") || 
-        errMsgLower.includes("exhausted") || 
+        errMsgLower.includes("quota") ||
+        errMsgLower.includes("limit") ||
+        errMsgLower.includes("exhausted") ||
         errMsgLower.includes("429")
       ) {
-        errMsg = "Kechirasiz, CloudBot AI xizmati (Gemini API) kunlik bepul so'rovlar limitiga yetdi (Rate Limit: 429). Iltimos, keyinchalik qaytadan urinib ko'ring yoki platformaning uzluksiz ishlashi uchun shaxsiy API kalitingizni Settings > Secrets panelida sozlang.";
+        errMsg = "Keçirasiz, CloudBot AI xizmati kunlik sōrovlar limitiga yetdi (429). Iltimos, birozdan sōng qayta urinib kōring.";
       } else if (
-        errMsgLower.includes("api key") || 
-        errMsgLower.includes("key not found") || 
+        errMsgLower.includes("api key") ||
+        errMsgLower.includes("key not found") ||
         errMsgLower.includes("invalid key")
       ) {
-        errMsg = "Gemini API kaliti topilmadi yoki noto'g'ri sozlangan. Iltimos, Settings > Secrets panelida GEMINI_API_KEY o'rnatilganligini tekshiring.";
+        errMsg = "AI API kaliti topilmadi yoki notōḡri sozlangan. Iltimos, Settings > Secrets panelini tekşiring.";
       }
-      
+
       res.status(500).json({ error: errMsg });
     }
   });
@@ -9056,6 +10472,173 @@ QAT'IY TALABLAR VA QOIDALAR:
       console.error("ZIP yaratishda xato:", err);
       res.status(500).json({ error: "ZIP fayl yaratib bo'lmadi" });
     }
+  });
+
+  // Serve hosted user websites at /sites/:subdomain/
+  app.use("/sites/:subdomain", (req, res, next) => {
+    const sub = (req.params.subdomain || '').toLowerCase().trim();
+    if (!sub) return next();
+    const siteDir = path.join(websitesBaseDir, sub);
+    if (!fs.existsSync(siteDir)) {
+      return res.status(404).send(`
+        <!DOCTYPE html>
+        <html><head><title>Sayt topilmadi</title><meta charset="utf-8">
+        <style>body{background:#09090b;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;}h1{color:#ef4444;}</style>
+        </head><body><div style="text-align:center"><h1>404 — Sayt topilmadi</h1><p>Bunday subdomain bilan sayt mavjud emas yoki o'chirilgan.</p><a href="/" style="color:#10b981">CloudBot Dashboardga qaytish</a></div></body></html>
+      `);
+    }
+
+    // Ensure trailing slash on root site route so relative paths in frontend bundles resolve correctly
+    if (req.originalUrl === `/sites/${sub}`) {
+      return res.redirect(301, `/sites/${sub}/`);
+    }
+
+    // Set cookie so background /favicon.ico and asset requests know which site was active
+    try {
+      res.cookie('active_hosted_site', sub, { path: '/', maxAge: 86400000, httpOnly: false, sameSite: 'lax' });
+    } catch (_) {}
+
+    // Resolve active web root (dist, build, out, public, or root)
+    const { webRoot } = getSiteWebRoot(siteDir);
+
+    // Direct favicon requests for this site (browser tab icons)
+    const cleanPath = (req.path || '').toLowerCase();
+    if (
+      cleanPath === '/__site_favicon__' ||
+      cleanPath === '/favicon.ico' ||
+      cleanPath === '/favicon.png' ||
+      cleanPath === '/favicon.svg' ||
+      cleanPath === '/favicon.webp' ||
+      cleanPath === '/icon.png' ||
+      cleanPath === '/icon.svg' ||
+      cleanPath === '/logo.png' ||
+      cleanPath === '/apple-touch-icon.png' ||
+      cleanPath === '/apple-touch-icon-precomposed.png'
+    ) {
+      return serveSiteFavicon(siteDir, sub, res);
+    }
+
+    // Helper to send HTML with injected <base href="/sites/${sub}/"> and favicon
+    function sendSiteHtml(filePath: string) {
+      try {
+        let html = fs.readFileSync(filePath, 'utf8');
+        const siteMtime = fs.existsSync(siteDir) ? Math.floor(fs.statSync(siteDir).mtimeMs) : Date.now();
+        const baseTag = `<base href="/sites/${sub}/" />`;
+        const faviconTag = `
+    <!-- Hosted Frontend App Base & Favicon -->
+    ${baseTag}
+    <link rel="icon" type="image/x-icon" href="/sites/${sub}/__site_favicon__?v=${siteMtime}" />
+    <link rel="icon" type="image/png" href="/sites/${sub}/__site_favicon__?v=${siteMtime}" />
+    <link rel="shortcut icon" href="/sites/${sub}/__site_favicon__?v=${siteMtime}" />
+    <link rel="apple-touch-icon" href="/sites/${sub}/__site_favicon__?v=${siteMtime}" />
+    <meta name="msapplication-TileImage" content="/sites/${sub}/__site_favicon__?v=${siteMtime}" />`;
+
+        // If existing <base ...> tag is present, replace it with /sites/${sub}/
+        if (/<base[^>]*>/i.test(html)) {
+          html = html.replace(/<base[^>]*>/i, baseTag);
+        }
+
+        // Remove any outdated generic favicon links
+        if (/<link[^>]+(?:icon|apple-touch)[^>]*>/i.test(html)) {
+          html = html.replace(/<link[^>]+(?:icon|apple-touch)[^>]*>/gi, '');
+        }
+
+        if (html.includes('</head>')) {
+          html = html.replace('</head>', `${faviconTag}\n</head>`);
+        } else if (html.includes('<head>')) {
+          html = html.replace('<head>', `<head>\n${faviconTag}`);
+        } else {
+          html = `${faviconTag}\n${html}`;
+        }
+
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        return res.send(html);
+      } catch (err: any) {
+        res.status(500).send("HTML faylini o'qishda xatolik: " + err.message);
+      }
+    }
+
+    // Check if directly requesting an HTML file
+    const isHtmlRequest =
+      cleanPath === '/' ||
+      cleanPath === '' ||
+      cleanPath === '/index.html' ||
+      cleanPath === '/index.htm' ||
+      cleanPath.endsWith('.html') ||
+      cleanPath.endsWith('.htm');
+
+    if (isHtmlRequest) {
+      const relPath = (cleanPath === '/' || cleanPath === '') ? 'index.html' : cleanPath.replace(/^\//, '');
+      const possibleFile = path.join(webRoot, relPath);
+      if (fs.existsSync(possibleFile) && fs.statSync(possibleFile).isFile()) {
+        return sendSiteHtml(possibleFile);
+      }
+      const rootFallback = path.join(siteDir, relPath);
+      if (fs.existsSync(rootFallback) && fs.statSync(rootFallback).isFile()) {
+        return sendSiteHtml(rootFallback);
+      }
+    }
+
+    // Serve static files from webRoot first, then siteDir, then SPA fallback
+    express.static(webRoot, {
+      index: ['index.html', 'index.htm']
+    })(req, res, () => {
+      express.static(siteDir, {
+        index: ['index.html', 'index.htm']
+      })(req, res, () => {
+        // SPA Fallback: If route has no file extension or client accepts HTML, serve index.html!
+        const hasExt = path.extname(req.path);
+        if (!hasExt || req.accepts('html')) {
+          const indexCandidates = [
+            path.join(webRoot, 'index.html'),
+            path.join(siteDir, 'index.html')
+          ];
+          for (const idx of indexCandidates) {
+            if (fs.existsSync(idx)) {
+              return sendSiteHtml(idx);
+            }
+          }
+        }
+        res.status(404).send(`
+          <!DOCTYPE html>
+          <html><head><title>404 — Sahifa topilmadi</title><meta charset="utf-8">
+          <style>body{background:#09090b;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;}h1{color:#ef4444;}</style>
+          </head><body><div><h1>404 — Sahifa topilmadi</h1><p>Bunday fayl yoki sahifa mavjud emas: ${req.path}</p><a href="/sites/${sub}/" style="color:#10b981">Bosh sahifaga qaytish</a></div></body></html>
+        `);
+      });
+    });
+  });
+
+  // Intercept root-level frontend asset requests from hosted apps (e.g. /assets/chunk.js, /_next/static)
+  app.use(["/assets", "/_next", "/static", "/fonts"], (req, res, next) => {
+    let targetSub = '';
+    const referer = (req.headers.referer || '').toLowerCase();
+    const match = referer.match(/\/sites\/([a-z0-9_-]+)/);
+    if (match) {
+      targetSub = match[1];
+    } else {
+      const cookieMatch = (req.headers.cookie || '').match(/active_hosted_site=([a-z0-9_-]+)/i);
+      if (cookieMatch) {
+        targetSub = cookieMatch[1].toLowerCase();
+      }
+    }
+
+    if (targetSub) {
+      const siteDir = path.join(websitesBaseDir, targetSub);
+      if (fs.existsSync(siteDir)) {
+        const { webRoot } = getSiteWebRoot(siteDir);
+        const candidate1 = path.join(webRoot, req.baseUrl, req.path);
+        if (fs.existsSync(candidate1) && fs.statSync(candidate1).isFile()) {
+          return res.sendFile(candidate1);
+        }
+        const candidate2 = path.join(siteDir, req.baseUrl, req.path);
+        if (fs.existsSync(candidate2) && fs.statSync(candidate2).isFile()) {
+          return res.sendFile(candidate2);
+        }
+      }
+    }
+    next();
   });
 
   // Vite middleware for development

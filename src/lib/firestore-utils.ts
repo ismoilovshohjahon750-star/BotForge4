@@ -36,18 +36,23 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errMsg = error instanceof Error ? error.message : String(error);
   const errCode = (error as any)?.code;
 
-  if (
+  const isQuota =
     errCode === 'resource-exhausted' ||
     errCode === 8 ||
-    errCode === 'unavailable' ||
-    errCode === 14 ||
     errMsg.includes('resource-exhausted') ||
     errMsg.includes('Quota limit exceeded') ||
-    errMsg.includes('RESOURCE_EXHAUSTED') ||
+    errMsg.includes('RESOURCE_EXHAUSTED');
+
+  const isTransientUnavailable =
+    errCode === 'unavailable' ||
+    errCode === 14 ||
     errMsg.includes('unavailable') ||
-    errMsg.includes('Could not reach Cloud Firestore backend')
-  ) {
-    isQuotaExhaustedFlag = true;
+    errMsg.includes('Could not reach Cloud Firestore backend');
+
+  if (isQuota || isTransientUnavailable) {
+    if (isQuota) {
+      isQuotaExhaustedFlag = true;
+    }
     console.warn(`[Firestore Notice]: Backend is temporarily unavailable or offline for '${path || 'database'}'. Operating in offline fallback mode.`);
     return;
   }

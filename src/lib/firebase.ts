@@ -1,74 +1,65 @@
 import { initializeApp, getApps, FirebaseApp } from 'firebase/app';
-import { 
+import {
   initializeAuth,
   getAuth,
   browserPopupRedirectResolver,
-  GoogleAuthProvider, 
-  GithubAuthProvider, 
-  browserLocalPersistence, 
+  GoogleAuthProvider,
+  GithubAuthProvider,
+  browserLocalPersistence,
   browserSessionPersistence,
   indexedDBLocalPersistence,
-  inMemoryPersistence, 
+  inMemoryPersistence,
   setPersistence,
   Auth
 } from 'firebase/auth';
-import { initializeFirestore, Firestore } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  getFirestore,
+  doc,
+  getDocFromServer,
+  Firestore
+} from 'firebase/firestore';
 import primaryConfig from '../../firebase-applet-config.json';
 
-// Secondary Fresh Firebase Config for Database (database-1edc1)
-export const databaseFirebaseConfig = {
-  apiKey: "AIzaSyCtVOlL6cBTQjvKFU_gBzRUYrmz97wxyiA",
-  authDomain: "database-1edc1.firebaseapp.com",
-  projectId: "database-1edc1",
-  storageBucket: "database-1edc1.firebasestorage.app",
-  messagingSenderId: "52074671370",
-  appId: "1:52074671370:web:5d8059beb4835e3af45ef3",
-  measurementId: "G-98V935W9BK"
-};
-
-// 1. Original Firebase App (Used for Authentication / Ro'yxatdan o'tish / OAuth)
+// Primary Firebase App (matches Auth, Firestore Database, and Security Rules)
 let originalApp: FirebaseApp;
 const existingApps = getApps();
 if (!existingApps.length) {
-  originalApp = initializeApp(primaryConfig, "[DEFAULT]");
+  originalApp = initializeApp(primaryConfig, '[DEFAULT]');
 } else {
-  originalApp = existingApps.find(a => a.name === "[DEFAULT]") || existingApps[0];
+  originalApp = existingApps.find((a) => a.name === '[DEFAULT]') || existingApps[0];
 }
 
-// 2. Fresh Database Firebase App
-let databaseApp: FirebaseApp;
-const foundDbApp = getApps().find(a => a.name === "databaseApp");
-if (!foundDbApp) {
-  try {
-    databaseApp = initializeApp(databaseFirebaseConfig, "databaseApp");
-  } catch {
-    databaseApp = originalApp;
-  }
-} else {
-  databaseApp = foundDbApp;
-}
-
-// Primary Firestore Database (matches Auth and Firestore rules)
-export const db: Firestore = initializeFirestore(originalApp, {
-  experimentalAutoDetectLongPolling: true,
-}, (primaryConfig as any).firestoreDatabaseId);
-
-let secDbInstance: Firestore;
+// Primary Firestore Database with forced long-polling to avoid WebChannel 10s stalls in iframes/proxies/mobile networks
+let dbInstance: Firestore;
 try {
-  secDbInstance = initializeFirestore(databaseApp, {
-    experimentalAutoDetectLongPolling: true,
-  });
+  dbInstance = initializeFirestore(
+    originalApp,
+    {
+      experimentalForceLongPolling: true,
+    },
+    (primaryConfig as any).firestoreDatabaseId
+  );
 } catch {
-  secDbInstance = db;
+  dbInstance = getFirestore(originalApp, (primaryConfig as any).firestoreDatabaseId);
 }
-export const secondaryDb: Firestore = secDbInstance;
+export const db: Firestore = dbInstance;
+
+// Startup connectivity verification
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+testConnection();
 
 // Authentication with comprehensive fallback persistence and popup/redirect resolver
 let authInstance: Auth;
 try {
-  // initializeAuth allows specifying an ordered list of persistence mechanisms
-  // so if indexedDB fails or localStorage is blocked in older browsers, it gracefully falls back.
-  // popupRedirectResolver MUST be explicitly provided so signInWithPopup and signInWithRedirect work.
   authInstance = initializeAuth(originalApp, {
     persistence: [
       indexedDBLocalPersistence,
@@ -79,7 +70,6 @@ try {
     popupRedirectResolver: browserPopupRedirectResolver
   });
 } catch {
-  // If already initialized or fallback needed
   authInstance = getAuth(originalApp);
   setPersistence(authInstance, browserLocalPersistence)
     .catch(() => setPersistence(authInstance, browserSessionPersistence))
@@ -102,7 +92,4 @@ githubProvider.setCustomParameters({
   allow_signup: 'true'
 });
 
-export { originalApp, databaseApp, originalApp as primaryApp, databaseApp as secondaryApp };
-
-
-
+export { originalApp, originalApp as primaryApp };

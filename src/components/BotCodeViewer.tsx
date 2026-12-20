@@ -149,12 +149,18 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
       }
     });
 
-    // Default ensure BOT_TOKEN & ADMIN_ID exist if nothing detected
-    if (!detectedMap.has('BOT_TOKEN') && !Array.from(detectedMap.keys()).some(k => /TOKEN/i.test(k))) {
-      detectedMap.set('BOT_TOKEN', { description: '', placeholder: '' });
-    }
-    if (!detectedMap.has('ADMIN_ID') && !Array.from(detectedMap.keys()).some(k => /ADMIN|OWNER/i.test(k))) {
-      detectedMap.set('ADMIN_ID', { description: '', placeholder: '' });
+    // Detect whether the generated project is actually a Telegram/Discord bot
+    const combinedText = localFiles.map(f => `${f.filename}\n${f.content || ''}`).join('\n');
+    const isBotProject = /\b(BOT_TOKEN|TELEGRAM_TOKEN|BOT_API_TOKEN|DISCORD_TOKEN|telegraf|grammy|node-telegram-bot-api|aiogram|telebot|python-telegram-bot|discord\.js|discord\.py|BotFather|pyTelegramBotAPI)\b/i.test(combinedText);
+
+    // Default ensure BOT_TOKEN & ADMIN_ID only for actual bot projects
+    if (isBotProject) {
+      if (!detectedMap.has('BOT_TOKEN') && !Array.from(detectedMap.keys()).some(k => /TOKEN/i.test(k))) {
+        detectedMap.set('BOT_TOKEN', { description: '', placeholder: '' });
+      }
+      if (!detectedMap.has('ADMIN_ID') && !Array.from(detectedMap.keys()).some(k => /ADMIN|OWNER/i.test(k))) {
+        detectedMap.set('ADMIN_ID', { description: '', placeholder: '' });
+      }
     }
 
     // Format metadata with rich labels & Uzbek descriptions
@@ -217,6 +223,23 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
         description = description || "PostgreSQL, SQLite yoki MongoDB ulanish havolasi";
         placeholder = placeholder || "mongodb://localhost:27017 yoki sqlite:///bot.db";
         isSecret = true;
+      } else if (/^PORT$/i.test(key)) {
+        label = "Server Porti (PORT)";
+        description = description || "Backend server ishlaydigan port raqami";
+        placeholder = placeholder || "3000";
+      } else if (/CORS_ORIGIN|ALLOWED_ORIGIN|FRONTEND_URL|CLIENT_URL/i.test(key)) {
+        label = "Frontend / CORS Manzili";
+        description = description || "Statik web saytingiz domeni (backend CORS ulanishi uchun)";
+        placeholder = placeholder || "https://saytingiz.cloudbot.uz";
+      } else if (/API_BASE_URL|VITE_API_URL|BACKEND_URL|SERVER_URL/i.test(key)) {
+        label = "Backend API Manzili";
+        description = description || "Frontend murojaat qiladigan backend API URL manzili";
+        placeholder = placeholder || "https://api.saytingiz.cloudbot.uz";
+      } else if (/JWT_SECRET|SESSION_SECRET/i.test(key)) {
+        label = "Autentifikatsiya Kaliti";
+        description = description || "Foydalanuvchi sessiyasi va JWT tokenlarni imzolash maxfiy kaliti";
+        placeholder = placeholder || "tasodifiy_uzun_maxfiy_satr";
+        isSecret = true;
       } else if (/WEATHER_API_KEY/i.test(key)) {
         label = "Ob-havo API Kaliti";
         description = description || "Ob-havo ma'lumotlarini taqdim etuvchi xizmat API kaliti";
@@ -224,7 +247,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
         isSecret = true;
       } else if (/API_KEY|SECRET|TOKEN|KEY/i.test(key)) {
         label = key;
-        description = description || "Bot kodi talab qilayotgan tashqi xizmat yoki shifrlash kaliti";
+        description = description || "Loyiha kodi talab qilayotgan tashqi xizmat yoki shifrlash kaliti";
         placeholder = placeholder || "Maxfiy qiymatni kiriting...";
         isSecret = true;
       } else {
@@ -440,25 +463,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
 
     setIsDeploying(true);
     setDeploymentStep(1);
-    
-    // Step simulation logs to make it extremely premium, engaging, and professional
-    const logTimeline = [
-      "Fayllar tuzilishi tekshirilmoqda...",
-      "Sinflar, modullar va .env sirlari tekshirildi (OK)",
-      "Bulutli platforma Docker-Compose konteyneri sozlanmoqda...",
-      "Cloud Run xavfsiz Sandbox hosting ajratildi...",
-      "Dynamic SSL/TLS sertifikati bog'lanmoqda...",
-      "Token validatsiyasi sinab ko'rildi...",
-      "[SYSTEM] Bot ishonchli tarzda faollashtirildi!"
-    ];
-
-    setDeploymentStepsStatus([]);
-
-    for (let i = 0; i < logTimeline.length; i++) {
-      await new Promise(resolve => setTimeout(resolve, 800));
-      setDeploymentStepsStatus(prev => [...prev, logTimeline[i]]);
-      setDeploymentStep(i + 1);
-    }
+    setDeploymentStepsStatus(["Fayllar va token tekshirilmoqda..."]);
 
     try {
       const meta = detectBotMetadata();
@@ -471,6 +476,8 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
         const token = await user.getIdToken();
 
         // 1. Save bot files inside SQLite first via create-from-files
+        setDeploymentStep(2);
+        setDeploymentStepsStatus(prev => [...prev, "Fayllar serverga yuklanmoqda..."]);
         const saveRes = await fetch('/api/bots/create-from-files', {
           method: 'POST',
           headers: {
@@ -493,6 +500,8 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
         }
 
         // 2. Save metadata to Firestore using safeSetDoc to match the ID
+        setDeploymentStep(3);
+        setDeploymentStepsStatus(prev => [...prev, "Konfiguratsiya saqlanmoqda..."]);
         await safeSetDoc(docRef, {
           userId: user.uid,
           userEmail: user.email || '',
@@ -505,6 +514,8 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
         });
 
         // 3. Instantly start the bot on the backend VPS environment
+        setDeploymentStep(4);
+        setDeploymentStepsStatus(prev => [...prev, "Bot ishga tushirilmoqda..."]);
         await fetch(`/api/bots/${botId}/action`, {
           method: 'POST',
           headers: {
@@ -513,13 +524,15 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
           },
           body: JSON.stringify({ action: 'start' })
         });
+        setDeploymentStep(5);
+        setDeploymentStepsStatus(prev => [...prev, "Bot muvaffaqiyatli ishga tushirildi."]);
       }
 
       toast.success(`Tabriklaymiz! "${botName}" muvaffaqiyatli bulutga ulandi va 24/7 rejimida ish boshladi!`);
       setTimeout(() => {
         setIsDeploying(false);
         setShowDeployModal(false);
-      }, 1000);
+      }, 600);
     } catch (err: any) {
       console.error(err);
       toast.error("Platformaga yuzlashda xatolik: " + err.message);
@@ -528,22 +541,22 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
   };
 
   return (
-    <div id="bot-code-viewer" className="mt-4 w-full bg-[#0d0d14] rounded-2xl border border-white/10 overflow-hidden shadow-2xl transition-all duration-300 relative group/viewer">
+    <div id="bot-code-viewer" className="mt-4 w-full saas-card rounded-2xl overflow-hidden transition-all duration-300 relative group/viewer">
       
-      {/* Top control bar with neon touches */}
-      <div className="px-5 py-4 bg-white/[0.02]/40 backdrop-blur-md border-b border-white/5 flex flex-wrap items-center justify-between gap-3">
+      {/* Top control bar */}
+      <div className="px-5 py-4 bg-secondary/50 dark:bg-[#1C172B]/70 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-indigo-500/10 text-indigo-400 group-hover/viewer:animate-pulse">
+          <div className="p-2 rounded-lg bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895] border border-[#FFB347]/30">
             <Terminal className="w-4.5 h-4.5" />
           </div>
           <div>
-            <h4 className="text-xs font-semibold text-white tracking-wide flex items-center gap-1.5">
+            <h4 className="text-xs font-semibold text-foreground tracking-wide flex items-center gap-1.5">
               <span>Mukammal Loyiha Kodlari</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-500/20 text-indigo-400 uppercase tracking-widest leading-none">
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] uppercase tracking-widest leading-none">
                 {detectBotMetadata().language}
               </span>
             </h4>
-            <p className="text-[10px] text-slate-400 font-mono">Tuzilgan jami {localFiles.length} ta fayllarni mustaqil boshqaring</p>
+            <p className="text-[10px] text-muted-foreground font-mono">Tuzilgan jami {localFiles.length} ta fayllarni mustaqil boshqaring</p>
           </div>
         </div>
 
@@ -554,13 +567,13 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
             type="button"
             onClick={handleDownloadZip}
             disabled={downloading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1d1d26] hover:bg-[#252533] border border-white/10 text-white text-xs font-semibold transition-all cursor-pointer shadow-md select-none"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-card hover:bg-muted border border-border text-foreground text-xs font-semibold transition-all cursor-pointer shadow-xs select-none"
             title="Loyiha ZIP arxivini yuklash"
           >
             {downloading ? (
-              <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+              <span className="w-3.5 h-3.5 border-2 border-muted-foreground border-t-foreground rounded-full animate-spin" />
             ) : (
-              <Download className="w-3.5 h-3.5 text-indigo-400" />
+              <Download className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
             )}
             <span>ZIP yuklash</span>
           </button>
@@ -569,26 +582,28 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
           <button
             type="button"
             onClick={() => setShowDeployModal(true)}
-            className="flex items-center gap-1.5 px-4  py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white text-xs font-bold transition-all cursor-pointer shadow-lg hover:shadow-indigo-500/20 select-none animate-shimmer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-xs font-bold transition-all cursor-pointer shadow-md shadow-[#FFB347]/20 select-none"
           >
-            <Rocket className="w-4 h-4 text-emerald-300 animate-bounce" />
+            <Rocket className="w-4 h-4 text-[#1A1523]" />
             <span>Hostingga Joylash</span>
           </button>
         </div>
       </div>
 
       {/* Dynamic Code-Driven Secrets Configuration Section */}
-      <div className="p-5 bg-white/[0.015] border-b border-white/5">
+      <div className="p-5 bg-muted/25 border-b border-border">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400">
+            <div className="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
               <Key className="w-4 h-4" />
             </div>
             <div>
-              <h5 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                <span>🔒 Bot Muhit Sirlari (.env konfiguratsiyasi)</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 normal-case">
-                  Kodda {detectedSecretsList.length} ta o'zgaruvchi aniqlandi
+              <h5 className="text-xs font-bold text-foreground uppercase tracking-wider flex flex-wrap items-center gap-2">
+                <span>🔒 Loyiha Muhit Sirlari (.env konfiguratsiyasi)</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 normal-case">
+                  {detectedSecretsList.length > 0
+                    ? `Kodda ${detectedSecretsList.length} ta o'zgaruvchi aniqlandi`
+                    : "Qo'shimcha .env talab qilinmaydi"}
                 </span>
               </h5>
             </div>
@@ -597,27 +612,29 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
           <button
             type="button"
             onClick={() => setShowAddCustom(!showAddCustom)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-[11px] font-medium transition-all cursor-pointer border border-white/10"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card hover:bg-muted text-foreground text-[11px] font-medium transition-all cursor-pointer border border-border"
           >
-            <Plus className="w-3 h-3 text-indigo-400" />
+            <Plus className="w-3 h-3 text-[#5B3CC4] dark:text-[#D9C5FF]" />
             <span>O'zgaruvchi qo'shish</span>
           </button>
         </div>
         
-        <p className="text-[11.5px] text-slate-400 mb-4 leading-relaxed">
-          Botly AI yozgan kodni to'liq tahlil qildi va aynan ushbu bot funksiyalariga kerak bo'ladigan barcha o'zgaruvchilarni chiqardi. Ularni to'ldirishingiz bilan <span className="font-mono text-emerald-400 text-xs px-1 py-0.5 rounded bg-white/5">.env</span> fayli hamda server konfiguratsiyasi avtomatik sinxronlanadi:
+        <p className="text-[11.5px] text-muted-foreground mb-4 leading-relaxed">
+          {detectedSecretsList.length > 0
+            ? <>Botly AI yozgan kodni to'liq tahlil qildi va aynan ushbu loyiha (bot, web sayt yoki backend) funksiyalariga kerak bo'ladigan barcha o'zgaruvchilarni chiqardi. Ularni to'ldirishingiz bilan <span className="font-mono text-emerald-700 dark:text-emerald-400 text-xs px-1.5 py-0.5 rounded bg-muted">.env</span> fayli hamda server konfiguratsiyasi avtomatik sinxronlanadi:</>
+            : <>Ushbu statik sayt yoki loyiha maxfiy .env o'zgaruvchilarisiz ham ishlaydi. Agar backend API manzili yoki kalit qo'shmoqchi bo'lsangiz, yuqoridagi tugmadan foydalaning.</>}
         </p>
 
         {/* Inline Custom Variable Adder Form */}
         {showAddCustom && (
-          <form onSubmit={handleAddCustomSecret} className="mb-4 p-3.5 rounded-xl bg-[#14141d] border border-indigo-500/30 flex flex-wrap items-center gap-2.5">
+          <form onSubmit={handleAddCustomSecret} className="mb-4 p-3.5 rounded-xl bg-card border border-[#B79AFF]/40 flex flex-wrap items-center gap-2.5 shadow-xs">
             <div className="flex-1 min-w-[140px]">
               <input
                 type="text"
                 value={newKeyName}
                 onChange={e => setNewKeyName(e.target.value)}
                 placeholder="O'ZGARUVCHI_NOMI (masalan: CHANNEL_ID)"
-                className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white uppercase font-mono focus:outline-none focus:border-indigo-500"
+                className="w-full bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground uppercase font-mono focus:outline-none focus:border-[#B79AFF]"
                 required
               />
             </div>
@@ -627,19 +644,19 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 value={newKeyVal}
                 onChange={e => setNewKeyVal(e.target.value)}
                 placeholder="Qiymati..."
-                className="w-full bg-[#0a0a0f] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-indigo-500"
+                className="w-full bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground font-mono focus:outline-none focus:border-[#B79AFF]"
               />
             </div>
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-xs font-bold transition-all cursor-pointer"
             >
               Saqlash
             </button>
             <button
               type="button"
               onClick={() => setShowAddCustom(false)}
-              className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs transition-all cursor-pointer"
+              className="px-2.5 py-1.5 rounded-lg bg-muted hover:bg-secondary text-muted-foreground hover:text-foreground text-xs transition-all cursor-pointer"
             >
               Bekor qilish
             </button>
@@ -656,24 +673,24 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
             return (
               <div 
                 key={item.key} 
-                className="p-3.5 rounded-xl bg-[#111117] border border-white/10 hover:border-white/20 transition-all flex flex-col justify-between"
+                className="p-3.5 rounded-xl bg-card border border-border hover:border-[#B79AFF]/50 transition-all flex flex-col justify-between shadow-xs"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-1.5 truncate">
-                      <span className="text-[11px] font-semibold text-white truncate">{item.label}</span>
-                      <span className="text-[9.5px] font-mono text-indigo-300 px-1.5 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/20 shrink-0">
+                      <span className="text-[11px] font-semibold text-foreground truncate">{item.label}</span>
+                      <span className="text-[9.5px] font-mono text-[#5B3CC4] dark:text-[#D9C5FF] px-1.5 py-0.5 rounded bg-[#B79AFF]/15 border border-[#B79AFF]/30 shrink-0">
                         {item.key}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
                       {item.required ? (
-                        <span className="text-[9px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded">
+                        <span className="text-[9px] font-bold text-[#B45309] dark:text-[#FFD895] bg-[#FFB347]/15 border border-[#FFB347]/35 px-1.5 py-0.5 rounded">
                           Majburiy
                         </span>
                       ) : (
-                        <span className="text-[9px] text-slate-400 bg-white/5 px-1.5 py-0.5 rounded">
+                        <span className="text-[9px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                           Konfiguratsiya
                         </span>
                       )}
@@ -682,7 +699,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                         <button
                           type="button"
                           onClick={() => removeSecret(item.key)}
-                          className="text-slate-500 hover:text-rose-400 p-1 transition-colors cursor-pointer"
+                          className="text-muted-foreground hover:text-destructive p-1 transition-colors cursor-pointer"
                           title="Olib tashlash"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -691,7 +708,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                     </div>
                   </div>
 
-                  <p className="text-[10px] text-slate-400 mb-2 leading-relaxed line-clamp-2" title={item.description}>
+                  <p className="text-[10px] text-muted-foreground mb-2 leading-relaxed line-clamp-2" title={item.description}>
                     {item.description}
                   </p>
                 </div>
@@ -702,8 +719,8 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                     value={val}
                     onChange={e => updateSecret(item.key, e.target.value)}
                     placeholder={item.placeholder}
-                    className={`w-full bg-[#08080c] border rounded-lg px-3 py-2 text-xs text-white focus:outline-none transition-all font-mono ${
-                      val ? 'border-emerald-500/40 focus:border-emerald-400' : 'border-white/10 focus:border-indigo-500'
+                    className={`w-full bg-background border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none transition-all font-mono ${
+                      val ? 'border-emerald-500/50 focus:border-emerald-500' : 'border-border focus:border-[#B79AFF]'
                     } ${item.isSecret ? 'pr-8' : ''}`}
                   />
                   
@@ -711,7 +728,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                     <button
                       type="button"
                       onClick={() => toggleSecretVisibility(item.key)}
-                      className="absolute right-2.5 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                      className="absolute right-2.5 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                       title={isVisible ? "Yashirish" : "Ko'rsatish"}
                     >
                       {isVisible ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -725,9 +742,9 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
 
         {/* Success confirmation note */}
         {secretValues['BOT_TOKEN'] && (
-          <div className="mt-3.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-[11px] text-emerald-400">
+          <div className="mt-3.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>Barcha parametrlar <span className="font-mono text-white">.env</span> konfiguratsiyasiga real vaqtda biriktirildi. ZIP yuklanganda yoki Hostingda ishga tushirilganda ushbu kalitlar to'liq ishlaydi.</span>
+            <span>Barcha parametrlar <span className="font-mono font-bold text-foreground">.env</span> konfiguratsiyasiga real vaqtda biriktirildi. ZIP yuklanganda yoki Hostingda ishga tushirilganda ushbu kalitlar to'liq ishlaydi.</span>
           </div>
         )}
       </div>
@@ -736,8 +753,8 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
       <div className="flex flex-col md:flex-row h-96">
         
         {/* Project directory-tree sidebar with sorting and visual indicators */}
-        <div className="w-full md:w-48 bg-black/30 border-b md:border-b-0 md:border-r border-white/5 flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto p-2.5 gap-1.5 scrollbar-none shrink-0 select-none">
-          <div className="hidden md:block px-2.5 py-1 text-[9px] font-bold text-slate-500 uppercase tracking-widest mb-1">LOYIHA FAYLLARI</div>
+        <div className="w-full md:w-52 bg-muted/40 dark:bg-[#161322] border-b md:border-b-0 md:border-r border-border flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto p-2.5 gap-1.5 scrollbar-none shrink-0 select-none">
+          <div className="hidden md:block px-2.5 py-1 text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1">LOYIHA FAYLLARI</div>
           {localFiles.map((file, idx) => {
             const isEnv = file.filename.startsWith('.env');
             const isEntry = ['main.py', 'index.js', 'app.js', 'server.ts'].includes(file.filename);
@@ -749,55 +766,55 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 onClick={() => setActiveTab(idx)}
                 className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all select-none text-left shrink-0 md:w-full ${
                   activeTab === idx 
-                    ? 'bg-white/10 text-white shadow-sm border border-white/5' 
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.02]'
+                    ? 'bg-[#F2ECFF] dark:bg-[#231E36] text-foreground border border-[#B79AFF]/45 shadow-xs font-semibold' 
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
                   <FileText className={`w-3.5 h-3.5 shrink-0 ${
                     activeTab === idx 
-                      ? 'text-indigo-400' 
+                      ? 'text-[#5B3CC4] dark:text-[#D9C5FF]' 
                       : isEnv 
-                        ? 'text-yellow-500/70' 
+                        ? 'text-[#D97706] dark:text-[#FFB347]' 
                         : isEntry 
-                          ? 'text-emerald-500/70' 
-                          : 'text-slate-500'
+                          ? 'text-emerald-600 dark:text-emerald-400' 
+                          : 'text-muted-foreground'
                   }`} />
                   <span className="truncate max-w-[120px]" title={file.filename}>{file.filename}</span>
                 </div>
                 {isEntry && (
-                  <span className="hidden md:inline-block text-[8px] font-semibold bg-emerald-500/10 text-emerald-400 px-1 py-0.2 rounded font-sans uppercase">Asosiy</span>
+                  <span className="hidden md:inline-block text-[8px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded font-sans uppercase">Asosiy</span>
                 )}
                 {isEnv && (
-                  <span className="hidden md:inline-block text-[8px] font-semibold bg-yellow-500/10 text-yellow-500 px-1 py-0.2 rounded font-sans">Sirlar</span>
+                  <span className="hidden md:inline-block text-[8px] font-semibold bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] px-1.5 py-0.5 rounded font-sans">Sirlar</span>
                 )}
               </button>
             );
           })}
         </div>
 
-        {/* Code body editor window */}
-        <div className="flex-grow flex flex-col bg-black/10 overflow-hidden relative">
+        {/* Code body editor window (Deep Plum terminal surface for crisp syntax legibility) */}
+        <div className="flex-grow flex flex-col bg-[#13101C] text-[#F7F5FC] overflow-hidden relative">
           
           {/* Code head bar */}
-          <div className="px-4 py-2.5 bg-white/[0.01] border-b border-white/5 flex items-center justify-between">
-            <span className="text-[10px] text-slate-400 font-mono tracking-wide flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
+          <div className="px-4 py-2.5 bg-[#1C172B] border-b border-[#B79AFF]/20 flex items-center justify-between">
+            <span className="text-[10px] text-[#D9C5FF] font-mono tracking-wide flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#FFB347]" />
               {activeFile.filename}
             </span>
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-white/5 hover:bg-white/10 text-[10px] text-slate-300 hover:text-white transition-all cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#231E36] hover:bg-[#2F2848] border border-[#B79AFF]/25 text-[10px] text-[#F7F5FC] transition-all cursor-pointer font-medium"
               title="Kodni nusxalash"
             >
-              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-slate-400" />}
+              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-[#C9AEFF]" />}
               <span>{copied ? "Nusxalandi" : "Nusxalash"}</span>
             </button>
           </div>
 
           {/* Real code scroll area */}
-          <div className="flex-grow overflow-auto p-5 font-mono text-[11.5px] text-zinc-300 leading-6 bg-[#06060a]/60 select-text scrollbar-thin scrollbar-thumb-white/5">
+          <div className="flex-grow overflow-auto p-5 font-mono text-[11.5px] text-[#F7F5FC] leading-6 bg-[#13101C] select-text">
             <div className="min-w-full">
               {(() => {
                 // Ensure double-escaped artificial raw backslash endings are converted to real linebreaks
@@ -807,11 +824,11 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 const lines = cleanContent.split('\n');
                 
                 return lines.map((line, lIdx) => (
-                  <div key={lIdx} className="flex hover:bg-white/[0.03] px-2 -mx-2 rounded transition-all duration-150">
-                    <span className="w-9 inline-block text-zinc-600 text-right select-none pr-4 border-r border-zinc-800/60 font-mono text-[10px] leading-6 shrink-0">
+                  <div key={lIdx} className="flex hover:bg-[#231E36]/60 px-2 -mx-2 rounded transition-all duration-150">
+                    <span className="w-9 inline-block text-[#A9A2BE]/60 text-right select-none pr-4 border-r border-[#B79AFF]/15 font-mono text-[10px] leading-6 shrink-0 tabular-nums">
                       {lIdx + 1}
                     </span>
-                    <pre className="pl-4 whitespace-pre-wrap break-all min-w-0 flex-1 select-text font-mono text-[11.5px] leading-6 text-zinc-300">
+                    <pre className="pl-4 whitespace-pre-wrap break-all min-w-0 flex-1 select-text font-mono text-[11.5px] leading-6 text-[#F7F5FC]">
                       {line || ' '}
                     </pre>
                   </div>
@@ -826,53 +843,55 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
       {showDeployModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="flex min-h-full items-center justify-center p-4 text-center">
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-md" onClick={() => !isDeploying && setShowDeployModal(false)} />
+            <div className="fixed inset-0 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-md" onClick={() => !isDeploying && setShowDeployModal(false)} />
             
-            <div className="relative w-full max-w-lg bg-[#0d0d14] border border-white/10 rounded-2xl overflow-hidden shadow-2xl p-6 text-left my-auto z-10 max-h-[88vh] overflow-y-auto">
-            <div className="flex items-center gap-3 border-b border-white/5 pb-4 mb-5">
-              <div className="p-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white animate-bounce">
+            <div className="relative w-full max-w-lg saas-card bg-card border border-border text-card-foreground rounded-2xl overflow-hidden shadow-2xl p-6 text-left my-auto z-10 max-h-[88vh] overflow-y-auto">
+            <div className="flex items-center gap-3 border-b border-border pb-4 mb-5">
+              <div className="p-2.5 rounded-xl bg-[#FFB347] text-[#1A1523] shadow-sm">
                 <Rocket className="w-5 h-5" />
               </div>
               <div>
-                <h4 className="text-sm font-semibold text-white">CloudBot Hostingga Deploy Qilish</h4>
-                <p className="text-[11px] text-slate-400">Bulutli yadro server munosibligida 24/7 ish stendi</p>
+                <h4 className="text-sm font-semibold text-foreground">CloudBot Hostingga Deploy Qilish</h4>
+                <p className="text-[11px] text-muted-foreground">Bulutli yadro server munosibligida 24/7 ish stendi</p>
               </div>
             </div>
 
             {!isDeploying ? (
               <div className="space-y-4">
                 <div className="space-y-1.5 animate-fade-in">
-                  <label className="text-xs font-semibold text-slate-200">🤖 Loyiha (Bot) Nomi:</label>
+                  <label className="text-xs font-semibold text-foreground">🤖 Loyiha (Bot) Nomi:</label>
                   <input
                     type="text"
                     value={botName}
                     onChange={e => setBotName(e.target.value)}
                     placeholder="Mening kino yoki shop botim"
-                    className="w-full bg-[#111115] border border-white/10 rounded-xl px-4 py-3 text-xs text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/30 transition-all font-sans"
+                    className="w-full bg-background border border-border rounded-xl px-4 py-3 text-xs text-foreground focus:outline-none focus:border-[#B79AFF] focus:ring-2 focus:ring-[#B79AFF]/25 transition-all font-sans"
                   />
                 </div>
 
-                <div className="p-4 rounded-xl bg-indigo-500/5 border border-indigo-500/10 text-xs text-slate-300 space-y-2">
-                  <div className="flex items-center justify-between font-bold text-white text-[11px] border-b border-white/5 pb-2 uppercase tracking-wider">
+                <div className="p-4 rounded-xl bg-[#F2ECFF]/70 dark:bg-[#1C172B] border border-[#B79AFF]/30 text-xs text-foreground space-y-2">
+                  <div className="flex items-center justify-between font-bold text-foreground text-[11px] border-b border-border pb-2 uppercase tracking-wider">
                     <span>Deploy xususiyatlari:</span>
-                    <span className="text-indigo-400">Bepul (Host)</span>
+                    <span className="text-[#5B3CC4] dark:text-[#D9C5FF]">Bepul (Host)</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Tanlangan til:</span>
-                    <span className="font-semibold text-emerald-400 uppercase font-mono">{detectBotMetadata().language}</span>
+                    <span className="text-muted-foreground">Tanlangan til:</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400 uppercase font-mono">{detectBotMetadata().language}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Asosiy ishga tushiruvchi fayl:</span>
-                    <span className="font-semibold text-indigo-300 font-mono">{detectBotMetadata().entryPoint}</span>
+                    <span className="text-muted-foreground">Asosiy ishga tushiruvchi fayl:</span>
+                    <span className="font-semibold text-[#5B3CC4] dark:text-[#D9C5FF] font-mono">{detectBotMetadata().entryPoint}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Xavfsizlik (.env):</span>
-                    <span className="text-yellow-400 font-semibold">{secretValues['BOT_TOKEN'] ? "O'rnatildi ✅" : "Yo'q ❌ (Siz to'liq ishga tushirolmaysiz)"}</span>
+                    <span className="text-muted-foreground">Xavfsizlik (.env):</span>
+                    <span className={secretValues['BOT_TOKEN'] ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-[#B45309] dark:text-[#FFD895] font-semibold"}>
+                      {secretValues['BOT_TOKEN'] ? "O'rnatildi ✅" : "Yo'q ❌ (Siz to'liq ishga tushirolmaysiz)"}
+                    </span>
                   </div>
                 </div>
 
                 {!secretValues['BOT_TOKEN'] && (
-                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-[10.5px] text-amber-300 flex items-start gap-2">
+                  <div className="p-3.5 rounded-xl bg-[#FFF9ED] dark:bg-[#FFB347]/10 border border-[#FFB347]/40 text-[10.5px] text-[#B45309] dark:text-[#FFD895] flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Diqqat! Telegram <strong className="font-mono">BOT_TOKEN</strong> muhit siri bo'sh. Deploy qilishdan avval orqaga qaytib ushbu sirlarni to'ldirishingiz tavsiya etiladi.</span>
                   </div>
@@ -882,14 +901,14 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                   <button
                     type="button"
                     onClick={() => setShowDeployModal(false)}
-                    className="flex-1 px-4 py-3 bg-[#1d1d26] hover:bg-[#252533] border border-white/5 rounded-xl text-white text-xs font-semibold cursor-pointer text-center"
+                    className="flex-1 px-4 py-3 bg-muted hover:bg-secondary border border-border rounded-xl text-foreground text-xs font-semibold cursor-pointer text-center"
                   >
                     Bekor qilish
                   </button>
                   <button
                     type="button"
                     onClick={executeLivePublish}
-                    className="flex-1 px-4 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-[#5753ff] text-white text-xs font-bold rounded-xl cursor-pointer text-center transition-all shadow-md hover:shadow-indigo-500/10"
+                    className="flex-1 px-4 py-3 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-xs font-bold rounded-xl cursor-pointer text-center transition-all shadow-md shadow-[#FFB347]/20"
                   >
                     Deployni Boshlash
                   </button>
@@ -899,35 +918,35 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
               <div className="space-y-5 text-center py-6">
                 {/* Deployment Loading spinner */}
                 <div className="relative w-20 h-20 mx-auto">
-                  <div className="absolute inset-0 rounded-full border-4 border-indigo-500/20" />
-                  <div className="absolute inset-0 rounded-full border-4 border-t-indigo-500 border-r-indigo-500 animate-spin" />
-                  <div className="absolute inset-2 rounded-full border-4 border-purple-500/10" />
-                  <div className="absolute inset-2 rounded-full border-4 border-b-purple-500 border-l-purple-500 animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }} />
-                  <div className="absolute inset-0 flex items-center justify-center text-indigo-400">
+                  <div className="absolute inset-0 rounded-full border-4 border-[#FFB347]/20" />
+                  <div className="absolute inset-0 rounded-full border-4 border-t-[#FFB347] border-r-[#FFB347] animate-spin" />
+                  <div className="absolute inset-2 rounded-full border-4 border-[#B79AFF]/15" />
+                  <div className="absolute inset-2 rounded-full border-4 border-b-[#B79AFF] border-l-[#B79AFF] animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }} />
+                  <div className="absolute inset-0 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
                     <Server className="w-6 h-6 animate-pulse" />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <p className="text-xs font-bold text-white tracking-wide">Bulut resurslari barpo qilinmoqda...</p>
-                  <p className="text-[10px] text-slate-500 font-mono">Server ID: cloudbot-vps-container</p>
+                  <p className="text-xs font-bold text-foreground tracking-wide">Bulut resurslari barpo qilinmoqda...</p>
+                  <p className="text-[10px] text-muted-foreground font-mono">Server ID: cloudbot-vps-container</p>
                 </div>
 
                 {/* Simulated build log */}
-                <div className="mx-auto w-full max-w-sm rounded-xl bg-black/60 border border-white/5 p-4 text-left font-mono text-[9px] text-slate-400 h-28 overflow-y-auto space-y-1.5">
+                <div className="mx-auto w-full max-w-sm rounded-xl bg-[#13101C] border border-[#B79AFF]/25 p-4 text-left font-mono text-[9.5px] text-[#F7F5FC] h-28 overflow-y-auto space-y-1.5">
                   {deploymentStepsStatus.map((stepMsg, stepIdx) => (
                     <div key={stepIdx} className="flex items-center gap-1.5">
                       <span className="text-emerald-400 font-bold">✔</span>
                       <span>{stepMsg}</span>
                     </div>
                   ))}
-                  <div className="flex items-center gap-2 animate-pulse text-indigo-400">
-                    <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-ping" />
+                  <div className="flex items-center gap-2 animate-pulse text-[#FFB347]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FFB347] animate-ping" />
                     <span>Progressive loading...</span>
                   </div>
                 </div>
 
-                <div className="text-[10px] text-slate-500">
+                <div className="text-[10px] text-muted-foreground">
                   Ushbu jarayon taxminan bir necha soniya vaqt oladi. Iltimos oynani yopmang.
                 </div>
               </div>

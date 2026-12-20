@@ -13,14 +13,13 @@ export interface FeedbackItem {
   createdAt?: string;
 }
 
-// Color palettes for fallback avatars
 const AVATAR_GRADIENTS = [
-  'from-sky-500 to-blue-600',
-  'from-emerald-500 to-teal-600',
-  'from-indigo-500 to-purple-600',
-  'from-amber-500 to-orange-600',
-  'from-rose-500 to-pink-600',
-  'from-cyan-500 to-emerald-600'
+  'from-[#FFB347] to-[#D97706]',
+  'from-[#B79AFF] to-[#7C5CFA]',
+  'from-emerald-400 to-teal-600',
+  'from-amber-400 to-orange-500',
+  'from-violet-400 to-indigo-600',
+  'from-sky-400 to-blue-600'
 ];
 
 function getInitials(name: string): string {
@@ -49,7 +48,6 @@ function formatDate(dateStr?: string): string {
   }
 }
 
-// Avatar component that retrieves profile picture from email with fallback to initials
 const ReviewAvatar: React.FC<{ name: string; email?: string; gradient: string }> = ({
   name,
   email,
@@ -63,7 +61,7 @@ const ReviewAvatar: React.FC<{ name: string; email?: string; gradient: string }>
 
   if (avatarUrl && !hasError) {
     return (
-      <div className="w-9 h-9 rounded-xl overflow-hidden bg-zinc-800 border border-zinc-700/60 shadow-sm shrink-0 flex items-center justify-center">
+      <div className="w-9 h-9 rounded-xl overflow-hidden bg-muted border border-border shadow-sm shrink-0 flex items-center justify-center">
         <img
           src={avatarUrl}
           alt={name}
@@ -87,7 +85,7 @@ const ReviewAvatar: React.FC<{ name: string; email?: string; gradient: string }>
 
 let cachedFeedbacks: FeedbackItem[] | null = null;
 let lastFetchTimestamp = 0;
-const CACHE_TTL_MS = 60000; // 1 minute cache
+const CACHE_TTL_MS = 60000;
 
 export const CustomerReviews: React.FC = () => {
   const { feedbackUpdateTrigger } = useFeedback();
@@ -95,7 +93,6 @@ export const CustomerReviews: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(!cachedFeedbacks);
   const isFetchingRef = useRef(false);
 
-  // Fetch only real user feedback from API
   const fetchFeedbacks = async (force: boolean = false) => {
     const now = Date.now();
     if (!force && cachedFeedbacks && (now - lastFetchTimestamp < CACHE_TTL_MS)) {
@@ -112,7 +109,6 @@ export const CustomerReviews: React.FC = () => {
       const res = await fetch('/api/feedback');
 
       if (!res.ok) {
-        // Handle rate limit (429) or server busy gracefully
         if (res.status === 429) {
           console.warn('Feedback fetch rate-limited, using cached or empty state.');
         }
@@ -146,8 +142,7 @@ export const CustomerReviews: React.FC = () => {
       } else {
         if (!cachedFeedbacks) setReviews([]);
       }
-    } catch (err: any) {
-      // Don't crash or throw on network or parse issues
+    } catch {
       if (cachedFeedbacks) {
         setReviews(cachedFeedbacks);
       }
@@ -158,11 +153,9 @@ export const CustomerReviews: React.FC = () => {
   };
 
   useEffect(() => {
-    // If feedbackUpdateTrigger changed and > 0, force refresh
     fetchFeedbacks(feedbackUpdateTrigger > 0);
   }, [feedbackUpdateTrigger]);
 
-  // If there are no real reviews yet, do not display the section
   if (!loading && reviews.length === 0) {
     return null;
   }
@@ -172,27 +165,27 @@ export const CustomerReviews: React.FC = () => {
     : '5.0';
 
   return (
-    <section className="relative py-12 md:py-16 px-4 overflow-hidden border-t border-zinc-800/80 bg-zinc-950">
+    <section className="relative py-12 md:py-16 px-4 overflow-hidden border-t border-border bg-background">
       <div className="container mx-auto max-w-5xl relative z-10">
-        {/* Section Header - Compact */}
+        {/* Section Header */}
         <div className="flex flex-col items-center text-center max-w-2xl mx-auto mb-8">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-semibold mb-3">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
             <div className="flex items-center gap-0.5">
               {[1, 2, 3, 4, 5].map((s) => (
-                <Star key={s} className="w-3 h-3 fill-amber-400 text-amber-400" />
+                <Star key={s} className="w-3.5 h-3.5 fill-[#FFB347] text-[#FFB347]" />
               ))}
             </div>
-            <span className="font-bold text-amber-400 ml-1">{avgRating}/5.0</span>
-            <span className="text-zinc-500">•</span>
+            <span className="font-bold text-[#B45309] dark:text-[#FFD895] tabular-nums">{avgRating}/5.0</span>
+            <span>·</span>
             <span>Mijozlar fikrlari</span>
           </div>
 
-          <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+          <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
             Mijozlarimiz fikrlari
           </h2>
         </div>
 
-        {/* Reviews Grid - Compact cards */}
+        {/* Reviews Grid */}
         <div className={`grid gap-4 ${reviews.length === 1 ? 'max-w-md mx-auto' : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'}`}>
           {reviews.map((item, index) => {
             const avatarGrad = AVATAR_GRADIENTS[index % AVATAR_GRADIENTS.length];
@@ -203,10 +196,9 @@ export const CustomerReviews: React.FC = () => {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, delay: Math.min(index * 0.05, 0.3) }}
-                className="p-4 sm:p-5 rounded-2xl border bg-[#111520] border-zinc-800/90 hover:border-zinc-700/90 shadow-sm transition-all flex flex-col justify-between"
+                className="p-4 sm:p-5 rounded-2xl saas-card transition-all flex flex-col justify-between"
               >
                 <div>
-                  {/* Top user bar: Avatar (from email) + Name + Date */}
                   <div className="flex items-center justify-between gap-3 mb-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <ReviewAvatar
@@ -214,34 +206,32 @@ export const CustomerReviews: React.FC = () => {
                         email={item.userEmail}
                         gradient={avatarGrad}
                       />
-                      <h4 className="text-sm font-semibold text-white truncate">
+                      <h4 className="text-sm font-semibold text-foreground truncate">
                         {item.userName}
                       </h4>
                     </div>
-                    <span className="text-[11px] text-zinc-500 shrink-0">
+                    <span className="text-[11px] text-muted-foreground shrink-0">
                       {formatDate(item.createdAt)}
                     </span>
                   </div>
 
-                  {/* Rating Stars */}
                   <div className="flex items-center gap-1 mb-2.5">
                     {[1, 2, 3, 4, 5].map((star) => (
                       <Star
                         key={star}
                         className={`w-3.5 h-3.5 ${
                           star <= item.rating
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'text-zinc-700 fill-zinc-800'
+                            ? 'fill-[#FFB347] text-[#FFB347]'
+                            : 'text-muted fill-muted'
                         }`}
                       />
                     ))}
-                    <span className="text-xs font-semibold text-amber-400/90 ml-1">
+                    <span className="text-xs font-semibold text-[#B45309] dark:text-[#FFD895] ml-1 tabular-nums">
                       {item.rating}.0
                     </span>
                   </div>
 
-                  {/* Review Text */}
-                  <p className="text-sm text-zinc-200 leading-relaxed italic">
+                  <p className="text-sm text-foreground/90 leading-relaxed italic">
                     "{item.comment}"
                   </p>
                 </div>

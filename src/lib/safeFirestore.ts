@@ -1,36 +1,39 @@
-import { setDoc, addDoc, updateDoc, deleteDoc, getDoc, doc, collection, DocumentReference, CollectionReference, UpdateData, disableNetwork, DocumentSnapshot } from 'firebase/firestore';
-import { db, secondaryDb } from './firebase';
+import {
+  setDoc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  getDoc,
+  DocumentReference,
+  CollectionReference,
+  UpdateData,
+  disableNetwork,
+  DocumentSnapshot
+} from 'firebase/firestore';
+import { db } from './firebase';
 
 let primaryQuotaExhausted = false;
 
-const withTimeout = <T>(promise: Promise<T>, timeoutMs = 2500): Promise<T> => {
+const withTimeout = <T>(promise: Promise<T>, timeoutMs = 12000): Promise<T> => {
   return Promise.race([
     promise,
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error('Firestore operation timed out')), timeoutMs))
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error('Firestore operation timed out')), timeoutMs)
+    )
   ]);
 };
 
-export async function safeGetDoc(docRef: DocumentReference): Promise<DocumentSnapshot | null> {
-  try {
-    const snap = await withTimeout(getDoc(docRef), 2500);
-    return snap;
-  } catch (err: any) {
-    if (err?.code === 'resource-exhausted' || err?.message?.includes('Quota limit exceeded')) {
-      markPrimaryQuotaExhausted();
-    }
-    // Attempt secondaryDb fallback if path exists
-    if (secondaryDb && docRef?.path) {
-      try {
-        const secDocRef = doc(secondaryDb, docRef.path);
-        const secSnap = await withTimeout(getDoc(secDocRef), 2000);
-        if (secSnap.exists()) {
-          return secSnap;
-        }
-      } catch (_) {}
-    }
-    return null;
-  }
-}
+const isQuotaError = (err: any): boolean => {
+  const code = err?.code;
+  const msg = err?.message || '';
+  return (
+    code === 'resource-exhausted' ||
+    code === 8 ||
+    msg.includes('resource-exhausted') ||
+    msg.includes('Quota limit exceeded') ||
+    msg.includes('RESOURCE_EXHAUSTED')
+  );
+};
 
 export function markPrimaryQuotaExhausted() {
   primaryQuotaExhausted = true;
@@ -47,124 +50,63 @@ export function isPrimaryQuotaExhausted() {
 
 export const isFirestoreQuotaExhausted = isPrimaryQuotaExhausted;
 
-export async function safeSetDoc(docRef: DocumentReference, data: any, options?: { merge?: boolean }) {
-  // Try secondaryDb first if primary quota is known to be exhausted
-  if (primaryQuotaExhausted && secondaryDb) {
-    try {
-      const secDocRef = doc(secondaryDb, docRef.path);
-      await withTimeout(setDoc(secDocRef, data, options));
-      return;
-    } catch (_) {
-      return;
-    }
-  }
-
+export async function safeGetDoc(docRef: DocumentReference): Promise<DocumentSnapshot | null> {
+  if (primaryQuotaExhausted) return null;
   try {
-    await withTimeout(setDoc(docRef, data, options));
+    const snap = await withTimeout(getDoc(docRef), 12000);
+    return snap;
   } catch (err: any) {
-    if (err?.code === 'resource-exhausted' || err?.message?.includes('Quota limit exceeded')) {
+    if (isQuotaError(err)) {
       markPrimaryQuotaExhausted();
     }
+    return null;
   }
-
-  // Backup write to Secondary Firebase database
-  try {
-    if (secondaryDb && docRef?.path) {
-      const secDocRef = doc(secondaryDb, docRef.path);
-      await withTimeout(setDoc(secDocRef, data, options), 1500);
-    }
-  } catch (_) {}
 }
 
-export async function safeAddDoc(collRef: CollectionReference, data: any) {
-  let resultDoc: DocumentReference | null = null;
-
-  if (primaryQuotaExhausted && secondaryDb) {
-    try {
-      const secCollRef = collection(secondaryDb, collRef.path);
-      resultDoc = (await withTimeout(addDoc(secCollRef, data))) as DocumentReference;
-      return resultDoc;
-    } catch (_) {
-      return ({ id: 'backup_' + Math.random().toString(36).substring(2, 9) } as unknown as DocumentReference);
-    }
-  }
-
+export async function safeSetDoc(docRef: DocumentReference, data: any, options?: { merge?: boolean }) {
+  if (primaryQuotaExhausted) return;
   try {
-    resultDoc = (await withTimeout(addDoc(collRef, data))) as DocumentReference;
+    await withTimeout(setDoc(docRef, data, options), 12000);
   } catch (err: any) {
-    if (err?.code === 'resource-exhausted' || err?.message?.includes('Quota limit exceeded')) {
+    if (isQuotaError(err)) {
       markPrimaryQuotaExhausted();
     }
   }
+}
 
-  // Backup write to Secondary Firebase database
+export async function safeAddDoc(collRef: CollectionReference, data: any): Promise<DocumentReference> {
+  if (primaryQuotaExhausted) {
+    return ({ id: 'offline_' + Math.random().toString(36).substring(2, 9) } as unknown as DocumentReference);
+  }
   try {
-    if (secondaryDb && collRef?.path) {
-      const secCollRef = collection(secondaryDb, collRef.path);
-      const secRes = await withTimeout(addDoc(secCollRef, data), 1500);
-      if (!resultDoc) {
-        resultDoc = secRes as DocumentReference;
-      }
+    const resultDoc = (await withTimeout(addDoc(collRef, data), 12000)) as DocumentReference;
+    return resultDoc;
+  } catch (err: any) {
+    if (isQuotaError(err)) {
+      markPrimaryQuotaExhausted();
     }
-  } catch (_) {}
-
-  return resultDoc || ({ id: 'backup_' + Math.random().toString(36).substring(2, 9) } as unknown as DocumentReference);
+    return ({ id: 'offline_' + Math.random().toString(36).substring(2, 9) } as unknown as DocumentReference);
+  }
 }
 
 export async function safeUpdateDoc(docRef: DocumentReference, data: UpdateData<any>) {
-  if (primaryQuotaExhausted && secondaryDb) {
-    try {
-      const secDocRef = doc(secondaryDb, docRef.path);
-      await withTimeout(updateDoc(secDocRef, data));
-      return;
-    } catch (_) {
-      return;
-    }
-  }
-
+  if (primaryQuotaExhausted) return;
   try {
-    await withTimeout(updateDoc(docRef, data));
+    await withTimeout(updateDoc(docRef, data), 12000);
   } catch (err: any) {
-    if (err?.code === 'resource-exhausted' || err?.message?.includes('Quota limit exceeded')) {
+    if (isQuotaError(err)) {
       markPrimaryQuotaExhausted();
     }
   }
-
-  try {
-    if (secondaryDb && docRef?.path) {
-      const secDocRef = doc(secondaryDb, docRef.path);
-      await withTimeout(updateDoc(secDocRef, data), 1500);
-    }
-  } catch (_) {}
 }
 
 export async function safeDeleteDoc(docRef: DocumentReference) {
-  if (primaryQuotaExhausted && secondaryDb) {
-    try {
-      const secDocRef = doc(secondaryDb, docRef.path);
-      await withTimeout(deleteDoc(secDocRef), 1500);
-      return;
-    } catch (_) {
-      return;
-    }
-  }
-
+  if (primaryQuotaExhausted) return;
   try {
-    await withTimeout(deleteDoc(docRef));
+    await withTimeout(deleteDoc(docRef), 12000);
   } catch (err: any) {
-    if (err?.code === 'resource-exhausted' || err?.message?.includes('Quota limit exceeded')) {
+    if (isQuotaError(err)) {
       markPrimaryQuotaExhausted();
     }
   }
-
-  try {
-    if (secondaryDb && docRef?.path) {
-      const secDocRef = doc(secondaryDb, docRef.path);
-      await withTimeout(deleteDoc(secDocRef), 1500);
-    }
-  } catch (_) {}
 }
-
-
-
-

@@ -100,7 +100,7 @@ export const FeedbackModal: React.FC = () => {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={closeFeedback}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-sm"
           />
 
           {/* Modal Container */}
@@ -109,21 +109,16 @@ export const FeedbackModal: React.FC = () => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={{ type: 'spring', damping: 25, stiffness: 320 }}
-            className="relative w-full max-w-[420px] rounded-2xl sm:rounded-3xl p-6 sm:p-7 shadow-2xl z-10 overflow-hidden"
-            style={{
-              backgroundColor: '#121620',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 20px rgba(6, 182, 212, 0.1)'
-            }}
+            className="relative w-full max-w-[420px] rounded-2xl sm:rounded-3xl p-6 sm:p-7 saas-card bg-card text-card-foreground shadow-2xl z-10 overflow-hidden"
           >
-            {/* Subtle multi-color top border glow matching the sample photo */}
-            <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-cyan-500/80 via-sky-400/40 to-amber-400/80 pointer-events-none" />
+            {/* Subtle top palette gradient */}
+            <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#FFB347] via-[#C9AEFF] to-[#B79AFF] pointer-events-none" />
 
             {/* Close Button */}
             <button
               type="button"
               onClick={closeFeedback}
-              className="absolute top-4 right-4 p-1.5 rounded-full text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80 transition-colors cursor-pointer"
+              className="absolute top-4 right-4 p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
               aria-label="Yopish"
             >
               <X className="w-4 h-4" />
@@ -136,11 +131,11 @@ export const FeedbackModal: React.FC = () => {
                 animate={{ opacity: 1, scale: 1 }}
                 className="py-6 flex flex-col items-center justify-center text-center space-y-3"
               >
-                <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 mb-1">
+                <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 mb-1">
                   <CheckCircle2 className="w-9 h-9" />
                 </div>
-                <h3 className="text-xl font-bold text-white">Rahmat! ✨</h3>
-                <p className="text-sm text-zinc-300 max-w-xs leading-relaxed">
+                <h3 className="text-xl font-bold text-foreground">Rahmat! ✨</h3>
+                <p className="text-sm text-muted-foreground max-w-xs leading-relaxed">
                   Fikringiz qabul qilindi. Platformamizni yanada yaxshilashimizda yordam berganingiz uchun tashakkur! 🌸
                 </p>
               </motion.div>
@@ -148,11 +143,11 @@ export const FeedbackModal: React.FC = () => {
               /* Rating & Feedback Form */
               <div className="flex flex-col">
                 {/* Header Title & Subtitle */}
-                <h2 className="text-center text-lg sm:text-[19px] font-semibold text-white tracking-wide mb-1">
+                <h2 className="text-center text-lg sm:text-[19px] font-semibold text-foreground tracking-tight mb-1">
                   {modalTitle || "Fikringizni qoldiring"}
                 </h2>
                 {modalSubtitle && (
-                  <p className="text-center text-xs text-zinc-400 mb-2.5 px-2 leading-relaxed">
+                  <p className="text-center text-xs text-muted-foreground mb-2.5 px-2 leading-relaxed">
                     {modalSubtitle}
                   </p>
                 )}
@@ -177,10 +172,10 @@ export const FeedbackModal: React.FC = () => {
                         <Star
                           className={`w-8 h-8 sm:w-9 sm:h-9 transition-all duration-200 ${
                             isFilled
-                              ? 'text-amber-400 fill-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.6)]'
-                              : 'text-zinc-600 fill-zinc-800/30 hover:text-amber-400/70'
+                              ? 'text-[#FFB347] fill-[#FFB347] drop-shadow-[0_0_8px_rgba(255,179,71,0.5)]'
+                              : 'text-muted-foreground/35 fill-muted/40 hover:text-[#FFB347]/70'
                           }`}
-                          strokeWidth={isFilled ? 1.5 : 1.5}
+                          strokeWidth={1.5}
                         />
                       </motion.button>
                     );
@@ -188,7 +183,6 @@ export const FeedbackModal: React.FC = () => {
                 </div>
 
                 {/* Conditional Description Textarea & Submit Button */}
-                {/* "yulduzlardan malum bir tagacha tanlanganidan keyin pastdagi tafsif yozadigan joy chiqdi" */}
                 <AnimatePresence>
                   {rating > 0 && (
                     <motion.div
@@ -206,20 +200,20 @@ export const FeedbackModal: React.FC = () => {
                           placeholder="Fikringizni batafsil yozing..."
                           rows={4}
                           autoFocus
-                          className="w-full bg-[#0d111a] text-zinc-100 text-sm placeholder-zinc-500 rounded-xl p-3.5 border border-zinc-700/80 focus:border-cyan-400 focus:outline-none focus:ring-1 focus:ring-cyan-400 transition-all resize-none shadow-inner"
+                          className="w-full bg-background text-foreground text-sm placeholder:text-muted-foreground rounded-xl p-3.5 border border-border focus:border-[#B79AFF] focus:outline-none focus:ring-2 focus:ring-[#B79AFF]/30 transition-all resize-none"
                         />
                       </div>
 
-                      {/* "Yuborish" Submit Button matching the screenshot (vibrant cyan-to-blue gradient) */}
+                      {/* Submit Button */}
                       <button
                         type="button"
                         onClick={() => handleSubmit()}
                         disabled={submitting}
-                        className="w-full py-3 px-4 rounded-xl text-zinc-950 font-bold text-sm sm:text-base tracking-wide bg-gradient-to-r from-sky-400 via-cyan-400 to-blue-500 hover:from-sky-300 hover:via-cyan-300 hover:to-blue-400 active:scale-[0.98] transition-all shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="w-full py-3 px-4 rounded-xl text-[#1A1523] font-bold text-sm sm:text-base tracking-wide bg-[#FFB347] hover:bg-[#FFC76B] active:scale-[0.98] transition-all shadow-md shadow-[#FFB347]/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {submitting ? (
                           <>
-                            <span className="inline-block w-4 h-4 border-2 border-zinc-950 border-t-transparent rounded-full animate-spin" />
+                            <span className="inline-block w-4 h-4 border-2 border-[#1A1523] border-t-transparent rounded-full animate-spin" />
                             <span>Yuborilmoqda...</span>
                           </>
                         ) : (
@@ -248,14 +242,14 @@ export const FloatingFeedbackButton: React.FC = () => {
       onClick={() => openFeedback(0)}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
-      className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-zinc-900/90 hover:bg-zinc-850 border border-amber-500/40 hover:border-amber-400 text-zinc-100 shadow-xl shadow-black/60 backdrop-blur-md cursor-pointer transition-all group"
+      className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card/95 hover:bg-secondary/90 border border-[#FFB347]/45 hover:border-[#FFB347] text-foreground shadow-lg backdrop-blur-md cursor-pointer transition-all group"
       title="Fikringizni qoldiring"
     >
-      <Star className="w-4 h-4 text-amber-400 fill-amber-400 group-hover:rotate-12 transition-transform duration-200 drop-shadow-[0_0_6px_rgba(251,191,36,0.6)]" />
-      <span className="text-xs font-semibold text-zinc-200 group-hover:text-white transition-colors">
+      <Star className="w-4 h-4 text-[#FFB347] fill-[#FFB347] group-hover:rotate-12 transition-transform duration-200" />
+      <span className="text-xs font-semibold text-foreground transition-colors">
         Fikr bildirish
       </span>
-      <Sparkles className="w-3.5 h-3.5 text-cyan-400 opacity-70 group-hover:opacity-100 transition-opacity" />
+      <Sparkles className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF] opacity-80 group-hover:opacity-100 transition-opacity" />
     </motion.button>
   );
 };

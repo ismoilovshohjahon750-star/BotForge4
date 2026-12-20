@@ -1,50 +1,43 @@
 import React, { useState } from 'react';
 import { motion } from 'motion/react';
-import { 
-  BookOpen, 
-  Terminal, 
-  Rocket, 
-  Server, 
-  Shield, 
-  Code, 
-  ChevronRight, 
-  Menu, 
-  Send, 
+import {
+  BookOpen,
+  Terminal,
+  Rocket,
+  Server,
+  Shield,
+  Code,
+  Menu,
+  Send,
   ExternalLink,
-  FileArchive,
   CheckCircle2,
   AlertTriangle,
-  FileCode,
-  Key,
   FolderArchive,
-  Sparkles,
-  Bot
+  Sparkles
 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { useTranslation } from '../context/LanguageContext';
 
 export const Docs: React.FC = () => {
-  const { t } = useTranslation();
   const [activeSection, setActiveSection] = useState('uploading');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const sections = [
-    { id: 'about', title: t('docs_about', 'Platforma haqida'), icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'how-it-works', title: t('docs_how', 'Qanday ishlaydi?'), icon: <Server className="w-4 h-4" /> },
-    { id: 'uploading', title: t('docs_upload', 'Bot va .ZIP yuklash tartibi'), icon: <Rocket className="w-4 h-4 text-emerald-400" /> },
-    { id: 'supported', title: t('docs_langs', 'Qo\'llab-quvvatlanadigan tillar'), icon: <Code className="w-4 h-4" /> },
-    { id: 'limits', title: t('docs_limits', 'Tariflar va Limitlar'), icon: <Server className="w-4 h-4" /> },
-    { id: 'security', title: t('docs_security', 'Xavfsizlik'), icon: <Shield className="w-4 h-4" /> },
-    { id: 'support', title: t('docs_support', 'Yordam va Administrator'), icon: <Send className="w-4 h-4 text-sky-400" /> },
+    { id: 'about', title: "Platforma haqida", icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'how-it-works', title: "Qanday ishlaydi?", icon: <Server className="w-4 h-4" /> },
+    { id: 'uploading', title: "Bot va .ZIP yuklash tartibi", icon: <Rocket className="w-4 h-4 text-[#B45309] dark:text-[#FFB347]" /> },
+    { id: 'supported', title: "Qo'llab-quvvatlanadigan tillar", icon: <Code className="w-4 h-4" /> },
+    { id: 'limits', title: "Tariflar va Limitlar", icon: <Server className="w-4 h-4" /> },
+    { id: 'security', title: "Xavfsizlik", icon: <Shield className="w-4 h-4" /> },
+    { id: 'support', title: "Yordam va Administrator", icon: <Send className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" /> },
   ];
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex flex-col md:flex-row bg-background">
+    <div className="min-h-[calc(100vh-4rem)] flex flex-col md:flex-row bg-background text-foreground">
       {/* Mobile Sidebar Toggle */}
       <div className="md:hidden border-b border-border p-4 flex items-center justify-between bg-card">
-        <h2 className="font-semibold text-lg flex items-center gap-2">
-          <BookOpen className="w-5 h-5 text-primary" />
-          {t('docs_title', 'Hujjatlar')}
+        <h2 className="font-bold text-base flex items-center gap-2 text-foreground">
+          <BookOpen className="w-5 h-5 text-[#B45309] dark:text-[#FFB347]" />
+          {"Hujjatlar"}
         </h2>
         <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
           <Menu className="w-5 h-5" />
@@ -52,28 +45,29 @@ export const Docs: React.FC = () => {
       </div>
 
       {/* Sidebar */}
-      <aside className={`w-full md:w-64 border-r border-border bg-card/50 flex-shrink-0 ${mobileMenuOpen ? 'block' : 'hidden md:block'}`}>
-        <div className="p-6 sticky top-0">
-          <h2 className="font-semibold text-lg mb-6 hidden md:flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-primary" />
-            {t('docs_title', 'Hujjatlar')}
+      <aside className={`w-full md:w-72 border-r border-border bg-card/70 flex-shrink-0 ${mobileMenuOpen ? 'block' : 'hidden md:block'}`}>
+        <div className="p-6 sticky top-16">
+          <h2 className="font-bold text-base mb-5 hidden md:flex items-center gap-2 text-foreground">
+            <BookOpen className="w-5 h-5 text-[#B45309] dark:text-[#FFB347]" />
+            {"Hujjatlar"}
           </h2>
           <nav className="space-y-1">
             {sections.map((section) => (
               <button
                 key={section.id}
+                type="button"
                 onClick={() => {
                   setActiveSection(section.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  activeSection === section.id 
-                    ? 'bg-primary text-primary-foreground' 
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                className={`w-full flex items-center justify-start gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${
+                  activeSection === section.id
+                    ? 'bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#2A1F42] dark:text-foreground font-semibold border border-[#B79AFF]/40'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
                 {section.icon}
-                {section.title}
+                <span className="truncate">{section.title}</span>
               </button>
             ))}
           </nav>
@@ -81,30 +75,30 @@ export const Docs: React.FC = () => {
       </aside>
 
       {/* Content */}
-      <main className="flex-1 p-6 md:p-12 lg:p-16 max-w-4xl mx-auto w-full">
+      <main className="flex-1 p-6 md:p-12 lg:p-14 max-w-4xl mx-auto w-full">
         <motion.div
           key={activeSection}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="prose prose-invert max-w-none"
+          transition={{ duration: 0.25 }}
+          className="max-w-none text-foreground"
         >
           {activeSection === 'about' && (
             <div className="space-y-6">
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">CloudBot platformasi haqida</h1>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">CloudBot platformasi haqida</h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                 CloudBot — bu Telegram, Discord va boshqa platformalar uchun yaratilgan botlarni oson va tezkor yuklash,
                 boshqarish hamda 24/7 rejimida uzluksiz ishlatish imkonini beruvchi zamonaviy cloud hosting platformasi.
               </p>
               <div className="grid sm:grid-cols-2 gap-6 mt-8">
-                <div className="p-6 rounded-xl border border-border bg-card/30">
-                  <Terminal className="w-8 h-8 text-primary mb-4" />
-                  <h3 className="text-lg font-semibold text-foreground mb-2">Avtomatlashtirilgan muhit</h3>
+                <div className="p-6 rounded-2xl saas-card-warm">
+                  <Terminal className="w-8 h-8 text-[#B45309] dark:text-[#FFB347] mb-4" />
+                  <h3 className="text-lg font-bold text-foreground mb-2">Avtomatlashtirilgan muhit</h3>
                   <p className="text-sm text-muted-foreground">Bizning tizim kodingizni avtomatik tahlil qiladi va mos keluvchi muhitni (Node.js, Python va h.k.) o'rnatadi.</p>
                 </div>
-                <div className="p-6 rounded-xl border border-border bg-card/30">
-                  <Server className="w-8 h-8 text-primary mb-4" />
-                  <h3 className="text-lg font-semibold text-foreground mb-2">24/7 Barqarorlik</h3>
+                <div className="p-6 rounded-2xl saas-card-violet">
+                  <Server className="w-8 h-8 text-[#5B3CC4] dark:text-[#D9C5FF] mb-4" />
+                  <h3 className="text-lg font-bold text-foreground mb-2">24/7 Barqarorlik</h3>
                   <p className="text-sm text-muted-foreground">Botlaringiz alohida konteynerlarda ishlaydi va tizim orqali doimiy nazorat qilinib turiladi.</p>
                 </div>
               </div>
@@ -113,31 +107,31 @@ export const Docs: React.FC = () => {
 
           {activeSection === 'how-it-works' && (
             <div className="space-y-6">
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Platforma qanday ishlaydi?</h1>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">Platforma qanday ishlaydi?</h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                 CloudBot orqali botingizni ishga tushirish jarayoni juda oddiy va 3 bosqichdan iborat:
               </p>
-              
-              <div className="space-y-8 mt-8">
-                <div className="flex gap-4">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-lg">1</div>
+
+              <div className="space-y-6 mt-8">
+                <div className="flex gap-4 p-5 rounded-2xl saas-card">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] flex items-center justify-center font-bold text-base font-mono">1</div>
                   <div>
-                    <h3 className="text-xl font-semibold text-foreground mb-2">Kodni import qilish</h3>
-                    <p className="text-muted-foreground">Siz o'z botingiz kodini zip formatida yuklashingiz yoki to'g'ridan-to'g'ri GitHub repozitoriyangizni ulashingiz mumkin.</p>
+                    <h3 className="text-lg font-bold text-foreground mb-1">Kodni import qilish</h3>
+                    <p className="text-sm text-muted-foreground">Siz o'z botingiz kodini zip formatida yuklashingiz yoki to'g'ridan-to'g'ri GitHub repozitoriyangizni ulashingiz mumkin.</p>
                   </div>
                 </div>
-                <div className="flex gap-4">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-lg">2</div>
+                <div className="flex gap-4 p-5 rounded-2xl saas-card">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center justify-center font-bold text-base font-mono">2</div>
                   <div>
-                    <h3 className="text-xl font-semibold text-foreground mb-2">Avtomatik sozlash</h3>
-                    <p className="text-muted-foreground">CloudBot sizning <code>package.json</code>, <code>requirements.txt</code> kabi fayllaringizni aniqlaydi va kerakli kutubxonalarni avtomatik o'rnatadi.</p>
+                    <h3 className="text-lg font-bold text-foreground mb-1">Avtomatik sozlash</h3>
+                    <p className="text-sm text-muted-foreground">CloudBot sizning <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">package.json</code>, <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">requirements.txt</code> kabi fayllaringizni aniqlaydi va kerakli kutubxonalarni avtomatik o'rnatadi.</p>
                   </div>
                 </div>
-                <div className="flex gap-4">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-lg">3</div>
+                <div className="flex gap-4 p-5 rounded-2xl saas-card">
+                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold text-base font-mono">3</div>
                   <div>
-                    <h3 className="text-xl font-semibold text-foreground mb-2">Ishga tushirish</h3>
-                    <p className="text-muted-foreground">Tizim botni xavfsiz konteynerda ishga tushiradi va sizga real-time loglarni taqdim etadi.</p>
+                    <h3 className="text-lg font-bold text-foreground mb-1">Ishga tushirish</h3>
+                    <p className="text-sm text-muted-foreground">Tizim botni xavfsiz konteynerda ishga tushiradi va sizga real-time loglarni taqdim etadi.</p>
                   </div>
                 </div>
               </div>
@@ -147,130 +141,129 @@ export const Docs: React.FC = () => {
           {activeSection === 'uploading' && (
             <div className="space-y-8">
               <div>
-                <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground flex items-center gap-3">
-                  <FolderArchive className="w-8 h-8 text-emerald-400" />
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
+                  <FolderArchive className="w-8 h-8 text-[#B45309] dark:text-[#FFB347] shrink-0" />
                   <span>Bot va .ZIP arxiv yuklash tartibi</span>
                 </h1>
-                <p className="text-base text-muted-foreground leading-relaxed mt-2">
-                  CloudBot platformasiga o'zingiz yozgan yoki <strong>Claude AI, ChatGPT, DeepSeek</strong> orqali tayyorlangan bot loyihalarini to'liq xatosiz yuklash bo'yicha batafsil qo'llanma.
+                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mt-2">
+                  CloudBot platformasiga o'zingiz yozgan yoki <strong className="text-foreground">Claude AI, ChatGPT, DeepSeek</strong> orqali tayyorlangan bot loyihalarini to'liq xatosiz yuklash bo'yicha batafsil qo'llanma.
                 </p>
               </div>
 
-              {/* Step by Step Visual Guide */}
               <div className="space-y-6">
-                <h2 className="text-xl font-bold text-white flex items-center gap-2 border-b border-white/10 pb-3">
-                  <span className="w-7 h-7 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-sm font-bold">1</span>
+                <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3">
+                  <span className="w-7 h-7 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center justify-center text-sm font-bold font-mono">1</span>
                   <span>ZIP arxivini to'g'ri tayyorlash (Fayllar tuzilishi)</span>
                 </h2>
 
-                <div className="p-5 rounded-2xl bg-card border border-border space-y-4">
-                  <p className="text-sm text-slate-300">
-                    ZIP arxiv ichiga faqat botingizning asosiy kod fayllari kiritilishi kerak. Arxiv hajmini kichik va tezkor qilish uchun quyidagi papkalarni <strong>arxive qo'shmang</strong>:
+                <div className="p-5 rounded-2xl saas-card space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    ZIP arxiv ichiga faqat botingizning asosiy kod fayllari kiritilishi kerak. Arxiv hajmini kichik va tezkor qilish uchun quyidagi papkalarni <strong className="text-foreground">arxivga qo'shmang</strong>:
                   </p>
 
                   <div className="grid sm:grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                      <p className="font-semibold text-emerald-400 mb-1 flex items-center gap-1.5">
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+                      <p className="font-semibold text-emerald-700 dark:text-emerald-400 mb-1.5 flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         <span>ZIP ichiga nimalar kirishi kerak:</span>
                       </p>
-                      <ul className="space-y-1 text-slate-300 font-mono">
-                        <li>• <span className="text-white">index.js</span> yoki <span className="text-white">bot.js</span> (Node.js uchun)</li>
-                        <li>• <span className="text-white">main.py</span> yoki <span className="text-white">bot.py</span> (Python uchun)</li>
-                        <li>• <span className="text-white">package.json</span> (mavjud bo'lsa)</li>
-                        <li>• <span className="text-white">requirements.txt</span> (mavjud bo'lsa)</li>
-                        <li>• <span className="text-white">.env</span> yoki <span className="text-white">.env.example</span></li>
+                      <ul className="space-y-1 text-foreground/90 font-mono">
+                        <li>• <strong>index.js</strong> yoki <strong>bot.js</strong> (Node.js)</li>
+                        <li>• <strong>main.py</strong> yoki <strong>bot.py</strong> (Python)</li>
+                        <li>• <strong>package.json</strong> (mavjud bo'lsa)</li>
+                        <li>• <strong>requirements.txt</strong> (mavjud bo'lsa)</li>
+                        <li>• <strong>.env</strong> yoki <strong>.env.example</strong></li>
                       </ul>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20">
-                      <p className="font-semibold text-rose-400 mb-1 flex items-center gap-1.5">
+                    <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25">
+                      <p className="font-semibold text-rose-700 dark:text-rose-400 mb-1.5 flex items-center gap-1.5">
                         <AlertTriangle className="w-3.5 h-3.5" />
                         <span>ZIP ichiga QO'SHILMASLIGI kerak:</span>
                       </p>
-                      <ul className="space-y-1 text-slate-300 font-mono">
-                        <li>❌ <span className="line-through text-rose-300">node_modules/</span> (ortiqcha og'irlik)</li>
-                        <li>❌ <span className="line-through text-rose-300">.venv/</span> yoki <span className="line-through text-rose-300">venv/</span></li>
-                        <li>❌ <span className="line-through text-rose-300">__pycache__/</span></li>
-                        <li>❌ <span className="line-through text-rose-300">.git/</span> papkasi</li>
+                      <ul className="space-y-1 text-rose-700 dark:text-rose-300 font-mono">
+                        <li>❌ <span className="line-through">node_modules/</span> (ortiqcha og'irlik)</li>
+                        <li>❌ <span className="line-through">.venv/</span> yoki <span className="line-through">venv/</span></li>
+                        <li>❌ <span className="line-through">__pycache__/</span></li>
+                        <li>❌ <span className="line-through">.git/</span> papkasi</li>
                       </ul>
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-xs text-indigo-300 flex items-start gap-2.5">
-                    <Sparkles className="w-4 h-4 shrink-0 mt-0.5" />
-                    <span><strong>Avtomatik o'rnatish imkoniyati:</strong> Agar sizda <code>package.json</code> yoki <code>requirements.txt</code> bo'lmasa ham xavotir olmang! CloudBot kodingizni skanerlab barcha kerakli kutubxonalarni (aiogram, telegraf, grammy, pyTelegramBotAPI) avtomatik o'rnatib beradi.</span>
+                  <div className="p-3.5 rounded-xl saas-card-violet text-xs text-foreground/90 flex items-start gap-2.5">
+                    <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                    <span><strong>Avtomatik o'rnatish imkoniyati:</strong> Agar sizda <code className="font-mono">package.json</code> yoki <code className="font-mono">requirements.txt</code> bo'lmasa ham xavotir olmang! CloudBot kodingizni skanerlab barcha kerakli kutubxonalarni (aiogram, telegraf, grammy, pyTelegramBotAPI) avtomatik o'rnatib beradi.</span>
                   </div>
                 </div>
 
-                <h2 className="text-xl font-bold text-white flex items-center gap-2 border-b border-white/10 pb-3 pt-2">
-                  <span className="w-7 h-7 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-sm font-bold">2</span>
+                <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3 pt-2">
+                  <span className="w-7 h-7 rounded-lg bg-[#FFF2D9] dark:bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] flex items-center justify-center text-sm font-bold font-mono">2</span>
                   <span>Claude AI yoki ChatGPT'dan olingan botlarni sozlash</span>
                 </h2>
 
-                <div className="p-5 rounded-2xl bg-card border border-border space-y-4 text-sm text-slate-300">
+                <div className="p-5 rounded-2xl saas-card space-y-4 text-sm text-muted-foreground">
                   <p>
-                    AI yozgan botlar ishga tushganda eng ko'p uchraydigan holat — bu <strong>tokenning namunaviy matn bo'lib qolishi</strong>. Masalan:
+                    AI yozgan botlar ishga tushganda eng ko'p uchraydigan holat — bu <strong className="text-foreground">tokenning namunaviy matn bo'lib qolishi</strong>. Masalan:
                   </p>
 
-                  <div className="bg-[#0b0c10] p-3 rounded-xl border border-white/10 font-mono text-xs text-slate-300 space-y-1">
-                    <p className="text-rose-400">// ❌ Xato holat (Claude AI shunday yozadi):</p>
+                  <div className="bg-[#1A1523] text-slate-200 p-4 rounded-xl border border-border font-mono text-xs space-y-1">
+                    <p className="text-rose-400">// ❌ Xato holat:</p>
                     <p>const bot = new Telegraf('YOUR_BOT_TOKEN');</p>
                     <p className="text-emerald-400 mt-2">// ✅ To'g'ri xavfsiz holat:</p>
                     <p>const bot = new Telegraf(process.env.BOT_TOKEN);</p>
                   </div>
 
                   <div className="space-y-2">
-                    <p className="font-semibold text-white">Buni qanday to'g'irlash kerak?</p>
-                    <ol className="list-decimal list-inside space-y-1.5 text-xs text-slate-300 ml-2">
-                      <li>Telegramda <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-sky-400 hover:underline">@BotFather</a> ga kiring.</li>
-                      <li><code>/mybots</code> buyrug'ini yuboring va o'z botingizni tanlang.</li>
-                      <li><strong>API Token</strong> tugmasini bosib, maxsus kalitni nusxalang (masalan: <code>7123456789:AAH...</code>).</li>
-                      <li>CloudBot boshqaruv panelidagi <strong>"🔒 Muhit sirlari (.env)"</strong> bo'limiga o'ting va <code>BOT_TOKEN</code> maydoniga ushbu kalitni joylashtiring.</li>
+                    <p className="font-semibold text-foreground">Buni qanday to'g'irlash kerak?</p>
+                    <ol className="list-decimal list-inside space-y-1.5 text-xs sm:text-sm ml-2">
+                      <li>Telegramda <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold hover:underline">@BotFather</a> ga kiring.</li>
+                      <li><code className="font-mono bg-muted px-1.5 py-0.5 rounded">/mybots</code> buyrug'ini yuboring va o'z botingizni tanlang.</li>
+                      <li><strong className="text-foreground">API Token</strong> tugmasini bosib, maxsus kalitni nusxalang (masalan: <code className="font-mono bg-muted px-1.5 py-0.5 rounded">7123456789:AAH...</code>).</li>
+                      <li>CloudBot boshqaruv panelidagi <strong className="text-foreground">"Muhit sirlari (.env)"</strong> bo'limiga o'ting va <code className="font-mono bg-muted px-1.5 py-0.5 rounded">BOT_TOKEN</code> maydoniga ushbu kalitni joylashtiring.</li>
                     </ol>
                   </div>
                 </div>
 
-                <h2 className="text-xl font-bold text-white flex items-center gap-2 border-b border-white/10 pb-3 pt-2">
-                  <span className="w-7 h-7 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-sm font-bold">3</span>
+                <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3 pt-2">
+                  <span className="w-7 h-7 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center justify-center text-sm font-bold font-mono">3</span>
                   <span>Dashboard orqali yuklash va ishga tushirish (Deploy)</span>
                 </h2>
 
-                <div className="p-5 rounded-2xl bg-card border border-border space-y-3 text-sm text-slate-300">
+                <div className="p-5 rounded-2xl saas-card space-y-3 text-sm text-muted-foreground">
                   <ol className="list-decimal list-inside space-y-2.5 text-xs sm:text-sm">
-                    <li><strong className="text-white">Boshqaruv (Dashboard)</strong> sahifasiga o'ting va <strong className="text-indigo-400">"Yangi Bot"</strong> tugmasini bosing.</li>
-                    <li><strong className="text-white">"ZIP arxiv yuklash"</strong> maydonchasiga tayyorlangan <code>.zip</code> faylni sudrab tashlang yoki tanlang.</li>
+                    <li><strong className="text-foreground">Boshqaruv (Dashboard)</strong> sahifasiga o'ting va <strong className="text-[#B45309] dark:text-[#FFD895]">"Yangi Bot"</strong> tugmasini bosing.</li>
+                    <li><strong className="text-foreground">"ZIP arxiv yuklash"</strong> maydonchasiga tayyorlangan <code className="font-mono bg-muted px-1.5 py-0.5 rounded">.zip</code> faylni sudrab tashlang yoki tanlang.</li>
                     <li>Tizim fayllarni ajratib oladi va asosiy ishga tushirish faylini (Entry Point) avtomatik aniqlaydi.</li>
-                    <li>Bot nomi va tavsifini kiritib, <strong>"Botni yaratish va ishga tushirish"</strong> tugmasini bosing.</li>
-                    <li>Terminal loglar oynasida <code>Starting polling...</code> yoki <code>Bot muvaffaqiyatli ishga tushdi</code> xabarini ko'rishingiz bilan bot Telegramda ishlay boshlaydi!</li>
+                    <li>Bot nomi va tavsifini kiritib, <strong className="text-foreground">"Botni yaratish va ishga tushirish"</strong> tugmasini bosing.</li>
+                    <li>Terminal loglar oynasida <code className="font-mono bg-muted px-1.5 py-0.5 rounded">Starting polling...</code> yoki <code className="font-mono bg-muted px-1.5 py-0.5 rounded">Bot muvaffaqiyatli ishga tushdi</code> xabarini ko'rishingiz bilan bot Telegramda ishlay boshlaydi!</li>
                   </ol>
                 </div>
 
-                <h2 className="text-xl font-bold text-white flex items-center gap-2 border-b border-white/10 pb-3 pt-2">
-                  <span className="w-7 h-7 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-sm font-bold">4</span>
+                <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3 pt-2">
+                  <span className="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-700 dark:text-rose-400 flex items-center justify-center text-sm font-bold font-mono">4</span>
                   <span>Tez-tez uchraydigan xatolar va ularning oson yechimi</span>
                 </h2>
 
                 <div className="space-y-3">
-                  <div className="p-4 rounded-xl bg-card border border-border">
-                    <h4 className="text-sm font-bold text-rose-400 flex items-center gap-2">
+                  <div className="p-4 rounded-2xl saas-card">
+                    <h4 className="text-sm font-bold text-rose-600 dark:text-rose-400 flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4" />
                       <span>Xatolik: 401 Unauthorized / Invalid Token</span>
                     </h4>
-                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                      <strong>Sababi:</strong> @BotFather dan olingan haqiqiy bot tokeni kiritilmagan yoki eskirgan. <br />
-                      <strong>Yechimi:</strong> Dashboard'dagi botingizning <i>"🔒 Muhit sirlari"</i> bo'limiga kirib, yangi tokenni yozing va botni qayta ishga tushiring.
+                    <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                      <strong className="text-foreground">Sababi:</strong> @BotFather dan olingan haqiqiy bot tokeni kiritilmagan yoki eskirgan. <br />
+                      <strong className="text-foreground">Yechimi:</strong> Dashboard'dagi botingizning <i>"Muhit sirlari"</i> bo'limiga kirib, yangi tokenni yozing va botni qayta ishga tushiring.
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-card border border-border">
-                    <h4 className="text-sm font-bold text-amber-400 flex items-center gap-2">
+                  <div className="p-4 rounded-2xl saas-card">
+                    <h4 className="text-sm font-bold text-[#B45309] dark:text-[#FFD895] flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4" />
                       <span>Xatolik: Cannot find module / ModuleNotFoundError</span>
                     </h4>
-                    <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                      <strong>Sababi:</strong> Kodda ishlatilgan tashqi kutubxona fayllar ro'yxatida yetishmayapti.<br />
-                      <strong>Yechimi:</strong> Terminal oynasining yuqori qismidagi <strong>"Xatoliklarni tuzatish (Botly AI)"</strong> tugmasini bosing — sun'iy intellekt kodingizni to'liq tahlil qilib, 1 soniyada barcha paketlarni sozlab beradi.
+                    <p className="text-xs sm:text-sm text-muted-foreground mt-1.5 leading-relaxed">
+                      <strong className="text-foreground">Sababi:</strong> Kodda ishlatilgan tashqi kutubxona fayllar ro'yxatida yetishmayapti.<br />
+                      <strong className="text-foreground">Yechimi:</strong> Terminal oynasining yuqori qismidagi <strong className="text-foreground">"Xatoliklarni tuzatish (Botly AI)"</strong> tugmasini bosing — sun'iy intellekt kodingizni to'liq tahlil qilib, 1 soniyada barcha paketlarni sozlab beradi.
                     </p>
                   </div>
                 </div>
@@ -280,24 +273,24 @@ export const Docs: React.FC = () => {
 
           {activeSection === 'supported' && (
             <div className="space-y-6">
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Qo'llab-quvvatlanadigan texnologiyalar</h1>
-              <p className="text-lg text-muted-foreground leading-relaxed mb-6">
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">Qo'llab-quvvatlanadigan texnologiyalar</h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed mb-6">
                 CloudBot deyarli barcha mashhur dasturlash tillari va freymvorklarini qo'llab-quvvatlaydi.
               </p>
 
               <div className="grid sm:grid-cols-2 gap-4">
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <h3 className="text-lg font-semibold text-foreground mb-3 border-b border-border pb-2">Node.js (JavaScript/TypeScript)</h3>
-                  <ul className="list-disc list-inside text-muted-foreground space-y-1 text-sm ml-1">
+                <div className="saas-card-warm rounded-2xl p-5">
+                  <h3 className="text-lg font-bold text-foreground mb-3 border-b border-border pb-2">Node.js (JavaScript/TypeScript)</h3>
+                  <ul className="list-disc list-inside text-muted-foreground space-y-1.5 text-sm ml-1">
                     <li>Telegraf</li>
                     <li>node-telegram-bot-api</li>
                     <li>discord.js</li>
                     <li>grammY</li>
                   </ul>
                 </div>
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <h3 className="text-lg font-semibold text-foreground mb-3 border-b border-border pb-2">Python</h3>
-                  <ul className="list-disc list-inside text-muted-foreground space-y-1 text-sm ml-1">
+                <div className="saas-card-violet rounded-2xl p-5">
+                  <h3 className="text-lg font-bold text-foreground mb-3 border-b border-border pb-2">Python</h3>
+                  <ul className="list-disc list-inside text-muted-foreground space-y-1.5 text-sm ml-1">
                     <li>aiogram (v2 va v3)</li>
                     <li>python-telegram-bot (v13 va v20+)</li>
                     <li>discord.py</li>
@@ -305,10 +298,9 @@ export const Docs: React.FC = () => {
                   </ul>
                 </div>
               </div>
-              <div className="bg-primary/5 rounded-lg border border-primary/20 p-4 mt-4">
-                <p className="text-sm text-muted-foreground flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-primary inline-block"></span>
-                  Barcha loyihalaringiz <strong>Linux (Ubuntu)</strong> muhitida Docker konteynerlar orqali ishlaydi.
+              <div className="saas-card rounded-2xl p-4 mt-4">
+                <p className="text-sm text-muted-foreground">
+                  Barcha loyihalaringiz <strong className="text-foreground">Linux (Ubuntu)</strong> izolyatsiyalangan muhitida ishlaydi.
                 </p>
               </div>
             </div>
@@ -316,39 +308,36 @@ export const Docs: React.FC = () => {
 
           {activeSection === 'limits' && (
             <div className="space-y-6">
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Tariflar va Limitlar</h1>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">Tariflar va Limitlar</h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                 CloudBot platformasida foydalanuvchilar o'zlarining obuna tariflariga qarab quyidagi imtiyozlarga ega bo'lishadi:
               </p>
-              
-              <div className="space-y-6 mt-8">
-                <div className="bg-card border border-border rounded-lg p-5">
-                  <h3 className="text-xl font-semibold text-foreground mb-2 flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full bg-slate-500"></span>
+
+              <div className="space-y-5 mt-8">
+                <div className="saas-card rounded-2xl p-5">
+                  <h3 className="text-xl font-bold text-foreground mb-2">
                     Bepul (Free) Obuna
                   </h3>
-                  <p className="text-muted-foreground">
-                    Bepul obunadagi foydalanuvchilar 2 tagacha bot yuklashlari mumkin. Har bir yuklangan bot <strong>2 oy davomida</strong> ishlaydi. Server resurslarini optimal tejash maqsadida botlar <strong>ertalab soat 07:25 da avtomatik yonadi</strong> va <strong>kechki soat 21:00 da to'xtaydi</strong> (O'zbekiston vaqti bilan). 2 oylik muddat tugagandan so'ng, bot avtomatik tarzda to'xtatiladi.
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Bepul obunadagi foydalanuvchilar jami <strong className="text-foreground">2 ta servis</strong> (xoh web sayt, xoh Telegram/Discord bot) joylashtirishlari mumkin. 1 ta loyiha ichidagi 1 ta bot yoki web sayt = 1 ta servis. Limit to'lgach, yangi servis yuklash uchun <strong className="text-foreground">Pro/VIP tarifga o'tish</strong> yoki mavjud 2 ta servisdan bittasini o'chirish kerak. Server resurslarini tejash maqsadida servislar <strong className="text-foreground">ertalab soat 07:25 da yonadi</strong> va <strong className="text-foreground">kechki soat 21:00 da to'xtaydi</strong> (O'zbekiston vaqti bilan). Botly AI limiti: 45 token/kuniga.
                   </p>
                 </div>
 
-                <div className="bg-card border border-primary/50 shadow-md shadow-primary/10 rounded-lg p-5">
-                  <h3 className="text-xl font-semibold text-primary mb-2 flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full bg-primary"></span>
-                    Pro Obuna
+                <div className="saas-card-warm rounded-2xl p-5">
+                  <h3 className="text-xl font-bold text-[#B45309] dark:text-[#FFD895] mb-2">
+                    Pro Obuna ($20 / 31 kun)
                   </h3>
-                  <p className="text-muted-foreground">
-                    Pro obunadagi foydalanuvchilar 10 tagacha bot yuklashi mumkin. Pro obunada yaratilgan botlar <strong>10 oy davomida</strong> kafolatli ishlaydi. Botlar <strong>ertalab soat 06:30 da yonadi</strong> va <strong>kechki soat 22:35 da o'chadi</strong> (O'zbekiston vaqti bilan).
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Pro obunadagi foydalanuvchilar <strong className="text-foreground">5 ta loyiha</strong> va jami <strong className="text-foreground">10 tagacha servis</strong> (bot yoki web sayt) joylashtirishi mumkin. Obuna muddati <strong className="text-foreground">31 kun</strong> bo'lib, muddati tugagach avtomatik ravishda Bepul tarifga o'tkaziladi. Servislar <strong className="text-foreground">ertalab soat 06:30 da yonadi</strong> va <strong className="text-foreground">kechki soat 22:35 da o'chadi</strong> (O'zbekiston vaqti bilan). Botly AI limiti: 145 token/kuniga.
                   </p>
                 </div>
 
-                <div className="bg-card border border-amber-500/50 shadow-md shadow-amber-500/10 rounded-lg p-5">
-                  <h3 className="text-xl font-semibold text-amber-500 mb-2 flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full bg-amber-500"></span>
-                    VIP Obuna
+                <div className="saas-card-violet rounded-2xl p-5">
+                  <h3 className="text-xl font-bold text-[#5B3CC4] dark:text-[#D9C5FF] mb-2">
+                    VIP Obuna ($35 / 31 kun)
                   </h3>
-                  <p className="text-muted-foreground">
-                    VIP obunadagi foydalanuvchilarning 30 tagacha botlari <strong>cheksiz ravishda (umrbod)</strong> barqaror ishlaydi. Botlar <strong>ertalab soat 04:00 da yonadi</strong> va <strong>kechki soat 00:00 (yarim kecha) gacha</strong> uzluksiz maksimal tezlikda ishlab turadi.
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    VIP obunadagi foydalanuvchilar <strong className="text-foreground">15 ta loyiha</strong> va jami <strong className="text-foreground">30 tagacha servis</strong> (bot yoki web sayt) joylashtirishi mumkin. Obuna muddati <strong className="text-foreground">31 kun</strong> bo'lib, muddati tugagach avtomatik ravishda Bepul tarifga o'tkaziladi. Servislar <strong className="text-foreground">ertalab soat 04:00 da yonadi</strong> va <strong className="text-foreground">kechki soat 00:00 (yarim kecha) gacha</strong> maksimal ustuvorlikda ishlaydi. Botly AI limiti: 500 token/kuniga.
                   </p>
                 </div>
               </div>
@@ -357,22 +346,22 @@ export const Docs: React.FC = () => {
 
           {activeSection === 'security' && (
             <div className="space-y-6">
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Xavfsizlik va Maxfiylik</h1>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">Xavfsizlik va Maxfiylik</h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                 Botlaringiz kalitlari va foydalanuvchi ma'lumotlari xavfsizligi biz uchun eng ustuvor vazifadir.
               </p>
-              
-              <div className="space-y-6 mt-8">
-                <div>
-                  <h3 className="text-xl font-semibold text-foreground mb-2">Environment Variables (ENV)</h3>
-                  <p className="text-muted-foreground">
-                    Sizning <code>BOT_TOKEN</code> kabi maxfiy kalitlaringiz ma'lumotlar bazasida kuchli shifrlangan holatda (AES-256) saqlanadi. Ular faqat botingiz ishga tushish vaqtida operativ xotiraga yuklanadi va hech qachon ochiq kodda ko'rinmaydi.
+
+              <div className="space-y-5 mt-8">
+                <div className="p-5 rounded-2xl saas-card">
+                  <h3 className="text-lg font-bold text-foreground mb-2">Environment Variables (ENV)</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Sizning <code className="font-mono bg-muted px-1.5 py-0.5 rounded">BOT_TOKEN</code> kabi maxfiy kalitlaringiz ma'lumotlar bazasida kuchli shifrlangan holatda (AES-256) saqlanadi. Ular faqat botingiz ishga tushish vaqtida operativ xotiraga yuklanadi va hech qachon ochiq kodda ko'rinmaydi.
                   </p>
                 </div>
-                <div>
-                  <h3 className="text-xl font-semibold text-foreground mb-2">Izolyatsiya qilingan muhit</h3>
-                  <p className="text-muted-foreground">
-                    Har bir bot o'zining shaxsiy ajratilgan konteynerida ishlaydi. Bu degani boshqa foydalanuvchilar sizning fayllaringizga kira olmaydi, shuningdek biror botdagi nosozlik boshqalariga ta'sir qilmaydi.
+                <div className="p-5 rounded-2xl saas-card">
+                  <h3 className="text-lg font-bold text-foreground mb-2">Izolyatsiya qilingan muhit</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Har bir bot o'zining shaxsiy ajratilgan muhitida ishlaydi. Bu degani boshqa foydalanuvchilar sizning fayllaringizga kira olmaydi, shuningdek biror botdagi nosozlik boshqalariga ta'sir qilmaydi.
                   </p>
                 </div>
               </div>
@@ -381,48 +370,48 @@ export const Docs: React.FC = () => {
 
           {activeSection === 'support' && (
             <div className="space-y-6">
-              <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-foreground">Texnik Yordam va Bog'lanish</h1>
-              <p className="text-lg text-muted-foreground leading-relaxed">
+              <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">Texnik Yordam va Bog'lanish</h1>
+              <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
                 Platforma bo'yicha savollaringiz, bot sozlamalari, maxsus tariflar yoki texnik muammolar bo'lsa, to'g'ridan-to'g'ri bosh administrator bilan bog'lanishingiz mumkin.
               </p>
 
               <div className="grid sm:grid-cols-2 gap-4 mt-6">
-                <div className="p-6 rounded-2xl border border-sky-500/30 bg-sky-950/20 flex flex-col justify-between">
+                <div className="p-6 rounded-2xl saas-card-violet flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-sky-400 font-semibold text-sm mb-2">
+                    <div className="flex items-center gap-2 text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold text-sm mb-2">
                       <Send className="w-5 h-5" />
                       <span>Telegram Administrator</span>
                     </div>
-                    <p className="text-2xl font-mono font-bold text-white mb-2">@shoh_deweloper</p>
-                    <p className="text-xs text-zinc-300">
+                    <p className="text-2xl font-mono font-bold text-foreground mb-2">@I_Shohjahon</p>
+                    <p className="text-xs text-muted-foreground">
                       Barcha texnik masalalar, to'lovlar va botlarni ko'chirish bo'yicha eng tezkor aloqa vositasi.
                     </p>
                   </div>
                   <a
-                    href="https://t.me/shoh_deweloper"
+                    href="https://t.me/I_Shohjahon"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs transition-colors shadow-lg shadow-sky-950/50"
+                    className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold text-xs transition-colors shadow-sm"
                   >
                     <span>Telegramda yozish</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 </div>
 
-                <div className="p-6 rounded-2xl border border-border bg-card/40 flex flex-col justify-between">
+                <div className="p-6 rounded-2xl saas-card flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm mb-2">
+                    <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold text-sm mb-2">
                       <Shield className="w-5 h-5" />
                       <span>Telefon / Muloqot</span>
                     </div>
-                    <p className="text-xl font-mono font-bold text-white mb-2">+998 (77) 499-71-55</p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xl font-mono font-bold text-foreground mb-2 tabular-nums">+998 (77) 499-71-55</p>
+                    <p className="text-xs text-muted-foreground">
                       Email: ismoilovshohjahon750@gmail.com
                     </p>
                   </div>
                   <a
                     href="tel:+998774997155"
-                    className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs transition-colors border border-white/10"
+                    className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-secondary hover:bg-secondary/80 text-secondary-foreground font-semibold text-xs transition-colors border border-border"
                   >
                     <span>Qo'ng'iroq qilish</span>
                   </a>

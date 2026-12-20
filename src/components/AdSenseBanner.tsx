@@ -47,8 +47,8 @@ export const AdSenseBanner: React.FC<AdSenseBannerProps> = ({
           data-full-width-responsive={responsive ? 'true' : 'false'}
         />
       ) : (
-        <div className="w-full py-3 px-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-zinc-500 text-xs flex items-center justify-center gap-2 select-none">
-          <span className="w-2 h-2 rounded-full bg-amber-500/70 animate-pulse" />
+        <div className="w-full py-3 px-4 rounded-xl border border-dashed border-border bg-muted/30 text-muted-foreground text-xs flex items-center justify-center gap-2 select-none">
+          <span className="w-2 h-2 rounded-full bg-[#FFB347] animate-pulse" />
           <span>Google AdSense maydoni (ID kiritilganda reklamalar avtomatik namoyish etiladi)</span>
         </div>
       )}

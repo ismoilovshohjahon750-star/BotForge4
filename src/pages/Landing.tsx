@@ -1,17 +1,40 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '../components/ui/button';
-import { motion } from 'motion/react';
-import { Zap, Shield, Terminal, Cpu, Send, ExternalLink } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Zap, Shield, Terminal, Cpu, Send, ExternalLink, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
-import { useTranslation } from '../context/LanguageContext';
-import { TechLeadersQuotes } from '../components/TechLeadersQuotes';
 import { NodeJsIcon, PythonIcon, GoIcon, RustIcon, RubyIcon, PhpIcon } from '../components/LanguageIcons';
 
 export const Landing: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const shouldReduceMotion = useReducedMotion();
+  const [phraseIndex, setPhraseIndex] = useState(0);
+
+  const rotatingRaw = "Telegram Botlaringizni|Web-saytlaringizni|Discord Botlaringizni";
+
+  const rotatingPhrases = useMemo(() => {
+    const items = rotatingRaw
+      .split('|')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    return items.length > 0
+      ? items
+      : ['Telegram Botlaringizni', 'Web-saytlaringizni', 'Discord Botlaringizni'];
+  }, [rotatingRaw]);
+
+  useEffect(() => {
+    setPhraseIndex(0);
+    if (rotatingPhrases.length <= 1) return;
+    const interval = window.setInterval(() => {
+      setPhraseIndex((prev) => (prev + 1) % rotatingPhrases.length);
+    }, 2800);
+    return () => window.clearInterval(interval);
+  }, [rotatingPhrases]);
+
+  const activePhrase = rotatingPhrases[phraseIndex % rotatingPhrases.length];
+  const heroSuffix = "bilan dunyoga taniting";
 
   const handleStart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -27,158 +50,174 @@ export const Landing: React.FC = () => {
     navigate('/docs');
   };
 
+  const features = [
+    {
+      num: '01',
+      icon: <Terminal className="w-6 h-6" />,
+      title: "Barcha dasturlash tillari",
+      desc: "Node.js, Python, Go, Rust va boshqa tillarda yozilgan botlarni muammosiz qo'llab-quvvatlaymiz.",
+      tone: 'warm' as const
+    },
+    {
+      num: '02',
+      icon: <Shield className="w-6 h-6" />,
+      title: "Xavfsiz va Barqaror",
+      desc: "Botlaringiz xavfsiz izolatsiyalangan muhitda ishlaydi va har doim onlayn bo'lishi kafolatlanadi.",
+      tone: 'violet' as const
+    },
+    {
+      num: '03',
+      icon: <Cpu className="w-6 h-6" />,
+      title: "Avtomatik Deploy",
+      desc: ".zip faylini yuklang, biz qolganini o'zimiz bajaramiz: dependency-larni o'rnatamiz va ishga tushiramiz.",
+      tone: 'warm' as const
+    }
+  ];
+
+  const languages = [
+    { name: 'Node.js', ext: 'JS / TS', icon: <NodeJsIcon className="w-8 h-8" /> },
+    { name: 'Python', ext: 'v3.10+', icon: <PythonIcon className="w-8 h-8" /> },
+    { name: 'Go', ext: 'Golang', icon: <GoIcon className="w-9 h-9" /> },
+    { name: 'Rust', ext: 'Cargo', icon: <RustIcon className="w-8 h-8" /> },
+    { name: 'Ruby', ext: 'Gems', icon: <RubyIcon className="w-8 h-8" /> },
+    { name: 'PHP', ext: 'v8.2+', icon: <PhpIcon className="w-9 h-9" /> },
+  ];
+
   return (
-    <div className="flex flex-col min-h-screen bg-zinc-950 text-white">
+    <div className="flex flex-col bg-background text-foreground">
       {/* Hero Section */}
-      <section className="relative pt-16 pb-20 md:py-24 px-4 text-center overflow-hidden">
-        {/* Subtle background glow */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-3xl h-64 bg-emerald-500/10 blur-[100px] pointer-events-none rounded-full" />
+      <section className="relative pt-12 pb-16 md:pt-20 md:pb-24 px-4 overflow-hidden">
+        {/* Ambient Soft Violet & Warm Amber glow */}
+        <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] bg-[#B79AFF]/18 dark:bg-[#B79AFF]/12 blur-[120px] pointer-events-none rounded-full" />
+        <div className="absolute top-12 right-1/5 w-[380px] h-[380px] bg-[#FFB347]/20 dark:bg-[#FFB347]/10 blur-[120px] pointer-events-none rounded-full" />
 
-        <div className="relative z-10 max-w-4xl mx-auto flex flex-col items-center">
-          {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/30 text-emerald-300 text-xs font-semibold mb-6 shadow-sm">
-            <Zap className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>{t('hero_badge', 'Botlaringiz uchun 24/7 Cloud Hosting')}</span>
-          </div>
+        <div className="relative z-10 container mx-auto max-w-4xl">
+          <div className="flex flex-col items-center text-center">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#B45309] dark:text-[#FFD895] mb-5">
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <span>{"Botlaringiz uchun 24/7 Cloud Hosting"}</span>
+              </div>
 
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight mb-6 text-white leading-tight max-w-3xl">
-            {t('hero_title_prefix', 'Botlaringizni')}{' '}
-            <span className="text-emerald-400">{t('hero_title_accent', 'CloudBot')}</span>{' '}
-            {t('hero_title_suffix', 'bilan dunyoga taniting')}
-          </h1>
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-5 text-foreground leading-[1.15]">
+                <span className="block overflow-hidden pb-1">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={activePhrase}
+                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                      animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+                      transition={{ duration: 0.35, ease: 'easeOut' }}
+                      className="inline-block"
+                    >
+                      {activePhrase}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+                <span className="block">
+                  <span className="text-[#B45309] dark:text-[#FFB347] underline decoration-[#B79AFF] decoration-[3px] underline-offset-[5px]">
+                    {"CloudBot"}
+                  </span>
+                  {heroSuffix ? ` ${heroSuffix}` : ''}
+                </span>
+              </h1>
 
-          <p className="text-base sm:text-lg md:text-xl text-zinc-300 mb-10 max-w-2xl mx-auto leading-relaxed">
-            {t('hero_subtitle', 'Telegram, Discord va boshqa botlarni soniyalar ichida yuklang, avtomatik tahlil qiling va 24/7 uzluksiz rejimda ishga tushiring.')}
-          </p>
+              <p className="text-base sm:text-lg text-muted-foreground mb-8 max-w-xl leading-relaxed">
+                {"Telegram, Discord va boshqa botlarni soniyalar ichida yuklang, avtomatik tahlil qiling va 24/7 uzluksiz rejimda ishga tushiring."}
+              </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 w-full max-w-md mx-auto">
-            <Button
-              size="lg"
-              onClick={handleStart}
-              className="flex-1 min-w-[160px] h-13 text-base font-bold bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 text-white rounded-xl shadow-lg shadow-emerald-950/50 cursor-pointer transition-all active:scale-95"
-            >
-              {t('hero_start_btn', 'Ishni Boshlash')}
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={handleDocs}
-              className="flex-1 min-w-[160px] h-13 text-base font-semibold border-zinc-700 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 hover:text-white rounded-xl cursor-pointer transition-all active:scale-95"
-            >
-              {t('hero_how_btn', 'Qanday Ishlaydi?')}
-            </Button>
+              <div className="flex flex-wrap items-center justify-center gap-3.5 w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  onClick={handleStart}
+                  className="h-12 px-7 text-sm sm:text-base font-bold bg-[#FFB347] hover:bg-[#FFA424] active:bg-[#F59E0B] text-[#1A1523] rounded-xl shadow-md shadow-[#FFB347]/25 cursor-pointer transition-all"
+                >
+                  <span>{"Ishni Boshlash"}</span>
+                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                </Button>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  onClick={handleDocs}
+                  className="h-12 px-6 text-sm sm:text-base font-semibold border-border bg-card hover:bg-secondary text-foreground rounded-xl cursor-pointer transition-all"
+                >
+                  {"Qanday Ishlaydi?"}
+                </Button>
+              </div>
+
+              <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground font-medium">
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                  <span>Tezkor .zip deploy</span>
+                </span>
+                <span className="text-border">·</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                  <span>Botly AI kod yordamchisi</span>
+                </span>
+                <span className="text-border">·</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                  <span>Real-time loglar</span>
+                </span>
+              </div>
           </div>
         </div>
       </section>
 
       {/* Features */}
-      <section className="py-16 md:py-20 container mx-auto px-4">
+      <section className="py-14 md:py-20 container mx-auto max-w-6xl px-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[
-            {
-              icon: <Terminal className="w-8 h-8 text-emerald-400" />,
-              title: t('feat_multilang_title', "Ko'p tilli qo'llab-quvvatlash"),
-              desc: t('feat_multilang_desc', "Node.js, Python, Go, Rust va boshqa tillarda yozilgan botlarni muammosiz qo'llab-quvvatlaymiz.")
-            },
-            {
-              icon: <Shield className="w-8 h-8 text-emerald-400" />,
-              title: t('feat_secure_title', "Xavfsiz va Barqaror"),
-              desc: t('feat_secure_desc', "Botlaringiz xavfsiz izolatsiyalangan muhitda ishlaydi va har doim onlayn bo'lishi kafolatlanadi.")
-            },
-            {
-              icon: <Cpu className="w-8 h-8 text-emerald-400" />,
-              title: t('feat_deploy_title', "Avtomatik Deploy"),
-              desc: t('feat_deploy_desc', ".zip faylini yuklang, biz qolganini o'zimiz bajaramiz: dependency-larni o'rnatamiz va ishga tushiramiz.")
-            }
-          ].map((feature, i) => (
+          {features.map((feature) => (
             <div
-              key={i}
-              className="p-6 md:p-8 rounded-2xl border border-zinc-800 bg-zinc-900/80 hover:border-emerald-500/40 transition-all shadow-md"
+              key={feature.num}
+              className={`p-6 md:p-7 rounded-2xl transition-all duration-200 hover:-translate-y-0.5 ${
+                feature.tone === 'warm' ? 'saas-card-warm' : 'saas-card-violet'
+              }`}
             >
-              <div className="mb-4 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl inline-block text-emerald-400">
-                {feature.icon}
+              <div className="flex items-center justify-between mb-5">
+                <div
+                  className={`p-3 rounded-xl inline-flex items-center justify-center ${
+                    feature.tone === 'warm'
+                      ? 'bg-[#FFE4B3] text-[#1A1523] dark:bg-[#FFB347]/20 dark:text-[#FFD895]'
+                      : 'bg-[#E6D9FF] text-[#2A1F42] dark:bg-[#B79AFF]/20 dark:text-[#D9C5FF]'
+                  }`}
+                >
+                  {feature.icon}
+                </div>
+                <span className="font-mono text-xs font-bold tabular-nums text-muted-foreground">
+                  {feature.num}
+                </span>
               </div>
-              <h3 className="text-xl font-bold text-white mb-2">{feature.title}</h3>
-              <p className="text-zinc-400 text-sm leading-relaxed">{feature.desc}</p>
+              <h3 className="text-lg font-bold text-foreground mb-2">{feature.title}</h3>
+              <p className="text-muted-foreground text-sm leading-relaxed">{feature.desc}</p>
             </div>
           ))}
         </div>
       </section>
 
       {/* Languages Section */}
-      <section className="relative py-16 md:py-20 px-4 overflow-hidden bg-zinc-950">
-        {/* Soft background ambient light */}
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_50%,rgba(16,185,129,0.06),transparent_70%)] pointer-events-none" />
-
-        <div className="container mx-auto max-w-5xl relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/90 border border-zinc-800/80 text-zinc-400 text-xs font-medium mb-4 shadow-xs">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Ko'p tilli qo'llab-quvvatlash</span>
-          </div>
-
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-3 text-white tracking-tight">
-            {t('landing_popular_langs', 'Barcha ommabop dasturlash tillari')}
+      <section className="relative py-14 md:py-20 px-4">
+        <div className="container mx-auto max-w-5xl text-center">
+          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold mb-3 text-foreground tracking-tight">
+            {"Barcha ommabop dasturlash tillari"}
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto mb-10 leading-relaxed">
+          <p className="text-sm text-muted-foreground max-w-xl mx-auto mb-10 leading-relaxed">
             Node.js, Python, Go, Rust, Ruby yoki PHP — istalgan backend va bot freymvorklarini avtomatik muhitda bir xil barqarorlik bilan ishga tushiring.
           </p>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4">
-            {[
-              {
-                name: 'Node.js',
-                ext: 'JS / TS',
-                icon: <NodeJsIcon className="w-8 h-8" />,
-                badgeColor: 'bg-emerald-950/40 border-emerald-500/30 group-hover:border-emerald-400/60 shadow-emerald-500/10',
-                hoverGlow: 'group-hover:border-emerald-500/40 group-hover:shadow-emerald-950/40'
-              },
-              {
-                name: 'Python',
-                ext: 'v3.10+',
-                icon: <PythonIcon className="w-8 h-8" />,
-                badgeColor: 'bg-sky-950/40 border-sky-500/30 group-hover:border-sky-400/60 shadow-sky-500/10',
-                hoverGlow: 'group-hover:border-sky-500/40 group-hover:shadow-sky-950/40'
-              },
-              {
-                name: 'Go',
-                ext: 'Golang',
-                icon: <GoIcon className="w-9 h-9" />,
-                badgeColor: 'bg-cyan-950/40 border-cyan-500/30 group-hover:border-cyan-400/60 shadow-cyan-500/10',
-                hoverGlow: 'group-hover:border-cyan-500/40 group-hover:shadow-cyan-950/40'
-              },
-              {
-                name: 'Rust',
-                ext: 'Cargo',
-                icon: <RustIcon className="w-8 h-8" />,
-                badgeColor: 'bg-amber-950/40 border-amber-500/30 group-hover:border-amber-400/60 shadow-amber-500/10',
-                hoverGlow: 'group-hover:border-amber-500/40 group-hover:shadow-amber-950/40'
-              },
-              {
-                name: 'Ruby',
-                ext: 'Gems',
-                icon: <RubyIcon className="w-8 h-8" />,
-                badgeColor: 'bg-rose-950/40 border-rose-500/30 group-hover:border-rose-400/60 shadow-rose-500/10',
-                hoverGlow: 'group-hover:border-rose-500/40 group-hover:shadow-rose-950/40'
-              },
-              {
-                name: 'PHP',
-                ext: 'v8.2+',
-                icon: <PhpIcon className="w-9 h-9" />,
-                badgeColor: 'bg-indigo-950/40 border-indigo-500/30 group-hover:border-indigo-400/60 shadow-indigo-500/10',
-                hoverGlow: 'group-hover:border-indigo-500/40 group-hover:shadow-indigo-950/40'
-              }
-            ].map(lang => (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+            {languages.map((lang) => (
               <div
                 key={lang.name}
-                className={`group relative p-4 sm:p-5 rounded-2xl bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/80 backdrop-blur-sm transition-all duration-300 flex flex-col items-center justify-center text-center shadow-md hover:shadow-xl hover:-translate-y-1 ${lang.hoverGlow}`}
+                className="group p-5 rounded-2xl saas-card hover:border-[#B79AFF]/60 dark:hover:border-[#B79AFF]/50 transition-all duration-200 flex flex-col items-center justify-center text-center hover:-translate-y-1"
               >
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-3 border transition-all duration-300 group-hover:scale-110 shadow-md ${lang.badgeColor}`}>
+                <div className="w-13 h-13 rounded-2xl bg-secondary/70 dark:bg-secondary flex items-center justify-center mb-3 transition-transform duration-200 group-hover:scale-105">
                   {lang.icon}
                 </div>
-                <span className="font-mono font-bold text-sm text-zinc-100 group-hover:text-white transition-colors">
+                <span className="font-mono font-bold text-sm text-foreground">
                   {lang.name}
                 </span>
-                <span className="text-[11px] text-zinc-400 group-hover:text-zinc-300 mt-0.5 font-mono">
+                <span className="text-xs text-muted-foreground mt-0.5 font-mono">
                   {lang.ext}
                 </span>
               </div>
@@ -187,35 +226,40 @@ export const Landing: React.FC = () => {
         </div>
       </section>
 
-      {/* Tech Leaders Quotes & Wisdom Section (replaces customer reviews on landing) */}
-      <TechLeadersQuotes />
-
       {/* Admin Telegram Direct Support CTA */}
-      <section className="py-16 px-4">
+      <section className="py-12 md:py-16 px-4 pb-20">
         <div className="container mx-auto max-w-4xl">
-          <div className="relative p-6 md:p-10 rounded-3xl bg-zinc-900 border border-sky-500/30 overflow-hidden shadow-2xl">
+          <div className="relative p-7 md:p-10 rounded-3xl saas-card overflow-hidden">
+            <img
+              src="/assets/cloudbot-brand-banner.jpg"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-25 dark:opacity-15 pointer-events-none select-none"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-card/95 via-card/85 to-[#E6D9FF]/45 dark:from-card/95 dark:via-card/88 dark:to-[#231E36]/75 pointer-events-none" />
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-950/80 border border-sky-500/30 text-sky-400 text-xs font-semibold">
-                  <Send className="w-3 h-3" />
-                  <span>{t('support_badge', '24/7 Shaxsiy Telegram Yordam')}</span>
+                <div className="inline-flex items-center gap-2 text-[#5B3CC4] dark:text-[#D9C5FF] text-xs font-bold uppercase tracking-wider">
+                  <Send className="w-3.5 h-3.5" />
+                  <span>{"24/7 Shaxsiy Telegram Yordam"}</span>
                 </div>
-                <h3 className="text-2xl font-bold text-white">
-                  {t('support_title', 'Bot sozlashda yordam kerakmi?')}
+                <h3 className="text-2xl font-bold text-foreground">
+                  {"Bot sozlashda yordam kerakmi?"}
                 </h3>
-                <p className="text-sm text-zinc-400 max-w-md">
-                  {t('support_desc', "Administrator bilan to'g'ridan-to'g'ri Telegram orqali bog'laning va 5 daqiqa ichida loyihangizni serverga joylashtiring.")}
+                <p className="text-sm text-muted-foreground max-w-md">
+                  {"Administrator bilan to'g'ridan-to'g'ri Telegram orqali bog'laning va 5 daqiqa ichida loyihangizni serverga joylashtiring."}
                 </p>
               </div>
               <a
-                href="https://t.me/shoh_deweloper"
+                href="https://t.me/I_Shohjahon"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2.5 px-6 py-3.5 rounded-2xl bg-sky-500 hover:bg-sky-600 active:bg-sky-700 text-white font-bold text-sm transition-all shadow-xl shadow-sky-950/40 shrink-0"
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold text-sm transition-all shadow-md shadow-[#FFB347]/20 shrink-0"
               >
                 <Send className="w-4 h-4" />
-                <span>{t('support_btn', '@shoh_deweloper ga yozish')}</span>
-                <ExternalLink className="w-4 h-4 opacity-70" />
+                <span>{"@I_Shohjahon ga yozish"}</span>
+                <ExternalLink className="w-4 h-4 opacity-75" />
               </a>
             </div>
           </div>
@@ -224,4 +268,3 @@ export const Landing: React.FC = () => {
     </div>
   );
 };
-

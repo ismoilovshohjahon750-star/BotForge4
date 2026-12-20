@@ -1,28 +1,45 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { Badge } from '../components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { Plus, Play, Square, Bot as BotIcon, RefreshCcw, FileUp, Terminal, Activity, FileText, Trash2, Search, Copy, Check, Radio, Clock, Shield, Cpu, Filter, X, ArrowLeft, Key, Eye, EyeOff, Settings, Sliders, Database, Github, Send, ExternalLink, Sparkles, Wand2, AlertTriangle, Mail, Zap, Crown } from 'lucide-react';
+import { Plus, Play, Square, Bot as BotIcon, RefreshCcw, FileUp, Terminal, Activity, FileText, Trash2, Search, Copy, Check, Radio, Clock, Shield, Cpu, Filter, X, ArrowLeft, ArrowRight, Key, Eye, EyeOff, Settings, Sliders, Database, Github, Send, ExternalLink, Sparkles, Wand2, AlertTriangle, Mail, Zap, Crown, FolderOpen, Globe, Pencil, Layers, Loader2 } from 'lucide-react';
 import { collection, query, where, onSnapshot, addDoc, doc, serverTimestamp } from 'firebase/firestore';
 import { GithubAuthProvider, signInWithPopup, linkWithPopup, sendEmailVerification } from 'firebase/auth';
 import { safeSetDoc, safeUpdateDoc, safeDeleteDoc, isFirestoreQuotaExhausted } from '../lib/safeFirestore';
 import { db, auth, githubProvider, browserPopupRedirectResolver } from '../lib/firebase';
-import type { Bot, BotStatus, BotLog } from '../types';
+import type { Bot, BotStatus, BotLog, Project } from '../types';
 import { toast } from 'sonner';
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger} from '../components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
-import { handleFirestoreError, OperationType } from '../lib/firestore-utils';
-import { useTranslation } from '../context/LanguageContext';
-import { useFeedback } from '../context/FeedbackContext';
+import { handleFirestoreError, OperationType } from '../lib/firestore-utils';import { useFeedback } from '../context/FeedbackContext';
+import { WebHostingSection } from '../components/WebHostingSection';
+import { TerminalModal } from '../components/TerminalModal';
+import {
+  DEFAULT_USD_TO_UZS,
+  PAID_PLAN_META,
+  buildUpgradeTelegramUrl,
+  fetchUsdToUzsRate,
+  getFormattedPlanUzs,
+  notifySubscriptionRequest,
+  roundUzs,
+} from '../lib/subscription';
 
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
-  const { t } = useTranslation();
   const { openFeedback } = useFeedback();
+  const [usdToUzs, setUsdToUzs] = useState<number>(DEFAULT_USD_TO_UZS);
+
+  useEffect(() => {
+    fetchUsdToUzsRate().then(rate => setUsdToUzs(rate));
+  }, []);
   const [bots, setBots] = useState<Bot[]>([]);
+  const deletedBotIdsRef = useRef<Set<string>>(new Set());
+  const logsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const repoFetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loading, setLoading] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
@@ -63,6 +80,13 @@ export const Dashboard: React.FC = () => {
       localStorage.setItem('cloudbot_github_token', githubToken);
     }
   }, [githubToken]);
+
+  useEffect(() => {
+    return () => {
+      if (repoFetchTimerRef.current) clearTimeout(repoFetchTimerRef.current);
+      if (logsIntervalRef.current) clearInterval(logsIntervalRef.current);
+    };
+  }, []);
 
   // Trigger feedback popup for newly registered users
   useEffect(() => {
@@ -236,11 +260,11 @@ export const Dashboard: React.FC = () => {
 
   // Terminal Real-Time Logs states
   const [selectedBotForLogs, setSelectedBotForLogs] = useState<Bot | null>(null);
+  const [isTerminalOpen, setIsTerminalOpen] = useState(false);
   const [botToDelete, setBotToDelete] = useState<Bot | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [botLogs, setBotLogs] = useState<{type: string, message: string, createdAt: string}[]>([]);
   const [isLogsLoading, setIsLogsLoading] = useState(false);
-  const [logsIntervalId, setLogsIntervalId] = useState<any>(null);
   const [nowTime, setNowTime] = useState<number>(Date.now());
   const [logSearchFilter, setLogSearchFilter] = useState('');
   const [logCategory, setLogCategory] = useState<'all' | 'run' | 'deploy' | 'system'>('all');
@@ -286,15 +310,14 @@ export const Dashboard: React.FC = () => {
       } else if (data?.assignedAt || data?.updatedAt) {
         const ass = new Date(data.assignedAt || data.updatedAt);
         if (!isNaN(ass.getTime())) {
-          dueDate = new Date(ass);
-          dueDate.setMonth(dueDate.getMonth() + 1); // 1 oy
+          dueDate = new Date(ass.getTime() + 31 * 24 * 60 * 60 * 1000); // 31 kun
         }
       }
 
       if (dueDate && !isNaN(dueDate.getTime())) {
         if (Date.now() >= dueDate.getTime()) {
-          // 1 oylik muddat tugagan! Avtomatik ravishda bepulga tushirish
-          console.log("[Subscription Expired]: 1 oy muddat tugadi, avtomatik bepul tarifga o'tkazildi");
+          // 31 kunlik muddat tugagan! Avtomatik ravishda bepulga tushirish
+          console.log("[Subscription Expired]: 31 kun muddat tugadi, avtomatik bepul tarifga o'tkazildi");
           setSubExpiryDate(null);
           safeSetDoc(doc(db, 'subscriptions', user.uid), {
             plan: 'free',
@@ -309,7 +332,7 @@ export const Dashboard: React.FC = () => {
             fetch('/api/user/subscription', { headers: { 'Authorization': `Bearer ${t}` } }).catch(() => {});
           });
 
-          toast.info(`Sizning 1 oylik ${plan.toUpperCase()} obuna muddatingiz tugadi va hisobingiz bepul tarifga o'tkazildi.`, { duration: 6000 });
+          toast.info(`Sizning 31 kunlik ${plan.toUpperCase()} obuna muddatingiz tugadi va hisobingiz bepul tarifga o'tkazildi.`, { duration: 6000 });
           return 'free';
         } else {
           setSubExpiryDate(data.dueDateFormatted || dueDate.toLocaleDateString('uz-UZ'));
@@ -360,12 +383,229 @@ export const Dashboard: React.FC = () => {
   }, [user]);
 
   const maxBotsAllowed = userPlan === 'vip' ? 30 : userPlan === 'pro' ? 10 : 2;
+  const maxServicesPerProject = 2;
+
+  // Projects workspace state
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedProjectId = searchParams.get('project');
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [maxProjectsAllowed, setMaxProjectsAllowed] = useState<number>(2);
+  const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newProjectDesc, setNewProjectDesc] = useState('');
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [projectFormError, setProjectFormError] = useState<string | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [isDeletingProject, setIsDeletingProject] = useState(false);
+  const [projectToEdit, setProjectToEdit] = useState<Project | null>(null);
+  const [editProjectName, setEditProjectName] = useState('');
+  const [editProjectDesc, setEditProjectDesc] = useState('');
+  const [isSavingProjectEdit, setIsSavingProjectEdit] = useState(false);
+  const [isAddServiceOpen, setIsAddServiceOpen] = useState(false);
+
+  const computedMaxProjects = userPlan === 'vip' ? 15 : userPlan === 'pro' ? 5 : 2;
+  const effectiveMaxProjects = userPlan === 'free'
+    ? 2
+    : Math.max(2, maxProjectsAllowed === computedMaxProjects ? maxProjectsAllowed : computedMaxProjects);
+
+  const fetchProjects = useCallback(async () => {
+    if (!user) {
+      setProjectsLoading(false);
+      return;
+    }
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/projects', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setProjects(Array.isArray(data.projects) ? data.projects : []);
+        if (data.userPlan === 'free' || data.userPlan === 'pro' || data.userPlan === 'vip') {
+          setUserPlan(data.userPlan);
+        }
+        if (typeof data.maxProjects === 'number') {
+          setMaxProjectsAllowed(data.maxProjects);
+        }
+      }
+    } catch (err) {
+      console.warn('Projects fetch warning:', err);
+    } finally {
+      setProjectsLoading(false);
+    }
+  }, [user]);
 
   useEffect(() => {
-    return () => {
-      if (logsIntervalId) clearInterval(logsIntervalId);
-    };
-  }, [logsIntervalId]);
+    fetchProjects();
+  }, [fetchProjects, userPlan]);
+
+  const selectedProject = useMemo(
+    () => (selectedProjectId ? projects.find((p) => p.id === selectedProjectId) || null : null),
+    [projects, selectedProjectId]
+  );
+
+  // If URL references a missing/deleted project after loading, return to list
+  useEffect(() => {
+    if (!projectsLoading && selectedProjectId && !selectedProject) {
+      setSearchParams({}, { replace: true });
+    }
+  }, [projectsLoading, selectedProjectId, selectedProject, setSearchParams]);
+
+  // Bots belonging to the currently opened project (merge live runtime status from `bots` state)
+  const selectedProjectBots = useMemo(() => {
+    if (!selectedProject) return [];
+    const liveMap = new Map<string, Bot>();
+    bots.forEach((b) => liveMap.set(b.id, b));
+
+    const projectBotIds = new Set<string>();
+    const result: Bot[] = [];
+
+    (selectedProject.bots || []).forEach((pb) => {
+      if (deletedBotIdsRef.current.has(pb.id)) return;
+      projectBotIds.add(pb.id);
+      const live = liveMap.get(pb.id);
+      result.push(live ? { ...pb, ...live } : pb);
+    });
+
+    bots.forEach((b) => {
+      if (
+        !projectBotIds.has(b.id) &&
+        !deletedBotIdsRef.current.has(b.id) &&
+        b.projectId === selectedProject.id
+      ) {
+        result.push(b);
+      }
+    });
+
+    return result;
+  }, [selectedProject, bots]);
+
+  const selectedProjectSitesCount = selectedProject?.sitesCount || 0;
+  const selectedProjectServicesCount = selectedProjectBots.length + selectedProjectSitesCount;
+  const totalServicesCount = useMemo(
+    () => projects.reduce((sum, p) => sum + (p.servicesCount || 0), 0),
+    [projects]
+  );
+  const totalRunningBotsCount = useMemo(
+    () => bots.filter((b) => b.status === 'running').length,
+    [bots]
+  );
+
+  const handleCreateProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const cleanName = newProjectName.trim();
+    if (!cleanName) {
+      setProjectFormError('Loyiha nomini kiriting');
+      return;
+    }
+    if (projects.length >= effectiveMaxProjects) {
+      setProjectFormError(
+        userPlan === 'free'
+          ? "Bepul tarifda maksimal 2 ta loyiha yaratish mumkin. Ko'proq loyiha uchun tarifingizni yangilang."
+          : `Tarifingizda maksimal ${effectiveMaxProjects} ta loyiha yaratish mumkin.`
+      );
+      return;
+    }
+    setProjectFormError(null);
+    setIsCreatingProject(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          description: newProjectDesc.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Loyiha yaratib bo'lmadi");
+      const created: Project = data.project;
+      setProjects((prev) => [created, ...prev]);
+      setNewProjectName('');
+      setNewProjectDesc('');
+      setIsCreateProjectOpen(false);
+      toast.success(`"${created.name}" loyihasi yaratildi`);
+      setSearchParams({ project: created.id });
+    } catch (err: any) {
+      setProjectFormError(err?.message || "Loyiha yaratishda xatolik");
+    } finally {
+      setIsCreatingProject(false);
+    }
+  };
+
+  const handleSaveProjectEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!projectToEdit || !user) return;
+    const cleanName = editProjectName.trim();
+    if (!cleanName) return;
+    setIsSavingProjectEdit(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/projects/${projectToEdit.id}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: cleanName,
+          description: editProjectDesc.trim()
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Loyihani yangilab bo'lmadi");
+      toast.success('Loyiha yangilandi');
+      setProjectToEdit(null);
+      await fetchProjects();
+    } catch (err: any) {
+      toast.error(err?.message || "Xatolik yuz berdi");
+    } finally {
+      setIsSavingProjectEdit(false);
+    }
+  };
+
+  const handleConfirmDeleteProject = async () => {
+    if (!projectToDelete || !user) return;
+    setIsDeletingProject(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/projects/${projectToDelete.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Loyihani o'chirib bo'lmadi");
+
+      const removedBotIds: string[] = Array.isArray(data.deletedBotIds) ? data.deletedBotIds : [];
+      removedBotIds.forEach((id) => deletedBotIdsRef.current.add(id));
+      if (removedBotIds.length > 0) {
+        setBots((prev) => prev.filter((b) => !removedBotIds.includes(b.id)));
+        if (selectedBotForLogs && removedBotIds.includes(selectedBotForLogs.id)) {
+          closeBotLogs();
+        }
+        if (selectedBotForEnv && removedBotIds.includes(selectedBotForEnv.id)) {
+          setEnvModalOpen(false);
+          setSelectedBotForEnv(null);
+        }
+      }
+      setProjects((prev) => prev.filter((p) => p.id !== projectToDelete.id));
+      if (selectedProjectId === projectToDelete.id) {
+        setSearchParams({});
+      }
+      toast.success(`"${projectToDelete.name}" loyihasi o'chirildi`);
+      setProjectToDelete(null);
+    } catch (err: any) {
+      toast.error(err?.message || "O'chirishda xatolik yuz berdi");
+    } finally {
+      setIsDeletingProject(false);
+    }
+  };
 
   useEffect(() => {
     if (autoScroll && selectedBotForLogs && logsEndRef.current) {
@@ -402,19 +642,19 @@ export const Dashboard: React.FC = () => {
     setIsLogsLoading(false);
 
     // Poll logs every 3 seconds (pauses automatically if browser tab is in background)
-    if (logsIntervalId) clearInterval(logsIntervalId);
-    const interval = setInterval(() => {
+    if (logsIntervalRef.current) clearInterval(logsIntervalRef.current);
+    logsIntervalRef.current = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       fetchLogs(bot.id);
     }, 3000);
-    setLogsIntervalId(interval);
   };
 
   const closeBotLogs = () => {
-    if (logsIntervalId) {
-      clearInterval(logsIntervalId);
-      setLogsIntervalId(null);
+    if (logsIntervalRef.current) {
+      clearInterval(logsIntervalRef.current);
+      logsIntervalRef.current = null;
     }
+    setIsTerminalOpen(false);
     setSelectedBotForLogs(null);
     setBotLogs([]);
   };
@@ -518,8 +758,6 @@ export const Dashboard: React.FC = () => {
       return `${seconds} sek`;
     }
   };
-
-  const deletedBotIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!user) {
@@ -645,8 +883,22 @@ export const Dashboard: React.FC = () => {
     e.preventDefault();
     if (!file || !user) return;
 
-    if (bots.length >= maxBotsAllowed) {
-      toast.error(`Sizning tarifingizda (${userPlan.toUpperCase()} - maks ${maxBotsAllowed} ta bot) limitga yetdingiz. Davom etish uchun tarifingizni yangilang.`);
+    if (!selectedProject) {
+      toast.error("Avval loyiha tanlang yoki yarating");
+      return;
+    }
+
+    if (selectedProjectServicesCount >= maxServicesPerProject) {
+      toast.error(`Har bir loyihada maksimal ${maxServicesPerProject} ta servis (bot yoki web sayt) ishga tushirish mumkin.`);
+      return;
+    }
+
+    if (totalServicesCount >= maxBotsAllowed) {
+      toast.error(
+        userPlan === 'free'
+          ? `Bepul limit tugadi (${totalServicesCount}/${maxBotsAllowed} ta servis). Pro/VIP tarifga o'ting yoki 2 ta servisdan bittasini o'chiring.`
+          : `Sizning tarifingizda (${userPlan.toUpperCase()} - maks ${maxBotsAllowed} ta servis) limitga yetdingiz. Tarifingizni yangilang yoki mavjud servislardan birini o'chiring.`
+      );
       return;
     }
 
@@ -659,6 +911,7 @@ export const Dashboard: React.FC = () => {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('name', uploadName);
+      formData.append('projectId', selectedProject.id);
 
       const token = await user.getIdToken();
       const response = await fetch(`/api/bots/upload?id=${botId}`, {
@@ -673,21 +926,40 @@ export const Dashboard: React.FC = () => {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
 
+      const nowIso = new Date().toISOString();
       // Save to Firestore using the exact same ID so SQLite and Firestore match perfectly
       await safeSetDoc(docRef, {
         userId: user.uid,
         userEmail: user.email || '',
+        projectId: selectedProject.id,
         name: result.data.name,
         language: result.data.language,
-        status: 'running',
+        status: 'stopped',
         entryPoint: result.data.entryPoint,
         createdAt: serverTimestamp(),
-        uptimeStart: serverTimestamp()
+        uptimeStart: null
       }, { merge: true });
 
+      setBots((prev) => {
+        const exists = prev.some((b) => b.id === botId);
+        const entry: Bot = {
+          id: botId,
+          userId: user.uid,
+          projectId: selectedProject.id,
+          userEmail: user.email || '',
+          name: result.data.name,
+          language: result.data.language,
+          status: 'stopped',
+          entryPoint: result.data.entryPoint,
+          createdAt: nowIso,
+        };
+        return exists ? prev.map((b) => (b.id === botId ? { ...b, ...entry } : b)) : [entry, ...prev];
+      });
+
       // Auto start bot process
+      let started = false;
       try {
-        await fetch(`/api/bots/${botId}/action`, {
+        const startRes = await fetch(`/api/bots/${botId}/action`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -695,11 +967,26 @@ export const Dashboard: React.FC = () => {
           },
           body: JSON.stringify({ action: 'start' })
         });
-      } catch (e) {}
+        if (startRes.ok) {
+          started = true;
+          const uptimeIso = new Date().toISOString();
+          setBots((prev) => prev.map((b) => (b.id === botId ? { ...b, status: 'running', uptimeStart: uptimeIso } : b)));
+          await safeUpdateDoc(docRef, { status: 'running', uptimeStart: serverTimestamp() });
+        } else {
+          const startErr = await startRes.json().catch(() => ({}));
+          toast.warning(startErr.error || "Bot yuklandi, lekin avtomatik ishga tushmadi. Loglarni va .env sozlamalarini tekshiring.");
+        }
+      } catch (e) {
+        toast.warning("Bot yuklandi, lekin ishga tushirishda aloqa xatoligi yuz berdi.");
+      }
 
-      toast.success('Bot muvaffaqiyatli yuklandi va ishga tushirildi!');
+      if (started) {
+        toast.success('Bot muvaffaqiyatli yuklandi va ishga tushirildi!');
+      }
       setUploadName('');
       setFile(null);
+      setIsAddServiceOpen(false);
+      await fetchProjects();
 
       // Yangi foydalanuvchi 1 ta bot yuklagach fikrini bilish uchun baholash modali chiqadi
       const firstBotKey = `feedback_shown_first_bot_${user.uid}`;
@@ -723,8 +1010,22 @@ export const Dashboard: React.FC = () => {
     e.preventDefault();
     if (!repoUrl || !user) return;
 
-    if (bots.length >= maxBotsAllowed) {
-      toast.error(`Sizning tarifingizda (${userPlan.toUpperCase()} - maks ${maxBotsAllowed} ta bot) limitga yetdingiz. Davom etish uchun tarifingizni yangilang.`);
+    if (!selectedProject) {
+      toast.error("Avval loyiha tanlang yoki yarating");
+      return;
+    }
+
+    if (selectedProjectServicesCount >= maxServicesPerProject) {
+      toast.error(`Har bir loyihada maksimal ${maxServicesPerProject} ta servis (bot yoki web sayt) ishga tushirish mumkin.`);
+      return;
+    }
+
+    if (totalServicesCount >= maxBotsAllowed) {
+      toast.error(
+        userPlan === 'free'
+          ? `Bepul limit tugadi (${totalServicesCount}/${maxBotsAllowed} ta servis). Pro/VIP tarifga o'ting yoki 2 ta servisdan bittasini o'chiring.`
+          : `Sizning tarifingizda (${userPlan.toUpperCase()} - maks ${maxBotsAllowed} ta servis) limitga yetdingiz. Tarifingizni yangilang yoki mavjud servislardan birini o'chiring.`
+      );
       return;
     }
 
@@ -749,6 +1050,7 @@ export const Dashboard: React.FC = () => {
           repoUrl,
           name: customGithubName,
           id: botId,
+          projectId: selectedProject.id,
           clientBotCount: bots.length,
           githubToken
         })
@@ -761,6 +1063,7 @@ export const Dashboard: React.FC = () => {
       await safeSetDoc(docRef, {
         userId: user.uid,
         userEmail: user.email || '',
+        projectId: selectedProject.id,
         name: result.data.name,
         language: result.data.language,
         status: 'stopped',
@@ -772,12 +1075,15 @@ export const Dashboard: React.FC = () => {
       const importedBot: Bot = {
         id: botId,
         userId: user.uid,
+        projectId: selectedProject.id,
         name: result.data.name,
         language: result.data.language,
         status: 'stopped',
         entryPoint: result.data.entryPoint,
         createdAt: new Date().toISOString()
       };
+
+      setBots((prev) => (prev.some((b) => b.id === botId) ? prev : [importedBot, ...prev]));
 
       if (result.data.detectedVars && result.data.detectedVars.length > 0) {
         setDetectedEnvVars(result.data.detectedVars);
@@ -786,13 +1092,16 @@ export const Dashboard: React.FC = () => {
           initVals[v.key] = v.value || '';
         });
         setEnvFormValues(initVals);
+        setRawEnvText(Object.entries(initVals).map(([k, v]) => `${k}=${v}`).join('\n'));
+        setEnvModalTab('form');
+        setShowPasswords({});
         setSelectedBotForEnv(importedBot);
         setEnvModalOpen(true);
         toast.success(`🔍 Kod tahlil qilindi! Telegram Bot Token va Admin ID kabi sozlamalarni kiriting.`);
       } else {
         if (autoStartGithub) {
           try {
-            await fetch(`/api/bots/${botId}/action`, {
+            const startRes = await fetch(`/api/bots/${botId}/action`, {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${token}`,
@@ -800,7 +1109,11 @@ export const Dashboard: React.FC = () => {
               },
               body: JSON.stringify({ action: 'start' })
             });
-            await safeUpdateDoc(docRef, { status: 'running', uptimeStart: serverTimestamp() });
+            if (startRes.ok) {
+              const uptimeIso = new Date().toISOString();
+              setBots((prev) => prev.map((b) => (b.id === botId ? { ...b, status: 'running', uptimeStart: uptimeIso } : b)));
+              await safeUpdateDoc(docRef, { status: 'running', uptimeStart: serverTimestamp() });
+            }
           } catch (e) {}
         }
         toast.success(`Bot (${result.data.name}) GitHub'dan muvaffaqiyatli import qilindi (${result.data.fileCount} ta fayl)!`);
@@ -808,6 +1121,8 @@ export const Dashboard: React.FC = () => {
 
       setRepoUrl('');
       setCustomGithubName('');
+      setIsAddServiceOpen(false);
+      await fetchProjects();
 
       // Yangi foydalanuvchi 1 ta bot yuklagach fikrini bilish uchun baholash modali chiqadi
       const firstBotKey = `feedback_shown_first_bot_${user.uid}`;
@@ -828,18 +1143,21 @@ export const Dashboard: React.FC = () => {
   };
 
   const openEnvModal = async (bot: Bot) => {
+    if (!user) return;
     setSelectedBotForEnv(bot);
     setEnvModalOpen(true);
     setIsLoadingEnv(true);
     setEnvModalTab('form');
+    setShowPasswords({});
     setNewCustomEnvKey('');
     setNewCustomEnvVal('');
     try {
-      const token = await user?.getIdToken();
+      const token = await user.getIdToken();
       const res = await fetch(`/api/bots/${bot.id}/env`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Sozlamalarni yuklab bo'lmadi");
       const initVals: Record<string, string> = {};
 
       if (data.detectedVars) {
@@ -947,17 +1265,16 @@ export const Dashboard: React.FC = () => {
     try {
       const token = await user?.getIdToken();
 
-      // If in raw mode, sync to form values first
-      let payload: any = {
+      const finalRawEnv = envModalTab === 'raw'
+        ? rawEnvText
+        : Object.entries(envFormValues).map(([k, v]) => `${k}=${v}`).join('\n');
+
+      const payload: any = {
         envVars: envFormValues,
-        rawEnv: rawEnvText,
+        rawEnv: finalRawEnv,
         autoRestart: selectedBotForEnv.status === 'running' && !shouldStartBot,
         startBot: shouldStartBot
       };
-
-      if (envModalTab === 'raw') {
-        payload.rawEnv = rawEnvText;
-      }
 
       const res = await fetch(`/api/bots/${selectedBotForEnv.id}/env`, {
         method: 'POST',
@@ -967,13 +1284,14 @@ export const Dashboard: React.FC = () => {
         },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Saqlashda xatolik yuz berdi");
 
       toast.success("🔑 Atrof-muhit o'zgaruvchilari (.env) muvaffaqiyatli saqlandi!");
 
       if (shouldStartBot) {
-        setBots(prev => prev.map(b => b.id === selectedBotForEnv.id ? { ...b, status: 'running' } : b));
+        const uptimeIso = new Date().toISOString();
+        setBots(prev => prev.map(b => b.id === selectedBotForEnv.id ? { ...b, status: 'running', uptimeStart: uptimeIso } : b));
         await safeUpdateDoc(doc(db, 'bots', selectedBotForEnv.id), {
           status: 'running',
           uptimeStart: serverTimestamp()
@@ -981,6 +1299,7 @@ export const Dashboard: React.FC = () => {
         toast.success("🚀 Bot yangi sozlamalar bilan ishga tushirildi!");
       }
 
+      await fetchProjects();
       setEnvModalOpen(false);
     } catch (e: any) {
       toast.error("Xatolik: " + e.message);
@@ -990,9 +1309,12 @@ export const Dashboard: React.FC = () => {
   };
 
   const toggleBot = async (bot: Bot) => {
+    const prevStatus = bot.status;
+    const prevUptime = bot.uptimeStart;
     const newStatus = bot.status === 'running' ? 'stopped' : 'running';
+    const newUptime = newStatus === 'running' ? new Date().toISOString() : undefined;
     // Optimistic UI update
-    setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: newStatus } : b));
+    setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: newStatus, uptimeStart: newUptime } : b));
     
     try {
       const token = await user?.getIdToken();
@@ -1014,18 +1336,21 @@ export const Dashboard: React.FC = () => {
         status: newStatus,
         uptimeStart: newStatus === 'running' ? serverTimestamp() : null
       });
+      await fetchProjects();
 
       toast.success(`Bot ${newStatus === 'running' ? 'ishga tushirildi' : 'to\'xtatildi'}`);
     } catch (error: any) {
       toast.error('Xatolik: ' + error.message);
       // Rollback on failure
-      setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: bot.status } : b));
+      setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: prevStatus, uptimeStart: prevUptime } : b));
     }
   };
 
   const restartBot = async (bot: Bot) => {
+    const prevStatus = bot.status;
+    const prevUptime = bot.uptimeStart;
     // Optimistic UI update
-    setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: 'running' } : b));
+    setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: 'running', uptimeStart: new Date().toISOString() } : b));
     
     try {
       const token = await user?.getIdToken();
@@ -1048,10 +1373,12 @@ export const Dashboard: React.FC = () => {
         status: 'running',
         uptimeStart: serverTimestamp()
       });
+      await fetchProjects();
 
       toast.success(`Bot (${bot.name}) muvaffaqiyatli qayta ishga tushirildi!`);
     } catch (error: any) {
       toast.error('Xatolik: ' + error.message);
+      setBots(prev => prev.map(b => b.id === bot.id ? { ...b, status: prevStatus, uptimeStart: prevUptime } : b));
     }
   };
 
@@ -1065,9 +1392,14 @@ export const Dashboard: React.FC = () => {
     const targetId = targetBot.id;
     const targetName = targetBot.name;
 
-    // 1. Mark as deleted immediately and close dialog (Never hang on UI)
+    // 1. Mark as deleted immediately and close dialogs (Never hang on UI)
     deletedBotIdsRef.current.add(targetId);
     setBots(prev => prev.filter(b => b.id !== targetId));
+    if (selectedBotForLogs?.id === targetId) closeBotLogs();
+    if (selectedBotForEnv?.id === targetId) {
+      setEnvModalOpen(false);
+      setSelectedBotForEnv(null);
+    }
     setBotToDelete(null);
     setIsDeleting(false);
 
@@ -1081,13 +1413,15 @@ export const Dashboard: React.FC = () => {
         }
       });
 
-      if (!res.ok) {
+      if (!res.ok && res.status !== 404) {
         const data = await res.json().catch(() => ({}));
         console.warn("Backend bot delete notice:", data);
+        toast.warning(data.error || "Serverdan o'chirishda ogohlantirish yuz berdi");
       }
 
       // Cleanup from Firestore with safe timeout
       await safeDeleteDoc(doc(db, 'bots', targetId));
+      await fetchProjects();
       toast.success(`Bot (${targetName}) muvaffaqiyatli o'chirildi`);
     } catch (error: any) {
       console.warn("Bot delete notice:", error);
@@ -1098,17 +1432,17 @@ export const Dashboard: React.FC = () => {
   if (loading) return <div className="p-20 text-center">Yuklanmoqda...</div>;
 
   return (
-    <div className="container mx-auto px-4 py-12">
+    <div className="container mx-auto max-w-7xl px-4 py-8 md:py-12 text-foreground">
       {/* Unverified Email Warning Banner */}
       {user && !user.emailVerified && user.providerData?.some(p => p.providerId === 'password') && (
-        <div className="mb-8 p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-amber-300 text-xs shadow-md">
+        <div className="mb-8 p-4 saas-card-warm rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#FFB347]/20 flex items-center justify-center text-[#B45309] dark:text-[#FFD895] shrink-0">
               <Mail className="w-4 h-4" />
             </div>
             <div>
-              <strong className="text-white block sm:inline font-semibold">Emailingiz ({user.email}) hali tasdiqlanmagan.</strong>{' '}
-              <span className="text-amber-200/90">Botly tizimidagi barcha imkoniyatlar uchun pochtangizga borgan tasdiqlash havolasini bosing.</span>
+              <strong className="text-foreground block sm:inline font-semibold">Emailingiz ({user.email}) hali tasdiqlanmagan.</strong>{' '}
+              <span className="text-muted-foreground">Botly tizimidagi barcha imkoniyatlar uchun pochtangizga borgan tasdiqlash havolasini bosing.</span>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 self-end md:self-center">
@@ -1128,7 +1462,7 @@ export const Dashboard: React.FC = () => {
                   toast.error("Xat yuborishda xatolik: " + e.message);
                 }
               }}
-              className="text-xs h-8 rounded-lg border-amber-500/40 text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+              className="text-xs h-8 rounded-xl cursor-pointer"
             >
               Havolani qayta yuborish
             </Button>
@@ -1149,7 +1483,7 @@ export const Dashboard: React.FC = () => {
                   toast.error("Tekshirishda xatolik: " + err.message);
                 }
               }}
-              className="text-xs h-8 rounded-lg bg-amber-500 hover:bg-amber-600 text-black font-bold cursor-pointer"
+              className="text-xs h-8 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold cursor-pointer"
             >
               Tekshirish
             </Button>
@@ -1157,106 +1491,214 @@ export const Dashboard: React.FC = () => {
         </div>
       )}
 
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-8">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold">{t('dash_title', 'Boshqaruv Paneli')}</h1>
-            {userPlan === 'vip' ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-amber-500 to-yellow-500 text-black shadow-sm">
-                <Crown className="w-3.5 h-3.5" />
-                VIP (30 bot)
-              </span>
-            ) : userPlan === 'pro' ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-gradient-to-r from-emerald-500 to-teal-500 text-white shadow-sm">
-                <Zap className="w-3.5 h-3.5" />
-                PRO (10 bot)
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground border border-border">
-                Bepul (2 bot)
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 mt-1">
-            <p className="text-muted-foreground text-sm">{t('dash_subtitle', 'Barcha botlaringiz va ularning holati')}</p>
-          </div>
+        <div className="min-w-0">
+          {selectedProject ? (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Loyihalarga qaytish</span>
+              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight truncate text-foreground">{selectedProject.name}</h1>
+                <span className="text-xs font-mono font-semibold text-muted-foreground tabular-nums">
+                  {selectedProjectServicesCount} / {maxServicesPerProject} servis
+                </span>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setProjectToEdit(selectedProject);
+                    setEditProjectName(selectedProject.name);
+                    setEditProjectDesc(selectedProject.description || '');
+                  }}
+                  title="Loyihani tahrirlash"
+                  aria-label="Loyihani tahrirlash"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </Button>
+              </div>
+              <p className="text-muted-foreground text-sm">
+                {selectedProject.description || "Ushbu loyihadagi botlar va web saytlarni boshqaring (maksimal 2 ta servis)"}
+              </p>
+            </div>
+          ) : (
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="text-3xl font-extrabold tracking-tight text-foreground">{"Loyihalar"}</h1>
+                {userPlan === 'vip' ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#B79AFF] text-[#1A1523] shadow-xs">
+                    <Crown className="w-3.5 h-3.5" />
+                    VIP ({effectiveMaxProjects} loyiha)
+                  </span>
+                ) : userPlan === 'pro' ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#FFB347] text-[#1A1523] shadow-xs">
+                    <Zap className="w-3.5 h-3.5" />
+                    PRO ({effectiveMaxProjects} loyiha)
+                  </span>
+                ) : null}
+              </div>
+              <p className="text-muted-foreground text-sm mt-1">
+                {"Barcha loyihalaringiz va har biridagi bot hamda web servislar"}
+              </p>
+            </div>
+          )}
         </div>
-        
-        <Dialog>
-          <DialogTrigger render={<Button className="gap-2 rounded-xl" />}>
-            <Plus className="w-4 h-4" />
-            {t('dash_newBot', 'Yangi Bot')}
-          </DialogTrigger>
-          <DialogContent>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {selectedProject ? (
+            <Button
+              type="button"
+              onClick={() => setIsAddServiceOpen(true)}
+              disabled={selectedProjectServicesCount >= maxServicesPerProject || totalServicesCount >= maxBotsAllowed}
+              className="gap-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>
+                {totalServicesCount >= maxBotsAllowed
+                  ? `Limit (${totalServicesCount}/${maxBotsAllowed})`
+                  : selectedProjectServicesCount >= maxServicesPerProject
+                    ? `Limit (${selectedProjectServicesCount}/${maxServicesPerProject})`
+                    : "Bot qo'shish"}
+              </span>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              onClick={() => {
+                setProjectFormError(null);
+                setIsCreateProjectOpen(true);
+              }}
+              className="gap-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{"Yangi Loyiha"}</span>
+            </Button>
+          )}
+        </div>
+
+        {/* Add Bot Service Dialog */}
+        <Dialog open={isAddServiceOpen} onOpenChange={setIsAddServiceOpen}>
+          <DialogContent className="bg-card border-border text-foreground">
             <DialogHeader>
-              <DialogTitle>{t('dash_addNewBot', "Yangi Bot Qo'shish")}</DialogTitle>
+              <DialogTitle>{"Yangi Bot Qo'shish"}</DialogTitle>
               <DialogDescription>
-                {t('dash_selectMethod', 'Yangi botni yuklash usulini tanlang.')}
+                {selectedProject
+                  ? `"${selectedProject.name}" loyihasiga bot yuklang (${selectedProjectServicesCount}/${maxServicesPerProject} servis ishlatilgan).`
+                  : "Yangi botni yuklash usulini tanlang."}
               </DialogDescription>
             </DialogHeader>
 
-            {bots.length >= maxBotsAllowed && (
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs rounded-xl flex items-center justify-between">
-                <span>⚠️ {userPlan === 'free' ? 'Bepul obunada maksimal 2 ta bot joylashingiz mumkin.' : `Obuna limitiga yetdingiz (${bots.length}/${maxBotsAllowed}).`}</span>
-                <a href="/pricing" className="underline font-semibold ml-2">Tarifni oshirish</a>
+            {(selectedProjectServicesCount >= maxServicesPerProject || totalServicesCount >= maxBotsAllowed) && (
+              <div className="p-3 saas-card-warm text-[#B45309] dark:text-[#FFD895] text-xs rounded-xl flex items-center justify-between gap-2">
+                <span>
+                  {totalServicesCount >= maxBotsAllowed
+                    ? userPlan === 'free'
+                      ? `Bepul limit tugadi (${totalServicesCount}/${maxBotsAllowed} ta servis). Pro/VIP ga o'ting yoki 2 ta servisdan bittasini o'chiring.`
+                      : `Obuna limitiga yetdingiz (${totalServicesCount}/${maxBotsAllowed} servis).`
+                    : `Har bir loyihada maksimal ${maxServicesPerProject} ta servis ishga tushirish mumkin.`}
+                </span>
+                <a
+                  href={buildUpgradeTelegramUrl({
+                    currentPlan: userPlan,
+                    rate: usdToUzs,
+                    userEmail: user?.email,
+                    userName: user?.displayName,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    const targetPlan = userPlan === 'pro' ? 'vip' : 'pro';
+                    const meta = PAID_PLAN_META[targetPlan];
+                    void notifySubscriptionRequest({
+                      planId: meta.id,
+                      planName: meta.name,
+                      priceUsd: meta.priceUsd,
+                      priceUzs: roundUzs(meta.priceUsd, usdToUzs),
+                      starsPrice: meta.starsPrice,
+                      durationLabel: meta.durationLabel,
+                      currentPlan: userPlan,
+                      source: 'dashboard',
+                      userId: user?.uid,
+                      userEmail: user?.email,
+                      userName: user?.displayName,
+                    });
+                    toast.success(`${meta.name} ($${meta.priceUsd} / ${getFormattedPlanUzs(meta.priceUsd, usdToUzs)}) so'rovi Telegramga yuborildi`);
+                  }}
+                  className="underline font-bold shrink-0"
+                >
+                  Tarifni oshirish
+                </a>
               </div>
             )}
             <Tabs defaultValue="upload" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="upload">{t('dash_zipFile', 'Zip Fayl')}</TabsTrigger>
+                <TabsTrigger value="upload">{"Zip Fayl"}</TabsTrigger>
                 <TabsTrigger value="github">GitHub</TabsTrigger>
               </TabsList>
               <TabsContent value="upload">
                 <form onSubmit={handleUpload} className="space-y-4 pt-4">
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">{t('dash_botName', 'Bot nomi')}</label>
-                    <Input 
-                      placeholder="Mening Botim" 
-                      value={uploadName} 
-                      onChange={e => setUploadName(e.target.value)} 
+                    <label className="text-sm font-medium">{"Bot nomi"}</label>
+                    <Input
+                      placeholder="Mening Botim"
+                      value={uploadName}
+                      onChange={e => setUploadName(e.target.value)}
                       required
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-sm font-medium">{t('dash_zipFile', 'Zip fayl')}</label>
-                    <div className="border-2 border-dashed rounded-xl p-8 text-center hover:bg-primary/5 transition-colors cursor-pointer relative">
-                      <input 
-                        type="file" 
-                        accept=".zip" 
+                    <label className="text-sm font-medium">{"Zip Fayl"}</label>
+                    <div className="border-2 border-dashed border-border rounded-2xl p-8 text-center hover:bg-secondary/50 transition-colors cursor-pointer relative">
+                      <input
+                        type="file"
+                        accept=".zip"
                         className="absolute inset-0 opacity-0 cursor-pointer"
                         onChange={e => setFile(e.target.files?.[0] || null)}
                       />
                       <FileUp className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
                       <p className="text-sm text-muted-foreground">
-                        {file ? file.name : t('dash_dropFile', 'Faylni tanlang yoki shu yerga tashlang')}
+                        {file ? file.name : "Faylni tanlang yoki shu yerga tashlang"}
                       </p>
                     </div>
                   </div>
-                  <Button type="submit" className="w-full" disabled={isUploading || bots.length >= maxBotsAllowed}>
-                    {bots.length >= maxBotsAllowed ? `Limitga yetdingiz (${bots.length}/${maxBotsAllowed})` : isUploading ? t('dash_uploading', 'Yuklanmoqda...') : t('dash_uploadAndCheck', 'Yuklash va Tekshirish')}
+                  <Button type="submit" className="w-full bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold" disabled={isUploading || totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}>
+                    {totalServicesCount >= maxBotsAllowed
+                      ? `Limitga yetdingiz (${totalServicesCount}/${maxBotsAllowed})`
+                      : selectedProjectServicesCount >= maxServicesPerProject
+                        ? `Loyiha limiti (${selectedProjectServicesCount}/${maxServicesPerProject})`
+                        : isUploading
+                          ? "Yuklanmoqda..."
+                          : "Yuklash va Tekshirish"}
                   </Button>
                 </form>
               </TabsContent>
               <TabsContent value="github" className="pt-4 space-y-4">
                 <form onSubmit={handleGithubImport} className="space-y-4">
-                  {/* GitHub Token / Private repo access header */}
-                  <div className="p-3.5 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-3">
+                  <div className="p-3.5 rounded-2xl bg-muted/60 border border-border space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Github className="w-4 h-4 text-indigo-400 shrink-0" />
-                        <span className="text-xs font-semibold text-zinc-200">GitHub Token orqali import</span>
+                        <Github className="w-4 h-4 text-[#5B3CC4] dark:text-[#C9AEFF] shrink-0" />
+                        <span className="text-xs font-semibold text-foreground">GitHub Token orqali import</span>
                       </div>
                       <div className="flex items-center gap-2">
                         {githubToken ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono font-medium">
+                            <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono font-semibold">
                               ✓ Ulangan
                             </span>
                             <button
                               type="button"
                               onClick={() => fetchUserRepos()}
                               disabled={loadingRepos}
-                              className="p-1 rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                              className="p-1 rounded hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
                               title="Repozitoriyalarni yangilash"
                             >
                               <RefreshCcw className={`w-3.5 h-3.5 ${loadingRepos ? 'animate-spin text-primary' : ''}`} />
@@ -1267,10 +1709,10 @@ export const Dashboard: React.FC = () => {
                           href="https://github.com/settings/tokens/new?scopes=repo,read:user&description=Botly+Platform"
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 h-6 px-2 rounded-md text-[11px] font-medium bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 border border-indigo-500/40 transition-colors shrink-0"
+                          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-semibold bg-[#F2ECFF] hover:bg-[#E6D9FF] dark:bg-[#B79AFF]/20 dark:hover:bg-[#B79AFF]/30 text-[#5B3CC4] dark:text-[#D9C5FF] border border-[#B79AFF]/40 transition-colors shrink-0"
                         >
                           Token olish (1 klik)
-                          <ExternalLink className="w-2.5 h-2.5 opacity-70" />
+                          <ExternalLink className="w-2.5 h-2.5 opacity-75" />
                         </a>
                       </div>
                     </div>
@@ -1282,26 +1724,29 @@ export const Dashboard: React.FC = () => {
                         placeholder="ghp_... yoki github_pat_..."
                         value={githubToken}
                         onChange={e => {
-                          setGithubToken(e.target.value);
-                          if (e.target.value.length > 10) {
-                            fetchUserRepos(e.target.value);
+                          const val = e.target.value;
+                          setGithubToken(val);
+                          if (repoFetchTimerRef.current) clearTimeout(repoFetchTimerRef.current);
+                          if (val.trim().length > 10) {
+                            repoFetchTimerRef.current = setTimeout(() => fetchUserRepos(val.trim()), 500);
+                          } else {
+                            setUserRepos([]);
                           }
                         }}
-                        className="h-8 text-xs font-mono bg-zinc-950/50 border-zinc-800 focus:border-indigo-500"
+                        className="h-8 text-xs font-mono"
                       />
-                      <p className="text-[10px] text-zinc-400">
-                        🔑 Shaxsiy (private) va ommaviy repozitoriyalarni yuklash uchun yuqoridagi <b>Token olish</b> orqali olingan tokenni kiriting.
+                      <p className="text-[11px] text-muted-foreground">
+                        Shaxsiy (private) va ommaviy repozitoriyalarni yuklash uchun yuqoridagi <b>Token olish</b> orqali olingan tokenni kiriting.
                       </p>
                     </div>
                   </div>
 
-                  {/* Connected User Repositories Selector */}
                   {userRepos.length > 0 && (
-                    <div className="p-3.5 rounded-xl border border-indigo-500/20 bg-indigo-950/10 space-y-2.5">
+                    <div className="p-3.5 rounded-2xl saas-card-violet space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-indigo-300 flex items-center gap-1.5">
+                        <label className="text-xs font-semibold text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center gap-1.5">
                           <span>Sizning Repozitoriyalaringiz ({userRepos.length} ta)</span>
-                          <span className="text-[10px] text-zinc-400 font-normal">(Private & Public)</span>
+                          <span className="text-[10px] text-muted-foreground font-normal">(Private & Public)</span>
                         </label>
                       </div>
 
@@ -1309,10 +1754,10 @@ export const Dashboard: React.FC = () => {
                         placeholder="Repozitoriya qidirish..."
                         value={repoSearch}
                         onChange={e => setRepoSearch(e.target.value)}
-                        className="h-8 text-xs bg-zinc-950/60"
+                        className="h-8 text-xs"
                       />
 
-                      <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+                      <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
                         {userRepos
                           .filter(r => r.name.toLowerCase().includes(repoSearch.toLowerCase()) || r.fullName.toLowerCase().includes(repoSearch.toLowerCase()))
                           .map((repo: any) => {
@@ -1326,25 +1771,19 @@ export const Dashboard: React.FC = () => {
                                   setCustomGithubName(repo.name);
                                   toast.info(`"${repo.name}" tanlandi`);
                                 }}
-                                className={`w-full text-left p-2 rounded-lg border transition-all text-xs flex items-center justify-between ${
-                                  isSelected 
-                                    ? 'bg-indigo-600/20 border-indigo-500 text-white font-medium' 
-                                    : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700 text-zinc-300'
+                                className={`w-full text-left p-2 rounded-xl border transition-all text-xs flex items-center justify-between ${
+                                  isSelected
+                                    ? 'bg-[#B79AFF]/20 border-[#B79AFF] text-foreground font-semibold'
+                                    : 'bg-card border-border hover:bg-muted text-foreground/90'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 truncate">
-                                  {repo.private ? (
-                                    <span className="px-1.5 py-0.5 text-[9px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 rounded shrink-0">
-                                      🔒 Private
-                                    </span>
-                                  ) : (
-                                    <span className="px-1.5 py-0.5 text-[9px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/30 rounded shrink-0">
-                                      🌐 Public
-                                    </span>
-                                  )}
+                                  <span className={`text-[10px] font-semibold shrink-0 ${repo.private ? 'text-[#B45309] dark:text-[#FFD895]' : 'text-[#5B3CC4] dark:text-[#C9AEFF]'}`}>
+                                    {repo.private ? 'Private' : 'Public'}
+                                  </span>
                                   <span className="truncate font-mono">{repo.fullName}</span>
                                 </div>
-                                <span className="text-[10px] text-zinc-400 shrink-0 ml-2 font-mono">
+                                <span className="text-[10px] text-muted-foreground shrink-0 ml-2 font-mono">
                                   {repo.language}
                                 </span>
                               </button>
@@ -1356,9 +1795,9 @@ export const Dashboard: React.FC = () => {
 
                   <div className="space-y-2">
                     <label className="text-sm font-medium">GitHub Repository URL</label>
-                    <Input 
-                      placeholder="https://github.com/username/repository yoki username/repo" 
-                      value={repoUrl} 
+                    <Input
+                      placeholder="https://github.com/username/repository yoki username/repo"
+                      value={repoUrl}
                       onChange={e => {
                         setRepoUrl(e.target.value);
                         if (!customGithubName && e.target.value.includes('/')) {
@@ -1366,70 +1805,44 @@ export const Dashboard: React.FC = () => {
                           const lastPart = parts[parts.length - 1].replace('.git', '');
                           if (lastPart) setCustomGithubName(lastPart);
                         }
-                      }} 
+                      }}
                       required
-                      disabled={bots.length >= maxBotsAllowed}
+                      disabled={totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}
                     />
                   </div>
 
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Bot Nomi <span className="text-xs text-muted-foreground">(ixtiyoriy)</span></label>
-                    <Input 
-                      placeholder="Masalan: Aiogram Bot" 
-                      value={customGithubName} 
-                      onChange={e => setCustomGithubName(e.target.value)} 
-                      disabled={bots.length >= maxBotsAllowed}
+                    <Input
+                      placeholder="Masalan: Aiogram Bot"
+                      value={customGithubName}
+                      onChange={e => setCustomGithubName(e.target.value)}
+                      disabled={totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}
                     />
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
-                    <input 
-                      type="checkbox" 
-                      id="autoStartGithub" 
-                      checked={autoStartGithub} 
-                      onChange={e => setAutoStartGithub(e.target.checked)} 
-                      className="rounded border-zinc-800 text-primary focus:ring-primary h-4 w-4 bg-zinc-900 cursor-pointer"
+                    <input
+                      type="checkbox"
+                      id="autoStartGithub"
+                      checked={autoStartGithub}
+                      onChange={e => setAutoStartGithub(e.target.checked)}
+                      className="rounded border-input accent-[#FFB347] h-4 w-4 cursor-pointer"
                     />
                     <label htmlFor="autoStartGithub" className="text-xs text-muted-foreground cursor-pointer select-none">
                       Import qilingandan so'ng avtomatik ishga tushirish (Auto Start)
                     </label>
                   </div>
 
-                  {/* Popular Templates */}
-                  <div className="pt-2 border-t border-zinc-800/80">
-                    <p className="text-xs font-semibold text-muted-foreground mb-2 flex items-center justify-between">
-                      <span>⚡ Tayyor Ochiq-Manbali Shablonlar:</span>
-                      <span className="text-[10px] text-zinc-500 font-normal">Bir bosishda tanlash</span>
-                    </p>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        { name: "Aiogram 3 Template", lang: "Python", url: "https://github.com/aiogram/aiogram-bot-template" },
-                        { name: "pyTelegramBotAPI", lang: "Python", url: "https://github.com/eternnoir/pyTelegramBotAPI" },
-                        { name: "Telegraf Bot", lang: "Node.js", url: "https://github.com/telegraf/telegraf" },
-                        { name: "Discord.py Bot", lang: "Python", url: "https://github.com/Rapptz/discord.py" },
-                        { name: "grammY Bot", lang: "Node.js", url: "https://github.com/grammyjs/grammY" },
-                        { name: "Telethon Client", lang: "Python", url: "https://github.com/LonamiWebs/Telethon" }
-                      ].map((tpl, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => {
-                            setRepoUrl(tpl.url);
-                            setCustomGithubName(tpl.name);
-                            toast.info(`"${tpl.name}" shabloni tanlandi`);
-                          }}
-                          className="text-left p-2 rounded-lg border border-zinc-800/70 hover:border-zinc-700 bg-zinc-900/40 hover:bg-zinc-800/50 transition-all text-xs"
-                        >
-                          <div className="font-medium text-zinc-200 truncate">{tpl.name}</div>
-                          <div className="text-[10px] text-emerald-400/90 font-mono mt-0.5">{tpl.lang}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <Button type="submit" className="w-full gap-2 mt-2" disabled={isImporting || bots.length >= maxBotsAllowed}>
+                  <Button type="submit" className="w-full gap-2 mt-2 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold" disabled={isImporting || totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}>
                     <Terminal className="w-4 h-4" />
-                    {bots.length >= maxBotsAllowed ? `Limitga yetdingiz (${bots.length}/${maxBotsAllowed})` : isImporting ? "GitHub'dan yuklab olinmoqda..." : "GitHub'dan import qilish"}
+                    {totalServicesCount >= maxBotsAllowed
+                      ? `Limitga yetdingiz (${totalServicesCount}/${maxBotsAllowed})`
+                      : selectedProjectServicesCount >= maxServicesPerProject
+                        ? `Loyiha limiti (${selectedProjectServicesCount}/${maxServicesPerProject})`
+                        : isImporting
+                          ? "GitHub'dan yuklab olinmoqda..."
+                          : "GitHub'dan import qilish"}
                   </Button>
                 </form>
               </TabsContent>
@@ -1438,169 +1851,393 @@ export const Dashboard: React.FC = () => {
         </Dialog>
       </div>
 
-      <div className="space-y-8">
-        {/* Statistics */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <Card className="border-border/80 bg-zinc-900/70 hover:border-zinc-700 transition-colors">
-            <div className="flex flex-row items-center justify-between pb-2 p-4 sm:p-5">
-              <div>
-                <span className="text-xs font-medium text-zinc-400 block">{t('dash_totalBots', 'Jami Botlar')}</span>
-                <div className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-1">{bots.length}</div>
-                <p className="text-[11px] text-zinc-500 mt-1">Maksimal limit: {maxBotsAllowed} ta bot</p>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700/60 flex items-center justify-center text-zinc-300 shrink-0">
-                <BotIcon className="w-5 h-5" />
-              </div>
-            </div>
-          </Card>
-
-          <Card className="border-border/80 bg-zinc-900/70 hover:border-emerald-500/40 transition-colors">
-            <div className="flex flex-row items-center justify-between pb-2 p-4 sm:p-5">
-              <div>
-                <span className="text-xs font-medium text-emerald-400/90 block">{t('dash_running', 'Faol Botlar')}</span>
-                <div className="text-2xl sm:text-3xl font-bold text-emerald-400 tracking-tight mt-1 flex items-center gap-2">
-                  <span>{bots.filter(b => b.status === 'running').length}</span>
-                  {bots.filter(b => b.status === 'running').length > 0 && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                      Online
-                    </span>
-                  )}
+      {!selectedProject ? (
+        <div className="space-y-8">
+          {/* 3-Column SaaS KPI Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="saas-card rounded-2xl p-5">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground block">Jami Loyihalar</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-1 tabular-nums font-mono">
+                    {projects.length}
+                    <span className="text-base font-medium text-muted-foreground"> / {effectiveMaxProjects}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {userPlan === 'free' ? 'Bepul tarifda 2 ta loyiha' : `Maksimal ${effectiveMaxProjects} ta loyiha`}
+                  </p>
                 </div>
-                <p className="text-[11px] text-zinc-500 mt-1">Uzluksiz serverda ishlamoqda</p>
+                <div className="w-11 h-11 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 flex items-center justify-center text-[#B45309] dark:text-[#FFD895] shrink-0">
+                  <FolderOpen className="w-5 h-5" />
+                </div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                <Activity className="w-5 h-5" />
-              </div>
-            </div>
-          </Card>
+            </Card>
 
-          <Card className="border-border/80 bg-zinc-900/70 hover:border-zinc-700 transition-colors">
-            <div className="flex flex-row items-center justify-between pb-2 p-4 sm:p-5">
-              <div>
-                <span className="text-xs font-medium text-zinc-400 block">{t('dash_stopped', "To'xtatilgan")}</span>
-                <div className="text-2xl sm:text-3xl font-bold text-zinc-300 tracking-tight mt-1">{bots.filter(b => b.status === 'stopped').length}</div>
-                <p className="text-[11px] text-zinc-500 mt-1">Istalgan payt yoqish mumkin</p>
+            <Card className="saas-card rounded-2xl p-5">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground block">Jami Servislar</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-1 tabular-nums font-mono">
+                    {totalServicesCount}
+                    <span className="text-base font-medium text-muted-foreground"> / {maxBotsAllowed}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {userPlan === 'free'
+                      ? '2 ta bepul servis (bot yoki web sayt)'
+                      : `Har bir loyihaga ${maxServicesPerProject} tagacha servis`}
+                  </p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                  <Layers className="w-5 h-5" />
+                </div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700/60 flex items-center justify-center text-zinc-400 shrink-0">
-                <Square className="w-4 h-4" />
-              </div>
-            </div>
-          </Card>
-        </div>
+            </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('dash_botsList', "Botlar Ro'yxati")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('dash_colName', 'Nomi')}</TableHead>
-                  <TableHead>{t('dash_colLang', 'Til')}</TableHead>
-                  <TableHead>{t('dash_colStatus', 'Holat')}</TableHead>
-                  <TableHead>{t('dash_colUptime', 'Uptime')}</TableHead>
-                  <TableHead className="text-right">{t('dash_colActions', 'Harakatlar')}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {bots.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
-                      {t('dash_noBots', "Sizda hali botlar yo'q")}
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  bots.map((bot) => (
-                    <TableRow key={bot.id}>
-                      <TableCell className="font-medium">{bot.name}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="uppercase text-[10px]">
-                          {bot.language}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={bot.status === 'running' ? 'default' : 'secondary'} className="gap-1">
-                          <span className={`w-1.5 h-1.5 rounded-full ${bot.status === 'running' ? 'bg-primary-foreground animate-pulse' : 'bg-muted-foreground'}`} />
-                          {bot.status === 'running' ? t('dash_statusRunning', 'Ishlayapti') : t('dash_statusStopped', "To'xtatilgan")}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground font-mono">
-                        <span className={`inline-flex items-center gap-1.5 ${bot.status === 'running' ? 'text-emerald-400 font-medium' : 'text-zinc-500'}`}>
-                          <Clock className="w-3 h-3" />
-                          {getUptimeString(bot)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button 
-                            size="icon" 
-                            variant="outline" 
-                            onClick={() => openBotLogs(bot)} 
-                            title={t('dash_live_logs', 'Real-vaqt holati va live loglar')}
-                            className="relative text-zinc-400 hover:text-emerald-400 border-zinc-800 hover:border-emerald-500/50 hover:bg-emerald-950/30 transition-all group"
-                          >
-                            <Activity className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
-                            {bot.status === 'running' && (
-                              <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            <Card className="saas-card rounded-2xl p-5">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 block">Faol servislar</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 tracking-tight mt-1 tabular-nums font-mono">
+                    {totalRunningBotsCount}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">Uzluksiz serverda ishlamoqda</p>
+                </div>
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/12 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <Activity className="w-5 h-5" />
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          {/* Projects List */}
+          <Card className="saas-card rounded-2xl">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
+              <div className="space-y-1">
+                <CardTitle>Loyihalar ro'yxati</CardTitle>
+                <CardDescription className="text-xs">
+                  Ichidagi botlar va web saytlarni ko'rish yoki yangi servis qo'shish uchun loyihani oching
+                </CardDescription>
+              </div>
+              <span className="text-xs font-mono font-semibold text-muted-foreground tabular-nums shrink-0">
+                {projects.length} / {effectiveMaxProjects} loyiha
+              </span>
+            </CardHeader>
+            <CardContent className="pt-5">
+              {projectsLoading ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-2">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="rounded-2xl border border-border bg-muted/40 p-4 space-y-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-muted animate-pulse shrink-0" />
+                        <div className="space-y-2 flex-1">
+                          <div className="h-3.5 w-2/3 rounded bg-muted animate-pulse" />
+                          <div className="h-2.5 w-1/2 rounded bg-muted animate-pulse" />
+                        </div>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted animate-pulse" />
+                    </div>
+                  ))}
+                </div>
+              ) : projects.length === 0 ? (
+                <div className="py-14 text-center flex flex-col items-center gap-3 max-w-sm mx-auto">
+                  <div className="w-12 h-12 rounded-2xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
+                    <FolderOpen className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-foreground">Hozircha loyihalar yo'q</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      Birinchi bepul loyihangizni yarating. Bepul tarifda jami 2 ta servis (bot yoki web sayt) joylashtirish mumkin.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setProjectFormError(null);
+                      setIsCreateProjectOpen(true);
+                    }}
+                    className="gap-1.5 mt-1 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{"Yangi Loyiha"}</span>
+                  </Button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 py-1">
+                  {projects.map((project) => {
+                    const botsCnt = project.botsCount || 0;
+                    const sitesCnt = project.sitesCount || 0;
+                    const svcCnt = botsCnt + sitesCnt;
+                    const runningCnt = project.runningBotsCount || 0;
+                    return (
+                      <div
+                        key={project.id}
+                        className="group rounded-2xl border border-border bg-background/60 dark:bg-muted/20 hover:border-[#B79AFF]/60 transition-all p-4 flex flex-col justify-between gap-4 shadow-xs"
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setSearchParams({ project: project.id })}
+                              className="flex items-start gap-3 min-w-0 text-left flex-1 whitespace-normal cursor-pointer"
+                            >
+                              <div className="w-10 h-10 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0 transition-colors">
+                                <FolderOpen className="w-5 h-5" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <h3 className="text-sm font-bold text-foreground truncate group-hover:text-[#5B3CC4] dark:group-hover:text-[#D9C5FF] transition-colors">
+                                  {project.name}
+                                </h3>
+                                <p className="text-xs text-muted-foreground truncate mt-0.5">
+                                  {project.description || 'Bot va web sayt servislari'}
+                                </p>
+                              </div>
+                            </button>
+                            <Button
+                              type="button"
+                              size="icon-sm"
+                              variant="ghost"
+                              onClick={() => setProjectToDelete(project)}
+                              title="Loyihani o'chirish"
+                              aria-label={`${project.name} loyihasini o'chirish`}
+                              className="text-muted-foreground hover:text-destructive shrink-0"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-muted-foreground">
+                                {botsCnt} bot · {sitesCnt} web sayt
+                                {runningCnt > 0 ? ` · ${runningCnt} faol` : ''}
                               </span>
-                            )}
-                          </Button>
-                          <Button 
-                            size="icon" 
-                            variant="outline" 
-                            onClick={() => openEnvModal(bot)} 
-                            title={t('dash_env_settings', 'Bot Token va Env Sozlamalari (.env)')}
-                            className="text-zinc-400 hover:text-amber-400 border-zinc-800 hover:border-amber-500/50 hover:bg-amber-950/30 transition-all"
+                              <span className="font-mono font-semibold text-foreground tabular-nums">
+                                {svcCnt} / {maxServicesPerProject}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <div className={`h-1.5 rounded-full ${svcCnt >= 1 ? 'bg-[#FFB347]' : 'bg-muted'}`} />
+                              <div className={`h-1.5 rounded-full ${svcCnt >= 2 ? 'bg-[#B79AFF]' : 'bg-muted'}`} />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-3 border-t border-border">
+                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                            {new Date(project.created_at).toLocaleDateString('uz-UZ', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSearchParams({ project: project.id })}
+                            className="h-8 gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer"
                           >
-                            <Key className="w-4 h-4 text-amber-400" />
-                          </Button>
-                          <Button 
-                            size="icon" 
-                            variant="outline" 
-                            onClick={() => restartBot(bot)} 
-                            title={t('dash_restart', 'Qayta ishga tushirish (Re-deploy)')}
-                            className="text-zinc-400 hover:text-blue-400 border-zinc-800 hover:bg-blue-950/30"
-                          >
-                            <RefreshCcw className="w-4 h-4" />
-                          </Button>
-                          <Button 
-                            size="icon" 
-                            variant="outline" 
-                            onClick={() => toggleBot(bot)} 
-                            title={bot.status === 'running' ? t('dash_stop', "To'xtatish") : t('dash_start', 'Ishga tushirish')} 
-                            className="border-zinc-800"
-                          >
-                            {bot.status === 'running' ? <Square className="w-4 h-4 fill-current text-red-500" /> : <Play className="w-4 h-4 fill-current text-emerald-500" />}
-                          </Button>
-                          <Button 
-                            size="icon" 
-                            variant="outline" 
-                            onClick={() => openDeleteModal(bot)} 
-                            title={t('dash_delete', "Botni o'chirish")} 
-                            className="text-zinc-400 hover:text-red-400 border-zinc-800"
-                          >
-                            <Trash2 className="w-4 h-4" />
+                            <span>Ochish</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
                           </Button>
                         </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="space-y-8">
+          {/* Selected Project Stats */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Card className="saas-card rounded-2xl p-5">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground block">Servislar limiti</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-1 tabular-nums font-mono">
+                    {selectedProjectServicesCount}
+                    <span className="text-base font-medium text-muted-foreground"> / {maxServicesPerProject}</span>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">Bot va web saytlar birga hisoblanadi</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                  <Layers className="w-5 h-5" />
+                </div>
+              </div>
+            </Card>
+
+            <Card className="saas-card rounded-2xl p-5">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 block">Botlar</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 tracking-tight mt-1 tabular-nums font-mono">
+                    {selectedProjectBots.length}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    {selectedProjectBots.filter((b) => b.status === 'running').length} ta faol ishlamoqda
+                  </p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/12 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
+                  <BotIcon className="w-5 h-5" />
+                </div>
+              </div>
+            </Card>
+
+            <Card className="saas-card rounded-2xl p-5">
+              <div className="flex flex-row items-center justify-between gap-3">
+                <div>
+                  <span className="text-xs font-semibold text-muted-foreground block">Web Saytlar</span>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight mt-1 tabular-nums font-mono">
+                    {selectedProjectSitesCount}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground mt-1">Statik va frontend loyihalar</p>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 flex items-center justify-center text-[#B45309] dark:text-[#FFD895] shrink-0">
+                  <Globe className="w-5 h-5" />
+                </div>
+              </div>
+            </Card>
+          </div>
+
+          <Card className="saas-card rounded-2xl">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
+              <div className="space-y-1">
+                <CardTitle>{"Botlar Ro'yxati"}</CardTitle>
+                <CardDescription className="text-xs">
+                  Ushbu loyihaga yuklangan botlar
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setIsAddServiceOpen(true)}
+                disabled={selectedProjectServicesCount >= maxServicesPerProject}
+                className="gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Bot yuklash</span>
+              </Button>
+            </CardHeader>
+            <CardContent className="pt-4">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{"Nomi"}</TableHead>
+                    <TableHead>{"Til"}</TableHead>
+                    <TableHead>{"Holat"}</TableHead>
+                    <TableHead>{"Uptime"}</TableHead>
+                    <TableHead className="text-right">{"Harakatlar"}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {selectedProjectBots.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
+                        Ushbu loyihada hali botlar yo'q
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
+                  ) : (
+                    selectedProjectBots.map((bot) => (
+                      <TableRow key={bot.id}>
+                        <TableCell className="font-semibold text-foreground">{bot.name}</TableCell>
+                        <TableCell>
+                          <span className="font-mono text-xs uppercase font-semibold text-muted-foreground">
+                            {bot.language}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                            bot.status === 'running' ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'
+                          }`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${bot.status === 'running' ? 'bg-emerald-500' : 'bg-muted-foreground'}`} />
+                            {bot.status === 'running' ? "Ishlayapti" : "To'xtatilgan"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground font-mono tabular-nums">
+                          <span className={`inline-flex items-center gap-1.5 ${bot.status === 'running' ? 'text-emerald-700 dark:text-emerald-400 font-medium' : 'text-muted-foreground'}`}>
+                            <Clock className="w-3 h-3" />
+                            {getUptimeString(bot)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() => openBotLogs(bot)}
+                              title={"Real-vaqt holati va live loglar"}
+                              className="relative text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
+                            >
+                              <Activity className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() => openEnvModal(bot)}
+                              title={"Bot Token va Env Sozlamalari (.env)"}
+                              className="text-[#B45309] dark:text-[#FFB347] hover:bg-[#FFB347]/15"
+                            >
+                              <Key className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() => restartBot(bot)}
+                              title={"Qayta yuklash"}
+                              className="text-[#5B3CC4] dark:text-[#C9AEFF] hover:bg-[#B79AFF]/15"
+                            >
+                              <RefreshCcw className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() => toggleBot(bot)}
+                              title={bot.status === 'running' ? "To'xtatish" : "Ishga tushirish"}
+                            >
+                              {bot.status === 'running' ? <Square className="w-4 h-4 fill-current text-rose-600 dark:text-rose-400" /> : <Play className="w-4 h-4 fill-current text-emerald-600 dark:text-emerald-400" />}
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="outline"
+                              onClick={() => openDeleteModal(bot)}
+                              title={"O'chirish"}
+                              className="text-muted-foreground hover:text-destructive"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Project-scoped Web Hosting Section */}
+          <WebHostingSection
+            userPlan={userPlan}
+            projectId={selectedProject.id}
+            projectServicesCount={selectedProjectServicesCount}
+            maxServicesPerProject={maxServicesPerProject}
+            totalServicesCount={totalServicesCount}
+            maxServicesAllowed={maxBotsAllowed}
+            onSiteChange={fetchProjects}
+          />
+        </div>
+      )}
 
       {/* Real-time Logs & Live Status Fullscreen Panel */}
       {selectedBotForLogs && (() => {
         const currentBot = bots.find(b => b.id === selectedBotForLogs.id) || selectedBotForLogs;
         const uptimeStr = getUptimeString(currentBot);
 
-        // Filter logs based on search filter & category
         const filteredLogs = (botLogs || []).filter(log => {
           if (!log) return false;
           const matchesCategory = logCategory === 'all' || log.type === logCategory;
@@ -1610,67 +2247,71 @@ export const Dashboard: React.FC = () => {
         });
 
         return (
-        <div className="fixed inset-0 z-50 bg-zinc-950 text-zinc-100 flex flex-col w-screen h-screen overflow-hidden p-3 sm:p-5 md:p-6 space-y-3 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-background text-foreground flex flex-col w-screen h-screen overflow-hidden p-3 sm:p-5 md:p-6 space-y-3">
           {/* Header Bar */}
-          <div className="flex flex-wrap justify-between items-center gap-3 border-b border-zinc-900 pb-3 shrink-0">
+          <div className="flex flex-wrap justify-between items-center gap-3 border-b border-border pb-3 shrink-0">
             <div className="flex items-center gap-2.5">
               <Button
                 size="icon"
                 variant="ghost"
                 onClick={closeBotLogs}
-                className="h-9 w-9 text-zinc-400 hover:text-white hover:bg-zinc-900 rounded-xl"
+                className="h-9 w-9 rounded-xl"
                 title="Orqaga / Yopish"
               >
                 <ArrowLeft className="w-5 h-5" />
               </Button>
 
-              <div className="relative p-2 bg-emerald-950/50 border border-emerald-900/50 rounded-xl text-emerald-400">
-                <Activity className="w-5 h-5 animate-pulse" />
-                {currentBot.status === 'running' && (
-                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                  </span>
-                )}
+              <div className="p-2 bg-emerald-500/12 border border-emerald-500/25 rounded-xl text-emerald-700 dark:text-emerald-400">
+                <Activity className="w-5 h-5" />
               </div>
 
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-base sm:text-lg text-zinc-100">{currentBot.name}</span>
-                  <Badge variant="outline" className="text-[10px] border-zinc-800 bg-zinc-900 text-zinc-400 uppercase font-mono">
-                    {currentBot.language}
-                  </Badge>
+                  <span className="font-bold text-base sm:text-lg text-foreground">{currentBot.name}</span>
+                  <span className="text-[11px] font-mono uppercase text-muted-foreground">
+                    · {currentBot.language}
+                  </span>
                 </div>
-                <p className="text-zinc-400 text-xs hidden sm:block">
+                <p className="text-muted-foreground text-xs hidden sm:block">
                   To'liq ekran real-vaqt bot holati va jonli loglar konsoli
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 text-xs gap-1.5 rounded-xl h-8 px-2.5"
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs gap-1.5 rounded-xl h-8 px-2.5 text-[#5B3CC4] dark:text-[#D9C5FF]"
+                onClick={() => setIsTerminalOpen(true)}
+                title="Linux Access Terminal"
+              >
+                <Terminal className="w-3.5 h-3.5" />
+                <span>Access Terminal</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs gap-1.5 rounded-xl h-8 px-2.5"
                 onClick={copyAllLogs}
                 title="Barcha loglarni nusxalash"
               >
-                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span className="hidden sm:inline">{isCopied ? "Nusxalandi" : "Nusxalash"}</span>
               </Button>
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 text-xs gap-1.5 rounded-xl h-8 px-2.5"
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs gap-1.5 rounded-xl h-8 px-2.5"
                 onClick={() => handleClearLogs(currentBot.id)}
               >
                 <span className="hidden sm:inline">Tozalash</span>
                 <span className="sm:hidden">Clear</span>
               </Button>
-              <Button 
-                size="sm" 
-                variant="outline" 
-                className="border-zinc-800 bg-zinc-900 text-blue-400 hover:bg-blue-950/40 hover:text-blue-300 text-xs gap-1.5 rounded-xl h-8 px-2.5"
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs gap-1.5 rounded-xl h-8 px-2.5"
                 onClick={() => restartBot(currentBot)}
                 title="Qayta ishga tushirish"
               >
@@ -1679,10 +2320,10 @@ export const Dashboard: React.FC = () => {
               </Button>
               <Button
                 size="sm"
-                className={`rounded-xl h-8 text-xs font-semibold gap-1.5 px-3 ${
-                  currentBot.status === 'running' 
-                    ? 'bg-red-950/60 text-red-400 hover:bg-red-900/80 border border-red-900/80' 
-                    : 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-lg shadow-emerald-950/50'
+                className={`rounded-xl h-8 text-xs font-bold gap-1.5 px-3 ${
+                  currentBot.status === 'running'
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white'
+                    : 'bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523]'
                 }`}
                 onClick={async () => {
                   await toggleBot(currentBot);
@@ -1704,50 +2345,50 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* Bot Live Metrics Bar */}
-          <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2">
-            <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className={`p-1.5 rounded-lg ${currentBot.status === 'running' ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-900/50' : 'bg-red-950/60 text-red-400 border border-red-900/50'}`}>
-                <Radio className="w-4 h-4 animate-pulse" />
+          <div className="shrink-0 grid grid-cols-2 md:grid-cols-4 gap-2.5">
+            <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
+              <div className={`p-1.5 rounded-lg ${currentBot.status === 'running' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'}`}>
+                <Radio className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] text-zinc-500 font-medium">Joriy Holat</div>
-                <div className={`text-xs font-bold truncate ${currentBot.status === 'running' ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {currentBot.status === 'running' ? '🟢 Ishlayapti (Active)' : '🔴 To\'xtatilgan'}
+                <div className="text-[10px] text-muted-foreground font-medium">Joriy Holat</div>
+                <div className={`text-xs font-bold truncate ${currentBot.status === 'running' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                  {currentBot.status === 'running' ? 'Ishlayapti (Active)' : 'To\'xtatilgan'}
                 </div>
               </div>
             </div>
 
-            <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-blue-950/60 text-blue-400 border border-blue-900/50">
+            <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] text-zinc-500 font-medium">Uptime (Ishlash vaqti)</div>
-                <div className="text-xs font-bold text-zinc-200 font-mono truncate">
+                <div className="text-[10px] text-muted-foreground font-medium">Uptime (Ishlash vaqti)</div>
+                <div className="text-xs font-bold text-foreground font-mono tabular-nums truncate">
                   {uptimeStr}
                 </div>
               </div>
             </div>
 
-            <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-purple-950/60 text-purple-400 border border-purple-900/50">
+            <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
                 <Cpu className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] text-zinc-500 font-medium">Boshlang'ich fayl</div>
-                <div className="text-xs font-bold text-zinc-200 font-mono truncate">
+                <div className="text-[10px] text-muted-foreground font-medium">Boshlang'ich fayl</div>
+                <div className="text-xs font-bold text-foreground font-mono truncate">
                   {currentBot.entryPoint || 'bot.py'}
                 </div>
               </div>
             </div>
 
-            <div className="bg-zinc-900/80 border border-zinc-800/80 rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-amber-950/60 text-amber-400 border border-amber-900/50">
+            <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-[#FFF2D9] dark:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]">
                 <FileText className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-[10px] text-zinc-500 font-medium">Jami loglar</div>
-                <div className="text-xs font-bold text-amber-400 font-mono truncate">
+                <div className="text-[10px] text-muted-foreground font-medium">Jami loglar</div>
+                <div className="text-xs font-bold text-[#B45309] dark:text-[#FFD895] font-mono tabular-nums truncate">
                   {botLogs.length} ta yozuv
                 </div>
               </div>
@@ -1755,63 +2396,63 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* Log Controls & Filter Bar */}
-          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 py-1.5 border-b border-zinc-900">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 py-1.5 border-b border-border">
             <div className="flex items-center gap-2 flex-1 min-w-[180px]">
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-zinc-500" />
-                <Input 
-                  placeholder="Loglarda qidirish..." 
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground" />
+                <Input
+                  placeholder="Loglarda qidirish..."
                   value={logSearchFilter}
                   onChange={e => setLogSearchFilter(e.target.value)}
-                  className="h-8 pl-8 text-xs bg-zinc-900/90 border-zinc-800 text-zinc-200 placeholder:text-zinc-600 rounded-xl"
+                  className="h-8 pl-8 text-xs rounded-xl"
                 />
               </div>
               {logSearchFilter && (
-                <Button 
-                  size="sm" 
-                  variant="ghost" 
+                <Button
+                  size="sm"
+                  variant="ghost"
                   onClick={() => setLogSearchFilter('')}
-                  className="h-8 px-2 text-[10px] text-zinc-400 hover:text-zinc-200"
+                  className="h-8 px-2 text-xs"
                 >
                   Tozalash
                 </Button>
               )}
             </div>
 
-            <div className="flex items-center gap-1 bg-zinc-900/60 p-1 rounded-xl border border-zinc-850 text-xs overflow-x-auto max-w-full">
+            <div className="flex items-center gap-1 bg-muted p-1 rounded-xl border border-border text-xs overflow-x-auto max-w-full">
               <button
                 onClick={() => setLogCategory('all')}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-colors shrink-0 ${logCategory === 'all' ? 'bg-zinc-800 text-zinc-100' : 'text-zinc-400 hover:text-zinc-200'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'all' ? 'bg-card text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 Barchasi ({botLogs.length})
               </button>
               <button
                 onClick={() => setLogCategory('run')}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-colors shrink-0 ${logCategory === 'run' ? 'bg-emerald-950 text-emerald-300 border border-emerald-900/50' : 'text-zinc-400 hover:text-zinc-200'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'run' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                🟢 RUN ({botLogs.filter(l => l.type === 'run').length})
+                RUN ({botLogs.filter(l => l.type === 'run').length})
               </button>
               <button
                 onClick={() => setLogCategory('deploy')}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-colors shrink-0 ${logCategory === 'deploy' ? 'bg-purple-950 text-purple-300 border border-purple-900/50' : 'text-zinc-400 hover:text-zinc-200'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'deploy' ? 'bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF]' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                📦 DEPLOY ({botLogs.filter(l => l.type === 'deploy').length})
+                DEPLOY ({botLogs.filter(l => l.type === 'deploy').length})
               </button>
               <button
                 onClick={() => setLogCategory('system')}
-                className={`px-2.5 py-1 rounded-lg text-[10px] font-medium transition-colors shrink-0 ${logCategory === 'system' ? 'bg-blue-950 text-blue-300 border border-blue-900/50' : 'text-zinc-400 hover:text-zinc-200'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'system' ? 'bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895]' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                ⚙️ SYSTEM ({botLogs.filter(l => l.type === 'system').length})
+                SYSTEM ({botLogs.filter(l => l.type === 'system').length})
               </button>
             </div>
 
             <Button
               size="sm"
-              variant="ghost"
+              variant="outline"
               onClick={() => setAutoScroll(!autoScroll)}
-              className={`h-8 px-2.5 text-[11px] gap-1.5 rounded-xl border shrink-0 ${autoScroll ? 'border-emerald-900/50 bg-emerald-950/30 text-emerald-400' : 'border-zinc-800 bg-zinc-900 text-zinc-400'}`}
+              className={`h-8 px-2.5 text-[11px] gap-1.5 rounded-xl shrink-0 ${autoScroll ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : ''}`}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${autoScroll ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-600'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${autoScroll ? 'bg-emerald-500' : 'bg-muted-foreground'}`} />
               <span>Avto-skroll: {autoScroll ? 'Yoqilgan' : 'O\'chirilgan'}</span>
             </Button>
 
@@ -1819,42 +2460,42 @@ export const Dashboard: React.FC = () => {
               size="sm"
               disabled={isFixingErrors}
               onClick={() => handleFixBotErrors(currentBot)}
-              className="h-8 px-3 text-[11px] gap-1.5 rounded-xl border border-purple-800/60 bg-purple-950/40 text-purple-300 hover:bg-purple-900/60 hover:text-purple-100 transition-all font-medium shrink-0 shadow-sm"
+              className="h-8 px-3 text-[11px] gap-1.5 rounded-xl bg-[#B79AFF] hover:bg-[#A684FA] text-[#1A1523] font-bold shrink-0 shadow-xs"
               title="Bot kodi va loglaridagi xatoliklarni Botly AI orqali avtomatik tuzatish (30 token sarflanadi)"
             >
-              <Sparkles className={`w-3.5 h-3.5 text-purple-400 ${isFixingErrors ? 'animate-spin' : ''}`} />
+              <Sparkles className={`w-3.5 h-3.5 ${isFixingErrors ? 'animate-spin' : ''}`} />
               <span>{isFixingErrors ? "AI tuzatmoqda..." : "Error correction (Xatoliklarni tuzatish)"}</span>
-              <span className="text-[9px] px-1.5 py-0.5 bg-purple-900/80 text-purple-200 rounded font-mono border border-purple-700/50">
-                30 token
+              <span className="text-[10px] font-mono opacity-80">
+                · 30 token
               </span>
             </Button>
           </div>
 
           {/* Terminal Console View */}
-          <div className="flex-1 min-h-0 overflow-y-auto bg-zinc-950 border border-zinc-900/90 font-mono text-xs rounded-xl p-3 sm:p-4 space-y-2 select-text scrollbar-thin scrollbar-thumb-zinc-800 scrollbar-track-transparent">
+          <div className="flex-1 min-h-0 overflow-y-auto bg-[#13101C] text-slate-200 border border-border font-mono text-xs rounded-2xl p-3 sm:p-4 space-y-2 select-text">
             {isLogsLoading ? (
-              <div className="flex flex-col items-center justify-center h-full text-zinc-500 gap-3">
-                <RefreshCcw className="w-5 h-5 animate-spin text-emerald-400" />
+              <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3">
+                <RefreshCcw className="w-5 h-5 animate-spin text-[#FFB347]" />
                 <span className="text-xs">Loglar yuklanmoqda va real-vaqt bog'lanish o'rnatilmoqda...</span>
               </div>
             ) : filteredLogs.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-zinc-600 italic space-y-2">
-                <Terminal className="w-8 h-8 text-zinc-800 mx-auto" />
+              <div className="flex flex-col items-center justify-center h-full text-slate-400 space-y-2">
+                <Terminal className="w-8 h-8 text-slate-600 mx-auto" />
                 <div>Chop etilgan loglar mavjud emas.</div>
-                <span className="text-[10px] text-zinc-700 not-italic block">
+                <span className="text-[10px] text-slate-500 block">
                   {logSearchFilter ? "Qidiruv so'roviga mos keluvchi loglar topilmadi." : "Bot birinchi marotaba ishga tushganida barcha hodisalar shu yerda ko'rinadi."}
                 </span>
               </div>
             ) : (
               filteredLogs.map((log, idx) => {
-                let badgeColor = "text-blue-400 bg-blue-950/40 border border-blue-900/40";
-                let prefix = "⚙️ SYSTEM";
+                let badgeColor = "text-amber-300 bg-amber-500/10 border border-amber-500/20";
+                let prefix = "SYSTEM";
                 if (log.type === "deploy") {
-                  badgeColor = "text-purple-400 bg-purple-950/40 border border-purple-900/40";
-                  prefix = "📦 DEPLOY";
+                  badgeColor = "text-[#D9C5FF] bg-[#B79AFF]/15 border border-[#B79AFF]/25";
+                  prefix = "DEPLOY";
                 } else if (log.type === "run") {
-                  badgeColor = "text-emerald-400 bg-emerald-950/40 border border-emerald-900/40";
-                  prefix = "🟢 RUN";
+                  badgeColor = "text-emerald-300 bg-emerald-500/15 border border-emerald-500/25";
+                  prefix = "RUN";
                 }
 
                 let logTime = '--:--:--';
@@ -1864,24 +2505,24 @@ export const Dashboard: React.FC = () => {
                     if (!isNaN(d.getTime())) {
                       logTime = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                     }
-                  } catch (e) {
+                  } catch {
                     // ignore
                   }
                 }
 
                 return (
-                  <div key={idx} className="flex flex-col sm:flex-row gap-1 sm:gap-2.5 hover:bg-zinc-900/50 p-2 rounded-lg border border-zinc-900/50 hover:border-zinc-800 transition-colors items-start">
+                  <div key={idx} className="flex flex-col sm:flex-row gap-1 sm:gap-2.5 hover:bg-white/5 p-2 rounded-lg border border-white/5 transition-colors items-start">
                     <div className="flex items-center gap-2 shrink-0 select-none">
-                      <span className="text-[10px] text-zinc-600 font-mono min-w-[24px]">#{idx + 1}</span>
-                      <span className="text-[10px] text-zinc-500 font-mono min-w-[65px]">
+                      <span className="text-[10px] text-slate-500 font-mono tabular-nums min-w-[24px]">#{idx + 1}</span>
+                      <span className="text-[10px] text-slate-400 font-mono tabular-nums min-w-[65px]">
                         {logTime}
                       </span>
                       <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${badgeColor}`}>
                         {prefix}
                       </span>
                     </div>
-                    <pre className="flex-1 text-zinc-200 whitespace-pre-wrap font-mono text-xs leading-relaxed break-words w-full overflow-x-auto">
-                      {typeof log.message === 'string' 
+                    <pre className="flex-1 text-slate-200 whitespace-pre-wrap font-mono text-xs leading-relaxed break-words w-full overflow-x-auto">
+                      {typeof log.message === 'string'
                         ? log.message.replace(/^M(?=\d{2}\s+\d{2}\s+\d{2}:\d{2})/i, '').replace(/(\s+)M(?=\d{2}\s+\d{2}\s+\d{2}:\d{2})/gi, '$1')
                         : log.message}
                     </pre>
@@ -1891,18 +2532,18 @@ export const Dashboard: React.FC = () => {
             )}
             <div ref={logsEndRef} />
           </div>
-          
+
           {/* Live Polling Footer Bar */}
-          <div className="shrink-0 flex justify-between items-center text-zinc-500 text-[10px] pt-2 border-t border-zinc-900 select-none">
+          <div className="shrink-0 flex justify-between items-center text-muted-foreground text-[11px] pt-2 border-t border-border select-none">
             <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${currentBot.status === 'running' ? 'bg-emerald-500 animate-pulse' : 'bg-red-500'}`} />
-              <span className="text-zinc-400">
-                Status: <b>{currentBot.status === 'running' ? 'Active Live Polling (2.5s)' : 'To\'xtatilgan'}</b>
-                {lastRefreshedAt && <span className="text-zinc-600 ml-2 hidden sm:inline">• Songi yangilanish: {lastRefreshedAt}</span>}
+              <span className={`w-2 h-2 rounded-full ${currentBot.status === 'running' ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+              <span>
+                Status: <strong className="text-foreground">{currentBot.status === 'running' ? 'Active Live Polling (2.5s)' : 'To\'xtatilgan'}</strong>
+                {lastRefreshedAt && <span className="ml-2 hidden sm:inline tabular-nums">· So'ngi yangilanish: {lastRefreshedAt}</span>}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-zinc-500">
-              <Shield className="w-3 h-3 text-emerald-500" />
+            <div className="flex items-center gap-2">
+              <Shield className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Platform: CloudBot VPS Engine v2.0</span>
             </div>
           </div>
@@ -1912,30 +2553,30 @@ export const Dashboard: React.FC = () => {
 
       {/* Bot o'chirishni tasdiqlash modali */}
       {botToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-zinc-950 border border-red-900/40 rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5 text-zinc-100">
-            <div className="flex items-center gap-3.5 text-red-500">
-              <div className="p-3 bg-red-950/40 rounded-full border border-red-900/40">
-                <Trash2 className="w-6 h-6 text-red-400" />
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-card border border-border rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5 text-foreground">
+            <div className="flex items-center gap-3.5">
+              <div className="p-3 bg-rose-500/12 rounded-2xl border border-rose-500/25">
+                <Trash2 className="w-6 h-6 text-rose-600 dark:text-rose-400" />
               </div>
               <div>
-                <h3 className="font-bold text-lg text-zinc-100">{t('delete_bot_title', "Botni o'chirish")}</h3>
-                <p className="text-xs text-zinc-400">{t('delete_bot_subtitle', "Ushbu amalni ortga qaytarib bo'lmaydi")}</p>
+                <h3 className="font-bold text-lg text-foreground">{"Botni o'chirish"}</h3>
+                <p className="text-xs text-muted-foreground">{"Ushbu amalni ortga qaytarib bo'lmaydi"}</p>
               </div>
             </div>
 
-            <div className="bg-zinc-900/60 p-3.5 rounded-xl border border-zinc-800 text-sm space-y-1.5">
-              <div className="text-xs text-zinc-400">{t('delete_bot_target', "O'chirilayotgan bot:")}</div>
-              <div className="font-bold text-zinc-100 text-base">
-                {botToDelete.name || t('delete_unnamed_bot', 'Nom berilmagan bot')}
+            <div className="bg-muted/60 p-3.5 rounded-xl border border-border text-sm space-y-1">
+              <div className="text-xs text-muted-foreground">{"O'chirilayotgan bot:"}</div>
+              <div className="font-bold text-foreground text-base">
+                {botToDelete.name || "Nom berilmagan bot"}
               </div>
-              <div className="font-mono text-xs text-zinc-400">
+              <div className="font-mono text-xs text-muted-foreground">
                 ID: {botToDelete.id}
               </div>
             </div>
 
-            <p className="text-xs text-zinc-400 leading-relaxed">
-              {t('delete_bot_warning', "Diqqat: Bot va uning serverdagi barcha fayllari hamda ma'lumotlar bazasidagi yozuvlari to'liq o'chirib tashlanadi.")}
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {"Diqqat: Bot va uning serverdagi barcha fayllari hamda ma'lumotlar bazasidagi yozuvlari to'liq o'chirib tashlanadi."}
             </p>
 
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -1943,50 +2584,49 @@ export const Dashboard: React.FC = () => {
                 variant="outline"
                 onClick={() => setBotToDelete(null)}
                 disabled={isDeleting}
-                className="border-zinc-800 text-zinc-300 hover:bg-zinc-900"
               >
-                {t('modal_cancel', 'Bekor qilish')}
+                {"Bekor qilish"}
               </Button>
               <Button
                 variant="destructive"
-                className="gap-2 font-semibold bg-red-600 hover:bg-red-700 text-white"
+                className="gap-2 font-semibold"
                 onClick={confirmDeleteBot}
                 disabled={isDeleting}
               >
                 <Trash2 className="w-4 h-4" />
-                {isDeleting ? t('deleting_bot', "O'chirilmoqda...") : t('confirm_delete_btn', "Ha, o'chirilsin")}
+                {isDeleting ? "O'chirilmoqda..." : "Ha, o'chirilsin"}
               </Button>
             </div>
           </div>
         </div>
       )}
+
       {/* Bot Environment Variables & Token Configuration Modal */}
       <Dialog open={envModalOpen} onOpenChange={setEnvModalOpen}>
-        <DialogContent className="max-w-2xl bg-zinc-950 border-zinc-800 text-zinc-100 max-h-[92vh] flex flex-col p-0 overflow-hidden shadow-2xl">
-          <DialogHeader className="p-5 border-b border-zinc-800 bg-zinc-900/60 shrink-0">
+        <DialogContent className="max-w-2xl bg-card border-border text-foreground max-h-[92vh] flex flex-col p-0 overflow-hidden shadow-2xl">
+          <DialogHeader className="p-5 border-b border-border bg-muted/40 shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-amber-950/60 border border-amber-900/50 rounded-xl text-amber-400">
+                <div className="p-2.5 bg-[#FFF2D9] dark:bg-[#FFB347]/15 border border-[#FFB347]/30 rounded-xl text-[#B45309] dark:text-[#FFD895]">
                   <Key className="w-5 h-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base sm:text-lg font-bold text-zinc-100 flex items-center gap-2">
+                  <DialogTitle className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
                     <span>Bot Sozlamalari & Muhit (.env)</span>
                     {selectedBotForEnv && (
-                      <span className="text-xs font-mono font-normal px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
-                        {selectedBotForEnv.name}
+                      <span className="text-xs font-mono font-normal text-muted-foreground">
+                        · {selectedBotForEnv.name}
                       </span>
                     )}
                   </DialogTitle>
-                  <DialogDescription className="text-xs text-zinc-400 mt-0.5">
+                  <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                     Telegram Bot Token, Admin ID, API kalitlar va barcha atrof-muhit parametrlarini boshqaring
                   </DialogDescription>
                 </div>
               </div>
             </div>
 
-            {/* Mode switcher tabs */}
-            <div className="flex items-center gap-1.5 mt-4 p-1 bg-zinc-950 rounded-xl border border-zinc-800">
+            <div className="flex items-center gap-1.5 mt-4 p-1 bg-muted rounded-xl border border-border">
               <button
                 type="button"
                 onClick={() => {
@@ -1995,8 +2635,8 @@ export const Dashboard: React.FC = () => {
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                   envModalTab === 'form'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <Sliders className="w-3.5 h-3.5" />
@@ -2010,8 +2650,8 @@ export const Dashboard: React.FC = () => {
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                   envModalTab === 'raw'
-                    ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-sm'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                    ? 'bg-card text-foreground shadow-xs border border-border'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 <FileText className="w-3.5 h-3.5" />
@@ -2020,28 +2660,27 @@ export const Dashboard: React.FC = () => {
             </div>
           </DialogHeader>
 
-          <div className="p-5 space-y-5 overflow-y-auto flex-1 custom-scrollbar">
+          <div className="p-5 space-y-5 overflow-y-auto flex-1">
             {isLoadingEnv ? (
               <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-3">
-                <div className="w-7 h-7 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
-                <span className="text-zinc-300 font-medium">Kod tahlil qilinmoqda va .env sozlamalari yuklanmoqda...</span>
+                <div className="w-7 h-7 border-2 border-[#FFB347] border-t-transparent rounded-full animate-spin" />
+                <span className="font-medium">Kod tahlil qilinmoqda va .env sozlamalari yuklanmoqda...</span>
               </div>
             ) : envModalTab === 'form' ? (
               <>
-                <div className="bg-amber-950/25 border border-amber-900/40 rounded-xl p-3.5 text-xs text-amber-300/90 flex items-start gap-3">
-                  <Shield className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="saas-card-warm rounded-xl p-3.5 text-xs flex items-start gap-3">
+                  <Shield className="w-4 h-4 text-[#B45309] dark:text-[#FFB347] shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <span className="font-semibold block text-amber-200">💡 Qulay muhit sozlamalari</span>
-                    <p className="text-zinc-300/90 leading-relaxed text-[11.5px]">
-                      Quyidagi maydonlarga kerakli qiymatlarni kiriting. Saqlaganingizda avtomatik <code className="font-mono text-amber-300 bg-amber-950/60 px-1 py-0.5 rounded border border-amber-900/50">.env</code> fayli yangilanadi va botingiz ushbu sozlamalar bilan ishlaydi.
+                    <span className="font-bold block text-foreground">Qulay muhit sozlamalari</span>
+                    <p className="text-muted-foreground leading-relaxed text-[11.5px]">
+                      Quyidagi maydonlarga kerakli qiymatlarni kiriting. Saqlaganingizda avtomatik <code className="font-mono text-[#B45309] dark:text-[#FFD895] bg-muted px-1 py-0.5 rounded">.env</code> fayli yangilanadi va botingiz ushbu sozlamalar bilan ishlaydi.
                     </p>
                   </div>
                 </div>
 
-                {/* Quick Add Suggestion Chips */}
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-                    ⚡ Tezkor parametrlar qo'shish:
+                  <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
+                    Tezkor parametrlar qo'shish:
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {[
@@ -2058,10 +2697,10 @@ export const Dashboard: React.FC = () => {
                         key={chip.key}
                         type="button"
                         onClick={() => addQuickEnvVar(chip.key)}
-                        className={`text-[11px] font-mono px-2 py-1 rounded-lg border transition-all ${
+                        className={`text-[11px] font-mono px-2.5 py-1 rounded-lg border transition-all ${
                           envFormValues[chip.key] !== undefined
-                            ? 'bg-zinc-900/60 text-zinc-500 border-zinc-800 opacity-60 cursor-default'
-                            : 'bg-zinc-900 text-zinc-300 border-zinc-700 hover:bg-zinc-800 hover:border-amber-500/50 hover:text-amber-300'
+                            ? 'bg-muted text-muted-foreground border-border opacity-60 cursor-default'
+                            : 'bg-background text-foreground border-border hover:border-[#FFB347] hover:text-[#B45309] dark:hover:text-[#FFD895]'
                         }`}
                       >
                         {chip.label}
@@ -2070,7 +2709,6 @@ export const Dashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Variables list */}
                 <div className="space-y-3.5">
                   {detectedEnvVars.map((item: any) => {
                     const isPass = item.isToken || /TOKEN|SECRET|PASSWORD|KEY|HASH/i.test(item.key);
@@ -2079,19 +2717,19 @@ export const Dashboard: React.FC = () => {
                     return (
                       <div
                         key={item.key}
-                        className="space-y-1.5 p-3.5 rounded-xl border border-zinc-800/90 bg-zinc-900/40 hover:border-zinc-700 transition-all group"
+                        className="space-y-1.5 p-3.5 rounded-xl border border-border bg-muted/30 transition-all group"
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-emerald-400 text-xs font-semibold bg-emerald-950/40 px-2.5 py-0.5 rounded-md border border-emerald-900/50">
+                            <span className="font-mono text-[#5B3CC4] dark:text-[#D9C5FF] text-xs font-bold">
                               {item.key}
                             </span>
                             {item.label && item.label !== item.key && (
-                              <span className="text-xs text-zinc-300 font-medium">({item.label})</span>
+                              <span className="text-xs text-muted-foreground font-medium">({item.label})</span>
                             )}
                             {item.required && (
-                              <span className="text-[10px] bg-red-950/50 text-red-400 border border-red-900/50 px-1.5 py-0.5 rounded font-bold">
-                                Majburiy *
+                              <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold">
+                                · Majburiy *
                               </span>
                             )}
                           </div>
@@ -2102,7 +2740,7 @@ export const Dashboard: React.FC = () => {
                                 type="button"
                                 size="icon"
                                 variant="ghost"
-                                className="h-6 w-6 text-zinc-400 hover:text-zinc-200"
+                                className="h-6 w-6 text-muted-foreground hover:text-foreground"
                                 onClick={() => setShowPasswords(prev => ({ ...prev, [item.key]: !isShowing }))}
                                 title={isShowing ? "Yashirish" : "Ko'rsatish"}
                               >
@@ -2113,7 +2751,7 @@ export const Dashboard: React.FC = () => {
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="h-6 w-6 text-zinc-500 hover:text-red-400 opacity-60 group-hover:opacity-100 transition-opacity"
+                              className="h-6 w-6 text-muted-foreground hover:text-destructive opacity-70 group-hover:opacity-100 transition-opacity"
                               onClick={() => removeEnvVariable(item.key)}
                               title="O'chirish"
                             >
@@ -2123,7 +2761,7 @@ export const Dashboard: React.FC = () => {
                         </div>
 
                         {item.description && (
-                          <p className="text-[11px] text-zinc-400 leading-tight">{item.description}</p>
+                          <p className="text-[11px] text-muted-foreground leading-tight">{item.description}</p>
                         )}
 
                         <Input
@@ -2139,17 +2777,16 @@ export const Dashboard: React.FC = () => {
                               return next;
                             });
                           }}
-                          className="font-mono text-xs bg-zinc-950/90 border-zinc-800 focus:border-amber-500/60 focus:ring-1 focus:ring-amber-500/20 text-zinc-100"
+                          className="font-mono text-xs"
                         />
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Custom Env Variable Addition */}
-                <div className="pt-4 border-t border-zinc-800 space-y-2.5">
-                  <label className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                    <Plus className="w-3.5 h-3.5 text-amber-400" />
+                <div className="pt-4 border-t border-border space-y-2.5">
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Plus className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFB347]" />
                     Maxsus O'zgaruvchi Qo'shish (Custom KEY=VALUE)
                   </label>
                   <div className="flex gap-2">
@@ -2157,19 +2794,19 @@ export const Dashboard: React.FC = () => {
                       placeholder="NOM (masalan: CHANNEL_ID)"
                       value={newCustomEnvKey}
                       onChange={(e) => setNewCustomEnvKey(e.target.value.toUpperCase())}
-                      className="font-mono text-xs uppercase bg-zinc-900 border-zinc-800 flex-1 focus:border-amber-500/50"
+                      className="font-mono text-xs uppercase flex-1"
                     />
                     <Input
                       placeholder="QIYMAT..."
                       value={newCustomEnvVal}
                       onChange={(e) => setNewCustomEnvVal(e.target.value)}
-                      className="font-mono text-xs bg-zinc-900 border-zinc-800 flex-1 focus:border-amber-500/50"
+                      className="font-mono text-xs flex-1"
                     />
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs shrink-0 text-amber-300 hover:text-amber-200"
+                      className="text-xs shrink-0"
                       onClick={() => {
                         if (!newCustomEnvKey.trim()) {
                           toast.error("O'zgaruvchi nomini kiriting!");
@@ -2188,66 +2825,49 @@ export const Dashboard: React.FC = () => {
                 </div>
               </>
             ) : (
-              /* Raw Text Mode */
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs text-zinc-400">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>To'g'ridan-to'g'ri .env matnini tahrirlang yoki nusxalab joylang:</span>
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-[11px] text-zinc-300 hover:text-white"
-                      onClick={() => {
-                        navigator.clipboard.writeText(rawEnvText);
-                        toast.success("Nusxalandi!");
-                      }}
-                    >
-                      <Copy className="w-3 h-3 mr-1" />
-                      Nusxa olish
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-[11px] text-amber-400 hover:text-amber-300"
-                      onClick={() => {
-                        const template = `# Telegram Bot Konfiguratsiyasi\nBOT_TOKEN=1234567890:AAHd82-xXabc123456\nADMIN_ID=508129341\n# Qo'shimcha kalitlar\nOPENAI_API_KEY=\nGEMINI_API_KEY=\n`;
-                        syncRawToForm(template);
-                        toast.success("Standart Telegram shabloni joylashtirildi");
-                      }}
-                    >
-                      <Sparkles className="w-3 h-3 mr-1" />
-                      Shablon
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-[11px]"
+                    onClick={() => {
+                      navigator.clipboard.writeText(rawEnvText);
+                      toast.success("Nusxalandi!");
+                    }}
+                  >
+                    <Copy className="w-3 h-3 mr-1" />
+                    Nusxa olish
+                  </Button>
                 </div>
 
-                <div className="relative rounded-xl border border-zinc-800 bg-zinc-950 overflow-hidden">
+                <div className="relative rounded-xl border border-border bg-[#13101C] overflow-hidden">
                   <textarea
                     rows={14}
                     value={rawEnvText}
                     onChange={(e) => syncRawToForm(e.target.value)}
-                    placeholder="# .env fayli namunasi\nBOT_TOKEN=123456:AAH...\nADMIN_ID=123456789"
-                    className="w-full bg-zinc-950 p-4 font-mono text-xs text-emerald-400 focus:outline-none focus:ring-1 focus:ring-amber-500/50 resize-y leading-relaxed"
+                    placeholder="KEY=VALUE"
+                    className="w-full bg-transparent p-4 font-mono text-xs text-emerald-300 focus:outline-none resize-y leading-relaxed"
                     spellCheck={false}
                   />
                 </div>
 
-                <p className="text-[11px] text-zinc-500 italic">
-                  💡 Har bir qator <code>KEY=VALUE</code> ko'rinishida yozilishi kerak. Izohlar uchun <code>#</code> belgisidan foydalaning.
+                <p className="text-[11px] text-muted-foreground italic">
+                  Har bir qator <code className="font-mono">KEY=VALUE</code> ko'rinishida yozilishi kerak. Izohlar uchun <code className="font-mono">#</code> belgisidan foydalaning.
                 </p>
               </div>
             )}
           </div>
 
-          <div className="p-4 border-t border-zinc-800 bg-zinc-900/60 shrink-0 flex flex-wrap gap-2 justify-end">
+          <div className="p-4 border-t border-border bg-muted/40 shrink-0 flex flex-wrap gap-2 justify-end">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setEnvModalOpen(false)}
-              className="border-zinc-800 text-zinc-300 hover:bg-zinc-800 text-xs rounded-xl"
+              className="text-xs rounded-xl"
             >
               Yopish
             </Button>
@@ -2257,7 +2877,7 @@ export const Dashboard: React.FC = () => {
               size="sm"
               disabled={isSavingEnv}
               onClick={() => saveBotEnv(false)}
-              className="text-xs rounded-xl border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 font-medium"
+              className="text-xs rounded-xl font-medium"
             >
               {isSavingEnv ? "Saqlanmoqda..." : "Faqat Saqlash"}
             </Button>
@@ -2266,12 +2886,234 @@ export const Dashboard: React.FC = () => {
               size="sm"
               disabled={isSavingEnv}
               onClick={() => saveBotEnv(true)}
-              className="text-xs rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold gap-1.5 shadow-lg shadow-emerald-950/50"
+              className="text-xs rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold gap-1.5 shadow-sm"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               {isSavingEnv ? "Saqlanmoqda..." : "Saqlash va Botni Qayta Ishga Tushirish"}
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Interactive Linux Access Terminal Modal */}
+      {isTerminalOpen && selectedBotForLogs && (
+        <TerminalModal
+          bot={bots.find(b => b.id === selectedBotForLogs.id) || selectedBotForLogs}
+          user={user}
+          onClose={() => setIsTerminalOpen(false)}
+        />
+      )}
+
+      {/* Create Project Dialog */}
+      <Dialog
+        open={isCreateProjectOpen}
+        onOpenChange={(open) => {
+          if (!isCreatingProject) {
+            setIsCreateProjectOpen(open);
+            if (!open) setProjectFormError(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md bg-card border-border text-foreground">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FolderOpen className="w-4 h-4 text-[#B45309] dark:text-[#FFB347] shrink-0" />
+              <span>Yangi loyiha yaratish</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Har bir loyiha ichidagi 1 ta bot yoki 1 ta web sayt = 1 ta servis. Bepul tarifda jami 2 ta servis (bot yoki web sayt) taqdim etiladi.
+            </DialogDescription>
+          </DialogHeader>
+
+          {projects.length >= effectiveMaxProjects ? (
+            <div className="space-y-4 py-1">
+              <div className="rounded-xl saas-card-warm p-3 text-xs text-[#B45309] dark:text-[#FFD895] leading-relaxed">
+                {userPlan === 'free'
+                  ? "Bepul tarifda maksimal 2 ta loyiha yaratish mumkin. Ko'proq loyiha ochish uchun Pro yoki VIP tarifga o'ting."
+                  : `Tarifingiz limitiga yetdingiz (${projects.length}/${effectiveMaxProjects} loyiha).`}
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setIsCreateProjectOpen(false)}>
+                  Yopish
+                </Button>
+                <a
+                  href={buildUpgradeTelegramUrl({
+                    currentPlan: userPlan,
+                    rate: usdToUzs,
+                    userEmail: user?.email,
+                    userName: user?.displayName,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    const targetPlan = userPlan === 'pro' ? 'vip' : 'pro';
+                    const meta = PAID_PLAN_META[targetPlan];
+                    void notifySubscriptionRequest({
+                      planId: meta.id,
+                      planName: meta.name,
+                      priceUsd: meta.priceUsd,
+                      priceUzs: roundUzs(meta.priceUsd, usdToUzs),
+                      starsPrice: meta.starsPrice,
+                      durationLabel: meta.durationLabel,
+                      currentPlan: userPlan,
+                      source: 'dashboard',
+                      userId: user?.uid,
+                      userEmail: user?.email,
+                      userName: user?.displayName,
+                    });
+                    toast.success(`${meta.name} ($${meta.priceUsd} / ${getFormattedPlanUzs(meta.priceUsd, usdToUzs)}) so'rovi Telegramga yuborildi`);
+                  }}
+                >
+                  <Button type="button" className="bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold">Tarifni yangilash</Button>
+                </a>
+              </DialogFooter>
+            </div>
+          ) : (
+            <form onSubmit={handleCreateProject} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="new-project-name" className="text-xs font-semibold text-foreground">
+                  Loyiha nomi
+                </label>
+                <Input
+                  id="new-project-name"
+                  placeholder="Masalan: Mening do'konim"
+                  value={newProjectName}
+                  onChange={(e) => {
+                    setNewProjectName(e.target.value);
+                    setProjectFormError(null);
+                  }}
+                  maxLength={60}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="new-project-desc" className="text-xs font-semibold text-foreground">
+                  Tavsif <span className="text-muted-foreground font-normal">(ixtiyoriy)</span>
+                </label>
+                <Input
+                  id="new-project-desc"
+                  placeholder="Qisqacha ma'lumot..."
+                  value={newProjectDesc}
+                  onChange={(e) => setNewProjectDesc(e.target.value)}
+                  maxLength={200}
+                />
+              </div>
+
+              {projectFormError && (
+                <p className="text-xs text-destructive">{projectFormError}</p>
+              )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsCreateProjectOpen(false)}
+                  disabled={isCreatingProject}
+                >
+                  Bekor qilish
+                </Button>
+                <Button type="submit" disabled={isCreatingProject || !newProjectName.trim()} className="gap-1.5 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold">
+                  {isCreatingProject && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isCreatingProject ? 'Yaratilmoqda...' : 'Yaratish'}</span>
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Project Dialog */}
+      <Dialog
+        open={Boolean(projectToEdit)}
+        onOpenChange={(open) => {
+          if (!open && !isSavingProjectEdit) setProjectToEdit(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md bg-card border-border text-foreground">
+          <DialogHeader>
+            <DialogTitle>Loyihani tahrirlash</DialogTitle>
+            <DialogDescription className="text-xs">
+              Loyiha nomi va tavsifini yangilang.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSaveProjectEdit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="edit-project-name" className="text-xs font-semibold text-foreground">
+                Loyiha nomi
+              </label>
+              <Input
+                id="edit-project-name"
+                value={editProjectName}
+                onChange={(e) => setEditProjectName(e.target.value)}
+                maxLength={60}
+                required
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="edit-project-desc" className="text-xs font-semibold text-foreground">
+                Tavsif
+              </label>
+              <Input
+                id="edit-project-desc"
+                value={editProjectDesc}
+                onChange={(e) => setEditProjectDesc(e.target.value)}
+                maxLength={200}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setProjectToEdit(null)}
+                disabled={isSavingProjectEdit}
+              >
+                Bekor qilish
+              </Button>
+              <Button type="submit" disabled={isSavingProjectEdit || !editProjectName.trim()} className="gap-1.5 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold">
+                {isSavingProjectEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Saqlash</span>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Project Confirmation Dialog */}
+      <Dialog
+        open={Boolean(projectToDelete)}
+        onOpenChange={(open) => {
+          if (!open && !isDeletingProject) setProjectToDelete(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-sm bg-card border-border text-foreground">
+          <DialogHeader>
+            <DialogTitle>Loyihani o'chirish</DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              <span className="font-semibold text-foreground">"{projectToDelete?.name}"</span>{' '}
+              loyihasi va uning ichidagi barcha botlar ({projectToDelete?.botsCount || 0}) hamda web saytlar ({projectToDelete?.sitesCount || 0}) serverdan o'chiriladi.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setProjectToDelete(null)}
+              disabled={isDeletingProject}
+            >
+              Bekor qilish
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmDeleteProject}
+              disabled={isDeletingProject}
+              className="gap-1.5"
+            >
+              {isDeletingProject && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isDeletingProject ? "O'chirilmoqda..." : "O'chirish"}</span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

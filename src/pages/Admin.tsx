@@ -13,9 +13,7 @@ import { safeSetDoc, safeAddDoc, safeDeleteDoc, isFirestoreQuotaExhausted } from
 import type { Profile, Bot as BotType, PlanType } from '../types';
 import { toast } from 'sonner';
 import { Input } from '../components/ui/input';
-import { handleFirestoreError, OperationType } from '../lib/firestore-utils';
-import { useTranslation } from '../context/LanguageContext';
-import { ServerMonitoring } from '../components/ServerMonitoring';
+import { handleFirestoreError, OperationType } from '../lib/firestore-utils';import { ServerMonitoring } from '../components/ServerMonitoring';
 import { ArchitectureDiagram } from '../components/ArchitectureDiagram';
 
 interface SubDetail {
@@ -40,7 +38,6 @@ interface ContactMsg {
 }
 
 export const Admin: React.FC = () => {
-  const { t } = useTranslation();
   const { user, isAdmin } = useAuth();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [subscriptions, setSubscriptions] = useState<Record<string, PlanType>>({});
@@ -676,7 +673,7 @@ export const Admin: React.FC = () => {
       if (error?.code === 'resource-exhausted' || error?.code === 'unavailable') unsubProfiles();
     });
 
-    // 2. Fetch Subscriptions in Real-Time & Auto-Expire after 1 month
+    // 2. Fetch Subscriptions in Real-Time & Auto-Expire after 31 days
     let unsubSubs = () => {};
     unsubSubs = onSnapshot(collection(db, 'subscriptions'), (snapshot) => {
       const subsMap: Record<string, PlanType> = {};
@@ -686,9 +683,10 @@ export const Admin: React.FC = () => {
       snapshot.docs.forEach(d => {
         const data = d.data();
         let p = (data.plan as PlanType) || 'free';
+        let expiredNow = false;
         const isSuperAdmin = d.id === 'xTfDiBqv28YWG2MjTnyzDZeFTRm1' || data.email === 'ismoilovshohjahon750@gmail.com';
 
-        // Check if 1 month expiration has passed for PRO/VIP users
+        // Check if 31-day expiration has passed for PRO/VIP users
         if (!isSuperAdmin && (p === 'pro' || p === 'vip')) {
           let dueDate: Date | null = null;
           if (data.dueDateISO) {
@@ -701,14 +699,14 @@ export const Admin: React.FC = () => {
           } else if (data.assignedAt || data.updatedAt) {
             const assigned = new Date(data.assignedAt || data.updatedAt);
             if (!isNaN(assigned.getTime())) {
-              dueDate = new Date(assigned);
-              dueDate.setMonth(dueDate.getMonth() + 1); // 1 oy
+              dueDate = new Date(assigned.getTime() + 31 * 24 * 60 * 60 * 1000); // 31 kun
             }
           }
 
           if (dueDate && !isNaN(dueDate.getTime()) && now.getTime() >= dueDate.getTime()) {
             // Expired! Auto downgrade in Firestore and set to free
             p = 'free';
+            expiredNow = true;
             safeSetDoc(doc(db, 'subscriptions', d.id), {
               plan: 'free',
               dueDateISO: null,
@@ -724,9 +722,9 @@ export const Admin: React.FC = () => {
         detailsMap[d.id] = {
           plan: p,
           assignedDateFormatted: data.assignedDateFormatted,
-          dueDateFormatted: data.dueDateFormatted,
+          dueDateFormatted: expiredNow ? null : data.dueDateFormatted,
           assignedAt: data.assignedAt,
-          dueDateISO: data.dueDateISO
+          dueDateISO: expiredNow ? null : data.dueDateISO
         };
       });
       setSubscriptions(subsMap);
@@ -780,13 +778,10 @@ export const Admin: React.FC = () => {
       let dueDateISO: string | null = null;
       const assignedAt = now.toISOString();
 
+      const durationDays = (customDays && Number(customDays) > 0) ? Number(customDays) : 31;
+
       if (targetPlan !== 'free') {
-        if (customDays && Number(customDays) > 0) {
-          dueDate = new Date(now.getTime() + Number(customDays) * 24 * 60 * 60 * 1000);
-        } else {
-          dueDate = new Date(now);
-          dueDate.setMonth(dueDate.getMonth() + 1);
-        }
+        dueDate = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
         const pad = (n: number) => n.toString().padStart(2, '0');
         assignedDateFormatted = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
         dueDateFormatted = `${pad(dueDate.getDate())}.${pad(dueDate.getMonth() + 1)}.${dueDate.getFullYear()} ${pad(dueDate.getHours())}:${pad(dueDate.getMinutes())}`;
@@ -810,6 +805,7 @@ export const Admin: React.FC = () => {
       try {
         await safeSetDoc(doc(db, 'subscriptions', targetUserId), {
           plan: targetPlan,
+          durationDays: targetPlan === 'free' ? null : durationDays,
           assignedDateFormatted,
           dueDateFormatted,
           assignedAt,
@@ -857,7 +853,12 @@ export const Admin: React.FC = () => {
         console.warn("Backend API sync warning:", apiErr);
       }
 
-      toast.success(`Foydalanuvchi obunasi ${targetPlan.toUpperCase()} ga muvaffaqiyatli o'zgartirildi!`);
+      if (targetPlan === 'free') {
+        toast.success("Foydalanuvchi obunasi BEPUL ga muvaffaqiyatli o'zgartirildi!");
+      } else {
+        const appliedDays = (customDays && Number(customDays) > 0) ? Number(customDays) : 31;
+        toast.success(`Foydalanuvchi obunasi ${targetPlan.toUpperCase()} ga o'zgartirildi! (${appliedDays} kundan keyin avtomatik BEPUL ga o'tadi)`);
+      }
     } catch (err: any) {
       console.error("Subscription update failed:", err);
       toast.error(err.message || "Obunani yangilashda xatolik yuz berdi");
@@ -1080,10 +1081,14 @@ export const Admin: React.FC = () => {
 
   if (!isAdmin) {
     return (
-      <div className="container mx-auto px-4 py-20 text-center">
-        <Shield className="w-16 h-16 text-destructive mx-auto mb-4 opacity-80" />
-        <h2 className="text-2xl font-bold text-destructive">Ruxsat berilmagan</h2>
-        <p className="text-muted-foreground mt-2">Ushbu bo'lim faqat tizim admini uchun mo'ljallangan.</p>
+      <div className="container mx-auto px-4 py-20 text-center max-w-lg">
+        <div className="saas-card rounded-2xl p-8">
+          <div className="w-14 h-14 rounded-2xl bg-destructive/10 border border-destructive/25 flex items-center justify-center mx-auto mb-4">
+            <Shield className="w-7 h-7 text-destructive" />
+          </div>
+          <h2 className="text-2xl font-bold text-destructive">Ruxsat berilmagan</h2>
+          <p className="text-muted-foreground mt-2 text-sm">Ushbu bo'lim faqat tizim admini uchun mo'ljallangan.</p>
+        </div>
       </div>
     );
   }
@@ -1094,121 +1099,122 @@ export const Admin: React.FC = () => {
   const freeUsersCount = totalUsers - proUsersCount - vipUsersCount;
 
   return (
-    <div className="container mx-auto px-4 py-10 max-w-7xl">
+    <div className="container mx-auto px-4 py-8 sm:py-10 max-w-7xl">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
-              <Shield className="w-7 h-7" />
+          <div className="flex items-center gap-3.5">
+            <div className="p-3 rounded-2xl bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border border-[#FFB347]/40 shadow-xs">
+              <Shield className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-3xl font-extrabold tracking-tight">{t('nav_admin', 'Admin Boshqaruv Paneli')}</h1>
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">{"Admin Panel"}</h1>
               <p className="text-muted-foreground text-sm mt-0.5">
-                {t('admin_subtitle', "Foydalanuvchilar ro'yxati va obunalar (PRO / VIP) boshqaruvi")}
+                {"Foydalanuvchilar ro'yxati, 31 kunlik PRO/VIP obunalar va klaster boshqaruvi"}
               </p>
             </div>
           </div>
         </div>
-        <Badge variant="outline" className="px-4 py-1.5 text-sm rounded-xl font-medium border-amber-500/30 text-amber-500 bg-amber-500/5 self-start md:self-auto">
-          Super Admin: {user?.email}
-        </Badge>
+        <div className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm rounded-xl font-semibold border border-[#FFB347]/40 text-[#B45309] dark:text-[#FFD895] bg-[#FFF2D9] dark:bg-[#FFB347]/15 self-start md:self-auto">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span>Super Admin: {user?.email}</span>
+        </div>
       </div>
 
       {/* Metrics Row */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-        <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+        <Card className="saas-card rounded-2xl border-border">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('admin_total_users', 'Jami Foydalanuvchilar')}</CardDescription>
-            <CardTitle className="text-3xl font-black">{totalUsers}</CardTitle>
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{"Jami Foydalanuvchilar"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-foreground">{totalUsers}</CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-muted-foreground">{t('admin_registered', "Ro'yxatdan o'tganlar")}</span>
+            <span className="text-xs text-muted-foreground">{"Bepul: "} <strong className="text-foreground tabular-nums">{freeUsersCount}</strong></span>
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-500/30 bg-emerald-500/10 backdrop-blur-sm">
+        <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/10 shadow-xs">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-500">{t('admin_terms_agreed_title', "Shartlarga Rozilik")}</CardDescription>
-            <CardTitle className="text-3xl font-black text-emerald-500 flex items-center gap-2">
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">{"Shartlarga Rozilik"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
               {totalUsers}
-              <ShieldCheck className="w-6 h-6 text-emerald-500" />
+              <ShieldCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-emerald-500/90 font-medium">100% Rozi bo'lgan (No Refund)</span>
+            <span className="text-xs text-emerald-700/90 dark:text-emerald-400/90 font-medium">100% Rozi bo'lgan (No Refund)</span>
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-500/20 bg-emerald-500/5 backdrop-blur-sm">
+        <Card className="saas-card-warm rounded-2xl">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-500">{t('admin_pro_users', 'PRO Obunachilar')}</CardDescription>
-            <CardTitle className="text-3xl font-black text-emerald-500">{proUsersCount}</CardTitle>
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#FFD895]">{"PRO Obunachilar"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-[#B45309] dark:text-[#FFB347]">{proUsersCount}</CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-emerald-500/80">{t('admin_pro_limit', 'Max 10 ta bot limiti')}</span>
+            <span className="text-xs text-[#B45309]/85 dark:text-[#FFD895]/80 font-medium">{"Max 10 ta servis • 31 kun"}</span>
           </CardContent>
         </Card>
 
-        <Card className="border-amber-500/20 bg-amber-500/5 backdrop-blur-sm">
+        <Card className="saas-card-violet rounded-2xl">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-amber-500">{t('admin_vip_users', 'VIP Obunachilar')}</CardDescription>
-            <CardTitle className="text-3xl font-black text-amber-500">{vipUsersCount}</CardTitle>
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF]">{"VIP Obunachilar"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-[#5B3CC4] dark:text-[#B79AFF]">{vipUsersCount}</CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-amber-500/80">{t('admin_vip_limit', 'Max 30 ta bot limiti')}</span>
+            <span className="text-xs text-[#5B3CC4]/85 dark:text-[#D9C5FF]/80 font-medium">{"Max 30 ta servis • 31 kun"}</span>
           </CardContent>
         </Card>
 
-        <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+        <Card className="saas-card rounded-2xl border-border col-span-2 md:col-span-1">
           <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{t('admin_total_bots', 'Jami Botlar')}</CardDescription>
-            <CardTitle className="text-3xl font-black text-primary">{bots.length}</CardTitle>
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{"Jami Botlar"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-foreground">{bots.length}</CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-primary/80">{bots.filter(b => b.status === 'running').length} {t('admin_running_bots', 'ta ishlayotgan bot')}</span>
+            <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">{bots.filter(b => b.status === 'running').length} {"ta ishlayotgan bot"}</span>
           </CardContent>
         </Card>
       </div>
 
       {/* Tabs Section */}
       <Tabs defaultValue="users" orientation="horizontal" className="w-full flex flex-col">
-        <TabsList className="mb-6 p-1.5 bg-muted/60 border border-border/60 rounded-xl flex items-center justify-start gap-1.5 h-auto w-full max-w-full overflow-x-auto no-scrollbar scrollbar-none shrink-0 content-start flex-nowrap sm:flex-wrap">
-          <TabsTrigger value="users" className="gap-2 rounded-lg font-semibold text-xs sm:text-sm h-9 px-3 shrink-0">
+        <TabsList className="mb-6 p-1.5 bg-card border border-border rounded-2xl flex items-center justify-start gap-1.5 h-auto w-full max-w-full overflow-x-auto no-scrollbar scrollbar-none shrink-0 content-start flex-nowrap sm:flex-wrap shadow-xs">
+          <TabsTrigger value="users" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#FFB347] data-[state=active]:text-[#1A1523]">
             <UserCheck className="w-4 h-4 shrink-0" />
-            <span>{t('admin_tab_users', 'Foydalanuvchilar va Obunalar')}</span>
-            <span className="opacity-80">({filteredProfiles.length})</span>
+            <span>{"Foydalanuvchilar va Obunalar"}</span>
+            <span className="opacity-80 tabular-nums">({filteredProfiles.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="bots" className="gap-2 rounded-lg font-semibold text-xs sm:text-sm h-9 px-3 shrink-0">
+          <TabsTrigger value="bots" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#FFB347] data-[state=active]:text-[#1A1523]">
             <Bot className="w-4 h-4 shrink-0" />
-            <span>{t('admin_tab_bots', 'Botlar')}</span>
-            <span className="opacity-80">({bots.length})</span>
+            <span>{"Botlar"}</span>
+            <span className="opacity-80 tabular-nums">({bots.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="telegram-ai" className="gap-2 rounded-lg font-semibold text-xs sm:text-sm h-9 px-3 shrink-0">
-            <Radio className="w-4 h-4 text-sky-400 shrink-0" />
-            <span>{t('admin_tab_tg_ai', '24/7 Telegram AI Yordamchi')}</span>
+          <TabsTrigger value="telegram-ai" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#B79AFF] data-[state=active]:text-[#1A1523]">
+            <Radio className="w-4 h-4 shrink-0" />
+            <span>{"24/7 Telegram AI Yordamchi"}</span>
             {tgStatus?.isRunning && (
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="app-api" className="gap-2 rounded-lg font-semibold text-xs sm:text-sm h-9 px-3 shrink-0">
-            <Smartphone className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{t('admin_tab_app_api', 'Ilova API (5s Real-Time)')}</span>
-            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-400 rounded-full border border-emerald-500/30 shrink-0">
+          <TabsTrigger value="app-api" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#B79AFF] data-[state=active]:text-[#1A1523]">
+            <Smartphone className="w-4 h-4 shrink-0" />
+            <span>{"Ilova API (5s Real-Time)"}</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 rounded-md border border-emerald-500/30 shrink-0">
               5s Live
             </span>
           </TabsTrigger>
-          <TabsTrigger value="external-runners" className="gap-2 rounded-lg font-semibold text-xs sm:text-sm h-9 px-3 shrink-0">
-            <Network className="w-4 h-4 text-cyan-400 shrink-0" />
+          <TabsTrigger value="external-runners" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#B79AFF] data-[state=active]:text-[#1A1523]">
+            <Network className="w-4 h-4 shrink-0" />
             <span>Load Balancer & Server Klasteri</span>
-            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-cyan-500/20 text-cyan-400 rounded-full border border-cyan-500/30 shrink-0">
+            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-md border border-[#B79AFF]/35 shrink-0 tabular-nums">
               {runners.filter(r => r.is_active).length || 1} Tugun
             </span>
           </TabsTrigger>
-          <TabsTrigger value="server-monitoring" className="gap-2 rounded-lg font-semibold text-xs sm:text-sm h-9 px-3 shrink-0">
-            <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
+          <TabsTrigger value="server-monitoring" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#FFB347] data-[state=active]:text-[#1A1523]">
+            <Activity className="w-4 h-4 shrink-0" />
             <span>Server Monitoring</span>
-            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-400 rounded-full border border-emerald-500/30 shrink-0">
+            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 rounded-md border border-emerald-500/30 shrink-0">
               CPU/RAM Live
             </span>
           </TabsTrigger>
@@ -1216,49 +1222,49 @@ export const Admin: React.FC = () => {
 
         {/* USERS & SUBSCRIPTIONS TAB */}
         <TabsContent value="users">
-          <Card className="border-border/60 shadow-lg">
-            <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6">
+          <Card className="saas-card rounded-2xl border-border overflow-hidden">
+            <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-border/60">
               <div>
-                <CardTitle className="text-xl font-bold flex items-center gap-2">
-                  <span>{t('admin_user_list_title', "Foydalanuvchilar Ro'yxati")}</span>
-                  <Badge variant="secondary" className="text-xs">{filteredProfiles.length} ta</Badge>
+                <CardTitle className="text-xl font-bold flex items-center gap-2 text-foreground">
+                  <span>{"Foydalanuvchilar Ro'yxati"}</span>
+                  <Badge variant="secondary" className="text-xs rounded-lg tabular-nums">{filteredProfiles.length} ta</Badge>
                 </CardTitle>
                 <CardDescription className="text-sm mt-1">
-                  {t('admin_user_list_desc', 'Har bir foydalanuvchiga Pro yoki VIP obunani osongina bering')}
+                  {"Har bir foydalanuvchiga 31 kunlik Pro yoki VIP obunani osongina bering"}
                 </CardDescription>
               </div>
 
               {/* Search Bar */}
               <div className="relative w-full md:w-80">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder={t('admin_search_placeholder', "Email yoki ID bo'yicha qidiruv...")}
-                  className="pl-9 pr-4 bg-background/80 rounded-xl"
+                  placeholder={"Email yoki ID bo'yicha qidiruv..."}
+                  className="pl-9 pr-4 bg-background rounded-xl"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
             </CardHeader>
 
-            <CardContent className="px-0 sm:px-6 pb-6">
+            <CardContent className="px-0 sm:px-6 pb-6 pt-4">
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="font-bold">{t('admin_th_email', 'Foydalanuvchi Email')}</TableHead>
-                      <TableHead className="font-bold">{t('admin_th_terms', 'Shartlarga Rozilik (No Refund)')}</TableHead>
-                      <TableHead className="font-bold">{t('admin_th_uid', 'User UID')}</TableHead>
-                      <TableHead className="font-bold">{t('admin_th_plan', 'Hozirgi Obuna')}</TableHead>
-                      <TableHead className="font-bold">{t('admin_th_dates', "Berilgan Sana & To'lov Kuni (kun/oy/yil)")}</TableHead>
-                      <TableHead className="font-bold text-center">{t('admin_th_manage', 'Obunani Boshqarish')}</TableHead>
-                      <TableHead className="font-bold text-right">{t('admin_th_notify', 'Ogohlantirish')}</TableHead>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="font-bold text-foreground">{"Foydalanuvchi Email"}</TableHead>
+                      <TableHead className="font-bold text-foreground">{"Shartlarga Rozilik (No Refund)"}</TableHead>
+                      <TableHead className="font-bold text-foreground">{"User UID"}</TableHead>
+                      <TableHead className="font-bold text-foreground">{"Hozirgi Obuna"}</TableHead>
+                      <TableHead className="font-bold text-foreground">{"Berilgan Sana & To'lov Kuni (kun/oy/yil)"}</TableHead>
+                      <TableHead className="font-bold text-center text-foreground">{"Obunani Boshqarish"}</TableHead>
+                      <TableHead className="font-bold text-right text-foreground">{"Ogohlantirish"}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredProfiles.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                          {searchQuery ? t('admin_search_empty', "Qidiruvga mos foydalanuvchi topilmadi") : t('admin_no_users', "Hali foydalanuvchilar yo'q")}
+                          {searchQuery ? "Qidiruvga mos foydalanuvchi topilmadi" : "Hali foydalanuvchilar yo'q"}
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -1283,26 +1289,26 @@ export const Admin: React.FC = () => {
                         const isOnline = Boolean(p.isOnline && lastSeenMs > 0 && (Date.now() - lastSeenMs) < 150000);
 
                         return (
-                          <TableRow key={p.id} className="hover:bg-muted/20 transition-colors">
+                          <TableRow key={p.id} className="hover:bg-muted/35 transition-colors">
                             <TableCell className="font-semibold text-sm">
                               <div className="flex flex-col gap-0.5">
                                 <div className="flex items-center gap-2">
                                   <span className="flex items-center gap-1.5">
                                     <span 
-                                      className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse shadow-xs shadow-emerald-500/50' : 'bg-zinc-600'}`} 
+                                      className={`w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500 animate-pulse shadow-xs shadow-emerald-500/50' : 'bg-muted-foreground/40'}`} 
                                       title={isOnline ? 'Onlayn' : 'Oflayn'}
                                     />
                                     <span className="text-foreground">{p.email || 'Email kiritilmagan'}</span>
                                   </span>
                                   {isSuperAdmin && (
-                                    <Badge className="bg-amber-500/20 text-amber-500 hover:bg-amber-500/30 border-amber-500/30 text-[10px] px-1.5 py-0">
+                                    <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40 text-[10px] px-1.5 py-0 rounded-md">
                                       Admin
                                     </Badge>
                                   )}
                                 </div>
                                 <span className="text-[11px] text-muted-foreground font-normal pl-3.5">
                                   {isOnline ? (
-                                    <span className="text-emerald-400 font-medium">onlayn</span>
+                                    <span className="text-emerald-700 dark:text-emerald-400 font-medium">onlayn</span>
                                   ) : lastSeenMs > 0 ? (
                                     `oxirgi marta: ${new Date(lastSeenMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                                   ) : (
@@ -1316,8 +1322,8 @@ export const Admin: React.FC = () => {
                             <TableCell>
                               <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-1.5">
-                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold px-2 py-0.5 gap-1.5 shadow-xs">
-                                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                  <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[11px] font-semibold px-2 py-0.5 gap-1.5 rounded-lg shadow-xs">
+                                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                                     <span>Rozi bo'lgan (No Refund)</span>
                                   </Badge>
                                 </div>
@@ -1337,28 +1343,28 @@ export const Admin: React.FC = () => {
                                 <span className="max-w-[120px] truncate" title={p.id}>{p.id}</span>
                                 <button
                                   onClick={() => handleCopy(p.id)}
-                                  className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                  className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                                   title="ID dan nusxa olish"
                                 >
-                                  {copiedId === p.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                                  {copiedId === p.id ? <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                                 </button>
                               </div>
                             </TableCell>
 
                             <TableCell>
                               {currentPlan === 'vip' ? (
-                                <Badge className="bg-gradient-to-r from-amber-500 to-yellow-600 text-black font-bold px-3 py-1 gap-1 shadow-sm">
+                                <Badge className="bg-[#B79AFF] text-[#1A1523] font-bold px-3 py-1 gap-1 rounded-lg shadow-xs border-0">
                                   <Crown className="w-3.5 h-3.5" />
-                                  VIP (30 bot)
+                                  VIP (30 servis)
                                 </Badge>
                               ) : currentPlan === 'pro' ? (
-                                <Badge className="bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold px-3 py-1 gap-1 shadow-sm">
+                                <Badge className="bg-[#FFB347] text-[#1A1523] font-bold px-3 py-1 gap-1 rounded-lg shadow-xs border-0">
                                   <Zap className="w-3.5 h-3.5" />
-                                  PRO (10 bot)
+                                  PRO (10 servis)
                                 </Badge>
                               ) : (
-                                <Badge variant="secondary" className="px-3 py-1 text-muted-foreground font-medium">
-                                  Bepul (2 bot)
+                                <Badge variant="secondary" className="px-3 py-1 text-muted-foreground font-medium rounded-lg">
+                                  Bepul (2 servis)
                                 </Badge>
                               )}
                             </TableCell>
@@ -1367,16 +1373,16 @@ export const Admin: React.FC = () => {
                             <TableCell>
                               <div className="flex flex-col text-xs gap-1">
                                 <div className="flex items-center gap-1.5 text-muted-foreground">
-                                  <Calendar className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+                                  <Calendar className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0" />
                                   <span>Berilgan: </span>
-                                  <span className="font-semibold text-foreground">
+                                  <span className="font-semibold text-foreground tabular-nums">
                                     {(subInfo as any).assignedDateFormatted || ((subInfo as any).assignedAt ? new Date((subInfo as any).assignedAt).toLocaleDateString('uz-UZ') : '-')}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5 text-muted-foreground">
-                                  <BellRing className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                  <BellRing className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895] shrink-0" />
                                   <span>To'lov kuni: </span>
-                                  <span className="font-semibold text-amber-500">
+                                  <span className="font-semibold text-[#B45309] dark:text-[#FFD895] tabular-nums">
                                     {(subInfo as any).dueDateFormatted || ((subInfo as any).dueDateISO ? new Date((subInfo as any).dueDateISO).toLocaleDateString('uz-UZ') : '-')}
                                   </span>
                                 </div>
@@ -1404,8 +1410,8 @@ export const Admin: React.FC = () => {
                                   onClick={() => handleUpdateSubscription(p.id, 'pro')}
                                   className={`h-8 text-xs font-bold rounded-lg px-2.5 gap-1 ${
                                     currentPlan === 'pro' 
-                                      ? 'bg-emerald-600 hover:bg-emerald-500 text-white' 
-                                      : 'border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10'
+                                      ? 'bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] border-[#FFB347]' 
+                                      : 'border-[#FFB347]/45 text-[#B45309] dark:text-[#FFD895] hover:bg-[#FFB347]/15'
                                   }`}
                                 >
                                   <Zap className="w-3 h-3" />
@@ -1419,8 +1425,8 @@ export const Admin: React.FC = () => {
                                   onClick={() => handleUpdateSubscription(p.id, 'vip')}
                                   className={`h-8 text-xs font-bold rounded-lg px-2.5 gap-1 ${
                                     currentPlan === 'vip' 
-                                      ? 'bg-amber-500 hover:bg-amber-400 text-black' 
-                                      : 'border-amber-500/40 text-amber-500 hover:bg-amber-500/10'
+                                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] border-[#B79AFF]' 
+                                      : 'border-[#B79AFF]/45 text-[#5B3CC4] dark:text-[#D9C5FF] hover:bg-[#B79AFF]/15'
                                   }`}
                                 >
                                   <Crown className="w-3 h-3" />
@@ -1436,13 +1442,13 @@ export const Admin: React.FC = () => {
                                 variant="outline"
                                 disabled={isSendingNotify}
                                 onClick={() => handleSendDueNotification(p.id, p.email || '', currentPlan)}
-                                className="h-8 text-xs font-semibold rounded-xl px-3 border-red-500/40 text-red-500 hover:bg-red-500/10 gap-1.5 shadow-sm transition-all"
+                                className="h-8 text-xs font-semibold rounded-xl px-3 border-destructive/40 text-destructive hover:bg-destructive/10 gap-1.5 shadow-xs transition-all"
                                 title="To'lov kuni keldi deb xabar va ogohlantirish yuborish"
                               >
                                 {isSendingNotify ? (
                                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                                 ) : (
-                                  <BellRing className="w-3.5 h-3.5 text-red-500" />
+                                  <BellRing className="w-3.5 h-3.5 text-destructive" />
                                 )}
                                 To'lov Kuni
                               </Button>
@@ -1460,21 +1466,21 @@ export const Admin: React.FC = () => {
 
         {/* BOTS TAB */}
         <TabsContent value="bots">
-          <Card className="border-border/60 shadow-lg">
-            <CardHeader>
-              <CardTitle className="text-xl font-bold">Barcha Yaratilgan Botlar</CardTitle>
+          <Card className="saas-card rounded-2xl border-border overflow-hidden">
+            <CardHeader className="border-b border-border/60 pb-5">
+              <CardTitle className="text-xl font-bold text-foreground">Barcha Yaratilgan Botlar</CardTitle>
               <CardDescription>Platformadagi barcha foydalanuvchilar botlari holati</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-4">
               <Table>
                 <TableHeader>
-                  <TableRow className="bg-muted/30">
-                    <TableHead className="font-bold">Bot Nomi</TableHead>
-                    <TableHead className="font-bold">Bot ID</TableHead>
-                    <TableHead className="font-bold">Ega (User ID)</TableHead>
-                    <TableHead className="font-bold">Tili</TableHead>
-                    <TableHead className="font-bold">Holati</TableHead>
-                    <TableHead className="font-bold text-right">Amallar</TableHead>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="font-bold text-foreground">Bot Nomi</TableHead>
+                    <TableHead className="font-bold text-foreground">Bot ID</TableHead>
+                    <TableHead className="font-bold text-foreground">Ega (User ID)</TableHead>
+                    <TableHead className="font-bold text-foreground">Tili</TableHead>
+                    <TableHead className="font-bold text-foreground">Holati</TableHead>
+                    <TableHead className="font-bold text-right text-foreground">Amallar</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1491,12 +1497,12 @@ export const Admin: React.FC = () => {
                       const ownerEmail = (b as any).userEmail || (b as any).ownerEmail || userLookupMap[ownerId] || '';
 
                       return (
-                        <TableRow key={b.id} className="hover:bg-muted/20">
-                          <TableCell className="font-semibold text-sm">
+                        <TableRow key={b.id} className="hover:bg-muted/35">
+                          <TableCell className="font-semibold text-sm text-foreground">
                             {botName ? (
                               <span>{botName}</span>
                             ) : (
-                              <span className="text-amber-500 italic text-xs font-normal bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/20">
+                              <span className="text-[#B45309] dark:text-[#FFD895] italic text-xs font-normal bg-[#FFB347]/15 px-2 py-0.5 rounded-md border border-[#FFB347]/30">
                                 Nom berilmagan
                               </span>
                             )}
@@ -1506,7 +1512,7 @@ export const Admin: React.FC = () => {
                               <span className="max-w-[120px] truncate" title={b.id}>{b.id}</span>
                               <button
                                 onClick={() => handleCopy(b.id)}
-                                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                className="p-1 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                                 title="Bot ID dan nusxa olish"
                               >
                                 <Copy className="w-3 h-3" />
@@ -1518,7 +1524,7 @@ export const Admin: React.FC = () => {
                               {ownerEmail ? (
                                 <span className="font-semibold text-foreground text-xs">{ownerEmail}</span>
                               ) : (
-                                <span className="text-amber-500 text-xs italic">Email topilmadi</span>
+                                <span className="text-[#B45309] dark:text-[#FFD895] text-xs italic">Email topilmadi</span>
                               )}
                               <div className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
                                 <span className="max-w-[120px] truncate" title={ownerId}>{ownerId || 'ID yo\'q'}</span>
@@ -1534,23 +1540,23 @@ export const Admin: React.FC = () => {
                               </div>
                             </div>
                           </TableCell>
-                          <TableCell className="text-xs uppercase font-medium">{b.language || 'Node.js'}</TableCell>
+                          <TableCell className="text-xs uppercase font-semibold text-foreground">{b.language || 'Node.js'}</TableCell>
                           <TableCell>
                             {b.status === 'running' ? (
-                              <Badge className="bg-emerald-500/10 text-emerald-500 border-emerald-500/20 font-medium">
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 font-semibold rounded-lg">
                                 Ishlamoqda
                               </Badge>
                             ) : b.status === 'error' ? (
-                              <Badge variant="destructive">Xatolik</Badge>
+                              <Badge variant="destructive" className="rounded-lg">Xatolik</Badge>
                             ) : (
-                              <Badge variant="secondary">To'xtatilgan</Badge>
+                              <Badge variant="secondary" className="rounded-lg">To'xtatilgan</Badge>
                             )}
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
                               variant="destructive"
                               size="sm"
-                              className="h-8 gap-1.5 font-semibold text-xs"
+                              className="h-8 gap-1.5 font-semibold text-xs rounded-lg"
                               disabled={deletingBotId === b.id}
                               onClick={() => openDeleteModal(b.id, botName)}
                             >
@@ -1573,23 +1579,23 @@ export const Admin: React.FC = () => {
           <div className="space-y-6">
             {/* Status & Quick Stats */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+              <Card className="saas-card rounded-2xl border-border">
                 <CardHeader className="pb-2">
-                  <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bot Holati</CardDescription>
-                  <CardTitle className="text-2xl font-bold flex items-center gap-2">
+                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Bot Holati</CardDescription>
+                  <CardTitle className="text-xl font-bold flex items-center gap-2">
                     {tgStatus?.isRunning ? (
                       <>
-                        <span className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <span className="text-emerald-500">24/7 Ishlamoqda</span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span className="text-emerald-700 dark:text-emerald-400">24/7 Ishlamoqda</span>
                       </>
                     ) : tgStatus?.hasToken ? (
                       <>
-                        <span className="w-3 h-3 rounded-full bg-amber-500"></span>
-                        <span className="text-amber-500">Ulanmoqda...</span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#FFB347]"></span>
+                        <span className="text-[#B45309] dark:text-[#FFD895]">Ulanmoqda...</span>
                       </>
                     ) : (
                       <>
-                        <span className="w-3 h-3 rounded-full bg-muted-foreground"></span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-muted-foreground"></span>
                         <span className="text-muted-foreground text-lg">Token kiritilmagan</span>
                       </>
                     )}
@@ -1602,61 +1608,61 @@ export const Admin: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="border-sky-500/20 bg-sky-500/5 backdrop-blur-sm">
+              <Card className="saas-card-violet rounded-2xl">
                 <CardHeader className="pb-2">
-                  <CardDescription className="text-xs font-semibold uppercase tracking-wider text-sky-400">Murojaat Qilganlar</CardDescription>
-                  <CardTitle className="text-3xl font-black text-sky-400">
+                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF]">Murojaat Qilganlar</CardDescription>
+                  <CardTitle className="text-3xl font-extrabold tabular-nums text-[#5B3CC4] dark:text-[#B79AFF]">
                     {tgStatus?.stats?.totalUsers || 0}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <span className="text-xs text-sky-400/80">Telegram foydalanuvchilari</span>
+                  <span className="text-xs text-[#5B3CC4]/85 dark:text-[#D9C5FF]/80 font-medium">Telegram foydalanuvchilari</span>
                 </CardContent>
               </Card>
 
-              <Card className="border-emerald-500/20 bg-emerald-500/5 backdrop-blur-sm">
+              <Card className="rounded-2xl border-emerald-500/30 bg-emerald-500/10 shadow-xs">
                 <CardHeader className="pb-2">
-                  <CardDescription className="text-xs font-semibold uppercase tracking-wider text-emerald-400">Jami Savol-Javoblar</CardDescription>
-                  <CardTitle className="text-3xl font-black text-emerald-400">
+                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Jami Savol-Javoblar</CardDescription>
+                  <CardTitle className="text-3xl font-extrabold tabular-nums text-emerald-700 dark:text-emerald-400">
                     {tgStatus?.stats?.totalQueries || 0}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <span className="text-xs text-emerald-400/80">Bugun: {tgStatus?.stats?.todayQueries || 0} ta so'rov</span>
+                  <span className="text-xs text-emerald-700/85 dark:text-emerald-400/85 font-medium tabular-nums">Bugun: {tgStatus?.stats?.todayQueries || 0} ta so'rov</span>
                 </CardContent>
               </Card>
 
-              <Card className="border-amber-500/30 bg-amber-500/5 backdrop-blur-sm">
+              <Card className="saas-card-warm rounded-2xl">
                 <CardHeader className="pb-2">
-                  <CardDescription className="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#FFD895] flex items-center gap-1.5">
                     <span>⭐️ Stars To'lovlari</span>
                   </CardDescription>
-                  <CardTitle className="text-3xl font-black text-amber-400 flex items-baseline gap-1.5">
+                  <CardTitle className="text-3xl font-extrabold tabular-nums text-[#B45309] dark:text-[#FFB347] flex items-baseline gap-1.5">
                     <span>{tgStatus?.stats?.totalStars || 0}</span>
-                    <span className="text-xs font-semibold text-amber-300">XTR</span>
+                    <span className="text-xs font-bold text-[#B45309]/80 dark:text-[#FFD895]">XTR</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <span className="text-xs text-amber-400/80">Muvaffaqiyatli: {tgStatus?.stats?.totalStarsCount || 0} ta xarid</span>
+                  <span className="text-xs text-[#B45309]/85 dark:text-[#FFD895]/85 font-medium tabular-nums">Muvaffaqiyatli: {tgStatus?.stats?.totalStarsCount || 0} ta xarid</span>
                 </CardContent>
               </Card>
             </div>
 
             {/* TELEGRAM ACCOUNT & BUSINESS CONNECTION CARD */}
-            <Card className="border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-card/80 to-indigo-500/10 shadow-xl overflow-hidden relative">
+            <Card className="saas-card-violet rounded-2xl overflow-hidden relative">
               <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-                <Smartphone className="w-36 h-36 text-sky-400" />
+                <Smartphone className="w-36 h-36 text-[#5B3CC4] dark:text-[#B79AFF]" />
               </div>
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-sky-500/20 border border-sky-500/30 flex items-center justify-center text-sky-400">
+                    <div className="w-10 h-10 rounded-xl bg-[#B79AFF]/25 border border-[#B79AFF]/45 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
                       <Smartphone className="w-5 h-5" />
                     </div>
                     <div>
-                      <CardTitle className="text-xl font-bold flex items-center gap-2">
+                      <CardTitle className="text-xl font-bold flex items-center gap-2 flex-wrap text-foreground">
                         <span>Telegram Akkauntga Ulanish</span>
-                        <Badge variant="outline" className="bg-sky-500/10 text-sky-400 border-sky-500/30 text-[11px] font-semibold">
+                        <Badge variant="outline" className="bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-[11px] font-semibold rounded-lg">
                           Telegram Biznes & Chatbot
                         </Badge>
                       </CardTitle>
@@ -1667,8 +1673,8 @@ export const Admin: React.FC = () => {
                   </div>
 
                   {tgStatus?.botInfo?.username && (
-                    <Badge variant="secondary" className="px-3 py-1 text-xs font-mono font-bold bg-background/80 border border-border flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-sky-400" />
+                    <Badge variant="secondary" className="px-3 py-1 text-xs font-mono font-bold bg-card border border-border flex items-center gap-1.5 rounded-lg">
+                      <Bot className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                       @{tgStatus.botInfo.username}
                     </Badge>
                   )}
@@ -1679,21 +1685,21 @@ export const Admin: React.FC = () => {
                 {/* Business permission status check */}
                 {tgStatus?.botInfo ? (
                   tgStatus.botInfo.canConnectToBusiness ? (
-                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-start gap-2.5">
+                    <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-xs flex items-start gap-2.5">
                       <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
                       <div>
                         <p className="font-semibold">Telegram Biznes ruxsati faollashtirilgan!</p>
-                        <p className="text-emerald-400/80 mt-0.5">
+                        <p className="text-emerald-700/85 dark:text-emerald-400/85 mt-0.5">
                           Botingiz Telegram Biznes xabarlarini qabul qilishga tayyor. Quyidagi tugma orqali uni o'z akkauntingizga ulang.
                         </p>
                       </div>
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs space-y-2">
+                    <div className="p-3.5 rounded-xl bg-[#FFB347]/15 border border-[#FFB347]/35 text-xs space-y-2">
                       <div className="flex items-start gap-2.5">
-                        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-400" />
+                        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-[#B45309] dark:text-[#FFD895]" />
                         <div>
-                          <p className="font-semibold text-amber-400">Telegram Biznes ruxsatini 1 marta yoqish kerak</p>
+                          <p className="font-semibold text-[#B45309] dark:text-[#FFD895]">Telegram Biznes ruxsatini 1 marta yoqish kerak</p>
                           <p className="text-muted-foreground mt-0.5 leading-relaxed">
                             Telegramda <i>"Bu bot hali Telegram Biznesni dastaklamaydi"</i> xatosi chiqmasligi uchun BotFather'da biznes funksiyasini yoqish talab qilinadi:
                           </p>
@@ -1718,11 +1724,11 @@ export const Admin: React.FC = () => {
                   >
                     <Button
                       type="button"
-                      className="gap-2 font-bold bg-sky-500 hover:bg-sky-600 text-white rounded-xl shadow-lg shadow-sky-500/25 px-5"
+                      className="gap-2 font-bold bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] rounded-xl shadow-sm px-5"
                     >
                       <Link2 className="w-4 h-4" />
                       Botni Akkauntimga Ulash
-                      <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-70" />
+                      <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-75" />
                     </Button>
                   </a>
 
@@ -1735,7 +1741,7 @@ export const Admin: React.FC = () => {
                     <Button
                       type="button"
                       variant="outline"
-                      className="gap-2 font-semibold rounded-xl border-sky-500/30 hover:bg-sky-500/10 text-sky-400"
+                      className="gap-2 font-semibold rounded-xl border-[#B79AFF]/45 hover:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]"
                     >
                       <MessageCircle className="w-4 h-4" />
                       Bot bilan Suhbatlashish
@@ -1767,7 +1773,7 @@ export const Admin: React.FC = () => {
                         toast.success(`@${tgStatus.botInfo.username} nusxalandi!`);
                       }
                     }}
-                    className="gap-1.5 text-xs rounded-xl ml-auto"
+                    className="gap-1.5 text-xs rounded-xl sm:ml-auto"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     Username Nusxalash
@@ -1777,10 +1783,10 @@ export const Admin: React.FC = () => {
             </Card>
 
             {/* Configuration Form Card */}
-            <Card className="border-border/60 shadow-lg">
+            <Card className="saas-card rounded-2xl border-border">
               <CardHeader>
-                <CardTitle className="text-xl font-bold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-amber-500" />
+                <CardTitle className="text-xl font-bold flex items-center gap-2 text-foreground">
+                  <Sparkles className="w-5 h-5 text-[#B45309] dark:text-[#FFD895]" />
                   <span>Telegram AI Yordamchini Sozlash</span>
                 </CardTitle>
                 <CardDescription className="text-sm mt-1">
@@ -1801,7 +1807,7 @@ export const Admin: React.FC = () => {
                           placeholder={tgStatus?.hasToken ? "Yangi token kiritish (o'zgartirish uchun)" : "Masalan: 7891234567:AAHxyz..."}
                           value={tgToken}
                           onChange={(e) => setTgToken(e.target.value)}
-                          className="pr-10 rounded-xl bg-background/80"
+                          className="pr-10 rounded-xl bg-background"
                         />
                         <button
                           type="button"
@@ -1812,7 +1818,7 @@ export const Admin: React.FC = () => {
                         </button>
                       </div>
                       {tgStatus?.hasToken && (
-                        <p className="text-xs text-emerald-500 flex items-center gap-1 mt-1">
+                        <p className="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1 mt-1">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Token o'rnatilgan: {tgStatus.tokenMasked}
                         </p>
                       )}
@@ -1828,7 +1834,7 @@ export const Admin: React.FC = () => {
                         placeholder="Masalan: 508129341 (@userinfobot orqali oling)"
                         value={tgAdminId}
                         onChange={(e) => setTgAdminId(e.target.value)}
-                        className="rounded-xl bg-background/80"
+                        className="rounded-xl bg-background"
                       />
                       <p className="text-xs text-muted-foreground mt-1">
                         Ushbu ID egasi Telegramda botga <code>/admin</code> deb yozsa, platforma statistikasini ko'ra oladi.
@@ -1836,16 +1842,16 @@ export const Admin: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-border/40">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-border/60">
                     <div className="flex items-center gap-3">
                       <input
                         type="checkbox"
                         id="tg-enabled-toggle"
                         checked={tgEnabled}
                         onChange={(e) => setTgEnabled(e.target.checked)}
-                        className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer"
+                        className="w-4 h-4 rounded border-border accent-[#FFB347] cursor-pointer"
                       />
-                      <label htmlFor="tg-enabled-toggle" className="text-sm font-medium cursor-pointer">
+                      <label htmlFor="tg-enabled-toggle" className="text-sm font-medium cursor-pointer text-foreground">
                         AI Yordamchi botni fonda 24/7 faol ushlab turish
                       </label>
                     </div>
@@ -1864,7 +1870,7 @@ export const Admin: React.FC = () => {
                       <Button
                         type="submit"
                         disabled={savingTg}
-                        className="rounded-xl gap-2 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground text-sm"
+                        className="rounded-xl gap-2 font-bold bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-sm"
                       >
                         <Save className="w-4 h-4" />
                         {savingTg ? "Saqlanmoqda..." : "Saqlash va Ishga Tushirish"}
@@ -1876,18 +1882,18 @@ export const Admin: React.FC = () => {
             </Card>
 
             {/* Live Logs / Recent Dialogs Card */}
-            <Card className="border-border/60 shadow-lg">
+            <Card className="saas-card rounded-2xl border-border">
               <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <div>
-                  <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Activity className="w-5 h-5 text-sky-400" />
+                  <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
+                    <Activity className="w-5 h-5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                     <span>So'nggi Murojaatlar va AI Javoblari Tarixi</span>
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
                     Foydalanuvchilarning Telegram orqali yozgan so'nggi savollari va Botly AI javoblari
                   </CardDescription>
                 </div>
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline" className="text-xs rounded-lg tabular-nums">
                   {tgStatus?.recentLogs?.length || 0} ta yozuv
                 </Badge>
               </CardHeader>
@@ -1901,10 +1907,10 @@ export const Admin: React.FC = () => {
                     {tgStatus.recentLogs.map((log: any) => (
                       <div
                         key={log.id}
-                        className={`p-3 rounded-xl border text-sm ${
+                        className={`p-3.5 rounded-xl border text-sm ${
                           log.role === 'user'
-                            ? 'bg-sky-500/5 border-sky-500/20 text-foreground'
-                            : 'bg-muted/40 border-border/60 text-muted-foreground'
+                            ? 'bg-[#B79AFF]/10 border-[#B79AFF]/30 text-foreground'
+                            : 'bg-muted/50 border-border text-foreground/90'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -1912,13 +1918,15 @@ export const Admin: React.FC = () => {
                             <Badge
                               variant="outline"
                               className={`text-[10px] px-2 py-0.5 rounded-md uppercase font-bold ${
-                                log.role === 'user' ? 'text-sky-400 border-sky-400/30' : 'text-emerald-400 border-emerald-400/30'
+                                log.role === 'user'
+                                  ? 'text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40'
+                                  : 'text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
                               }`}
                             >
                               {log.role === 'user' ? `Foydalanuvchi (@${log.username || log.chat_id})` : 'Botly AI Xodimi'}
                             </Badge>
                           </div>
-                          <span className="text-[11px] text-muted-foreground font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono tabular-nums">
                             {formatDateTime(log.created_at)}
                           </span>
                         </div>
@@ -1933,19 +1941,19 @@ export const Admin: React.FC = () => {
             </Card>
 
             {/* Telegram Stars Payments History Card */}
-            <Card className="border-amber-500/30 shadow-lg bg-gradient-to-b from-amber-500/5 via-card to-card">
+            <Card className="saas-card-warm rounded-2xl overflow-hidden">
               <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 gap-2">
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
                     <span className="text-xl">⭐️</span>
-                    <span className="text-amber-300">Telegram Stars (XTR) To'lovlari Tarixi</span>
+                    <span className="text-[#B45309] dark:text-[#FFD895]">Telegram Stars (XTR) To'lovlari Tarixi</span>
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
                     Foydalanuvchilar tomonidan rasmiy Telegram bot orqali Stars bilan sotib olingan PRO va VIP obunalar
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-xs border-amber-500/40 text-amber-300 bg-amber-500/10">
+                  <Badge variant="outline" className="text-xs border-[#FFB347]/45 text-[#B45309] dark:text-[#FFD895] bg-[#FFB347]/15 rounded-lg tabular-nums">
                     Jami: {tgStatus?.stats?.totalStars || 0} Stars
                   </Badge>
                   <Button
@@ -1953,7 +1961,7 @@ export const Admin: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={fetchTgStatus}
-                    className="h-8 text-xs gap-1.5 rounded-lg border-amber-500/30 hover:bg-amber-500/10 text-amber-200"
+                    className="h-8 text-xs gap-1.5 rounded-lg border-[#FFB347]/40 hover:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Yangilash
@@ -1963,7 +1971,7 @@ export const Admin: React.FC = () => {
               <CardContent>
                 {(!tgStatus?.recentStarsPayments || tgStatus.recentStarsPayments.length === 0) ? (
                   <div className="text-center py-10 text-muted-foreground text-sm flex flex-col items-center gap-2">
-                    <div className="w-12 h-12 rounded-full bg-amber-500/10 flex items-center justify-center text-xl text-amber-400">
+                    <div className="w-12 h-12 rounded-2xl bg-[#FFB347]/15 border border-[#FFB347]/30 flex items-center justify-center text-xl">
                       ⭐️
                     </div>
                     <span>Hozircha Telegram Stars orqali to'lovlar amalga oshirilmagan.</span>
@@ -1972,31 +1980,31 @@ export const Admin: React.FC = () => {
                     </span>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-border/40">
+                  <div className="overflow-x-auto rounded-xl border border-border bg-card">
                     <Table>
                       <TableHeader>
-                        <TableRow className="bg-muted/30">
-                          <TableHead className="font-bold text-xs">Vaqti</TableHead>
-                          <TableHead className="font-bold text-xs">Foydalanuvchi</TableHead>
-                          <TableHead className="font-bold text-xs">Telegram ID</TableHead>
-                          <TableHead className="font-bold text-xs">Tarif</TableHead>
-                          <TableHead className="font-bold text-xs">Stars (XTR)</TableHead>
-                          <TableHead className="font-bold text-xs">Holati</TableHead>
-                          <TableHead className="font-bold text-xs">Bog'langan Akkaunt</TableHead>
-                          <TableHead className="font-bold text-xs font-mono">Charge ID</TableHead>
+                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                          <TableHead className="font-bold text-xs text-foreground">Vaqti</TableHead>
+                          <TableHead className="font-bold text-xs text-foreground">Foydalanuvchi</TableHead>
+                          <TableHead className="font-bold text-xs text-foreground">Telegram ID</TableHead>
+                          <TableHead className="font-bold text-xs text-foreground">Tarif</TableHead>
+                          <TableHead className="font-bold text-xs text-foreground">Stars (XTR)</TableHead>
+                          <TableHead className="font-bold text-xs text-foreground">Holati</TableHead>
+                          <TableHead className="font-bold text-xs text-foreground">Bog'langan Akkaunt</TableHead>
+                          <TableHead className="font-bold text-xs font-mono text-foreground">Charge ID</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {tgStatus.recentStarsPayments.map((pay: any) => (
-                          <TableRow key={pay.id} className="hover:bg-amber-500/5">
-                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          <TableRow key={pay.id} className="hover:bg-[#FFB347]/10">
+                            <TableCell className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
                               {formatDateTime(pay.created_at)}
                             </TableCell>
-                            <TableCell className="text-xs font-medium">
+                            <TableCell className="text-xs font-medium text-foreground">
                               <div className="flex flex-col">
                                 <span>{pay.telegram_first_name || 'Noma\'lum'}</span>
                                 {pay.telegram_username && (
-                                  <span className="text-[11px] text-sky-400">@{pay.telegram_username}</span>
+                                  <span className="text-[11px] text-[#5B3CC4] dark:text-[#D9C5FF]">@{pay.telegram_username}</span>
                                 )}
                               </div>
                             </TableCell>
@@ -2006,20 +2014,20 @@ export const Admin: React.FC = () => {
                             <TableCell className="text-xs">
                               <Badge 
                                 variant="outline"
-                                className={`uppercase font-bold text-[10px] px-2 py-0.5 ${
+                                className={`uppercase font-bold text-[10px] px-2 py-0.5 rounded-md ${
                                   pay.plan_id === 'vip' 
-                                    ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' 
-                                    : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30'
+                                    ? 'bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40' 
+                                    : 'bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40'
                                 }`}
                               >
                                 {pay.plan_id}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-xs font-bold text-amber-300 whitespace-nowrap">
+                            <TableCell className="text-xs font-bold text-[#B45309] dark:text-[#FFD895] whitespace-nowrap tabular-nums">
                               ⭐️ {pay.stars_amount} XTR
                             </TableCell>
                             <TableCell className="text-xs">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
                                 <Check className="w-3 h-3" /> {pay.status || 'completed'}
                               </span>
                             </TableCell>
@@ -2047,10 +2055,10 @@ export const Admin: React.FC = () => {
         {/* MOBILE APP API & 5-SECOND REAL-TIME SYNC TAB */}
         <TabsContent value="app-api" className="space-y-6">
           {/* Real-time Status Banner */}
-          <div className="bg-gradient-to-r from-emerald-500/15 via-sky-500/10 to-purple-500/15 border border-emerald-500/30 rounded-2xl p-5 shadow-lg backdrop-blur-sm">
+          <div className="saas-card-violet rounded-2xl p-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex items-start sm:items-center gap-3.5">
-                <div className="p-3 bg-emerald-500/20 text-emerald-400 rounded-xl border border-emerald-500/40 relative">
+                <div className="p-3 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 rounded-xl border border-emerald-500/35 relative">
                   <Smartphone className="w-6 h-6" />
                   {isLivePolling && (
                     <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full animate-ping"></span>
@@ -2059,32 +2067,34 @@ export const Admin: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-lg font-bold text-foreground">
-                      {t('admin_app_api_title', 'Mobil Ilova va Tashqi Tizimlar uchun Real-Time API')}
+                      {"Mobil Ilova va Tashqi Tizimlar uchun Real-Time API"}
                     </h2>
-                    <Badge variant="outline" className={`text-xs px-2 py-0.5 rounded-full font-bold uppercase ${
-                      isLivePolling ? 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10' : 'text-amber-400 border-amber-500/40 bg-amber-500/10'
+                    <Badge variant="outline" className={`text-xs px-2.5 py-0.5 rounded-lg font-bold uppercase ${
+                      isLivePolling
+                        ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/15'
+                        : 'text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/45 bg-[#FFB347]/15'
                     }`}>
                       {isLivePolling ? '5s Avto-Sinxronizatsiya Faol' : 'Pauzada'}
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {t('admin_app_api_desc', "Android va boshqa ilovalarga har 5 soniyada botlar holati, server parametrlari va yangi loglarni uzatuvchi yuqori tezlikdagi API.")}
+                    {"Android va boshqa ilovalarga har 5 soniyada botlar holati, server parametrlari va yangi loglarni uzatuvchi yuqori tezlikdagi API."}
                   </p>
                 </div>
               </div>
 
               {/* Poller Controls & Stats */}
-              <div className="flex items-center flex-wrap gap-2.5 bg-background/60 p-2 rounded-xl border border-border/60">
-                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/40 rounded-lg text-xs font-mono">
-                  <Clock className="w-3.5 h-3.5 text-primary" />
+              <div className="flex items-center flex-wrap gap-2.5 bg-card p-2 rounded-xl border border-border">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/60 rounded-lg text-xs font-mono">
+                  <Clock className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                   <span>Keyingi so'rov:</span>
-                  <span className="font-bold text-emerald-400 min-w-[20px] text-center">{isLivePolling ? `${pollCountdown}s` : '—'}</span>
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400 min-w-[20px] text-center tabular-nums">{isLivePolling ? `${pollCountdown}s` : '—'}</span>
                 </div>
 
                 {pollLatency !== null && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/40 rounded-lg text-xs font-mono">
-                    <Zap className="w-3.5 h-3.5 text-amber-400" />
-                    <span className="text-amber-400 font-bold">{pollLatency} ms</span>
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/60 rounded-lg text-xs font-mono">
+                    <Zap className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                    <span className="text-[#B45309] dark:text-[#FFD895] font-bold tabular-nums">{pollLatency} ms</span>
                   </div>
                 )}
 
@@ -2095,7 +2105,7 @@ export const Admin: React.FC = () => {
                   disabled={isSyncingLive}
                   className="h-8 gap-1.5 text-xs font-semibold rounded-lg"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLive ? 'animate-spin text-primary' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLive ? 'animate-spin text-[#B45309] dark:text-[#FFD895]' : ''}`} />
                   {isSyncingLive ? "Yangilanmoqda..." : "Hozir yangilash"}
                 </Button>
 
@@ -2113,85 +2123,85 @@ export const Admin: React.FC = () => {
 
           {/* Live Metrics Grid */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+            <Card className="saas-card rounded-2xl border-border">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Activity className="w-3.5 h-3.5 text-emerald-400" />
+                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   Server Holati
                 </CardDescription>
-                <CardTitle className="text-2xl font-black text-emerald-400">
+                <CardTitle className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">
                   {liveSyncData?.server?.status === 'online' ? 'Online 24/7' : 'Faol'}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-0.5">
-                <div>Uptime: <span className="text-foreground font-mono font-medium">{liveSyncData?.server?.uptimeFormatted || 'Yuklanmoqda...'}</span></div>
-                <div>RAM: <span className="text-foreground font-mono font-medium">{liveSyncData?.server?.memory?.rssMb ? `${liveSyncData.server.memory.rssMb} MB` : '180 MB'}</span></div>
+                <div>Uptime: <span className="text-foreground font-mono font-medium tabular-nums">{liveSyncData?.server?.uptimeFormatted || 'Yuklanmoqda...'}</span></div>
+                <div>RAM: <span className="text-foreground font-mono font-medium tabular-nums">{liveSyncData?.server?.memory?.rssMb ? `${liveSyncData.server.memory.rssMb} MB` : '180 MB'}</span></div>
               </CardContent>
             </Card>
 
-            <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+            <Card className="saas-card-warm rounded-2xl">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Bot className="w-3.5 h-3.5 text-primary" />
+                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#FFD895] flex items-center gap-1.5">
+                  <Bot className="w-3.5 h-3.5" />
                   Botlar Sinxroni
                 </CardDescription>
-                <CardTitle className="text-2xl font-black text-primary">
+                <CardTitle className="text-2xl font-extrabold text-[#B45309] dark:text-[#FFB347] tabular-nums">
                   {liveSyncData?.stats?.totalBots ?? bots.length} ta
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-0.5">
-                <div className="text-emerald-400 font-medium">● {liveSyncData?.stats?.runningBots ?? bots.filter(b => b.status === 'running').length} ta ishlayapti</div>
-                <div className="text-muted-foreground">○ {liveSyncData?.stats?.stoppedBots ?? bots.filter(b => b.status !== 'running').length} ta to'xtatilgan</div>
+                <div className="text-emerald-700 dark:text-emerald-400 font-medium tabular-nums">● {liveSyncData?.stats?.runningBots ?? bots.filter(b => b.status === 'running').length} ta ishlayapti</div>
+                <div className="text-muted-foreground tabular-nums">○ {liveSyncData?.stats?.stoppedBots ?? bots.filter(b => b.status !== 'running').length} ta to'xtatilgan</div>
               </CardContent>
             </Card>
 
-            <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+            <Card className="saas-card-violet rounded-2xl">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <UserCheck className="w-3.5 h-3.5 text-sky-400" />
+                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5" />
                   Foydalanuvchilar
                 </CardDescription>
-                <CardTitle className="text-2xl font-black text-sky-400">
+                <CardTitle className="text-2xl font-extrabold text-[#5B3CC4] dark:text-[#B79AFF] tabular-nums">
                   {liveSyncData?.stats?.totalUsers ?? filteredProfiles.length}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-0.5">
-                <div>PRO: <span className="text-foreground font-bold">{liveSyncData?.stats?.proUsers ?? proUsersCount}</span> | VIP: <span className="text-amber-400 font-bold">{liveSyncData?.stats?.vipUsers ?? vipUsersCount}</span></div>
+                <div className="tabular-nums">PRO: <span className="text-foreground font-bold">{liveSyncData?.stats?.proUsers ?? proUsersCount}</span> | VIP: <span className="text-[#B45309] dark:text-[#FFD895] font-bold">{liveSyncData?.stats?.vipUsers ?? vipUsersCount}</span></div>
                 <div className="text-muted-foreground">Tizim: 100% Barqaror</div>
               </CardContent>
             </Card>
 
-            <Card className="border-border/60 bg-card/60 backdrop-blur-sm">
+            <Card className="saas-card rounded-2xl border-border">
               <CardHeader className="pb-2">
-                <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Wifi className="w-3.5 h-3.5 text-purple-400" />
+                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Wifi className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                   Sinxron So'rovlar
                 </CardDescription>
-                <CardTitle className="text-2xl font-black text-purple-400">
+                <CardTitle className="text-2xl font-extrabold text-foreground tabular-nums">
                   {totalPollsCount} ta
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-0.5">
                 <div>Oraliq: <span className="text-foreground font-mono font-medium">5000 ms (5s)</span></div>
-                <div>Oxirgi: <span className="text-foreground font-mono font-medium">{lastSyncedTime ? lastSyncedTime.toLocaleTimeString() : 'Hozirgina'}</span></div>
+                <div>Oxirgi: <span className="text-foreground font-mono font-medium tabular-nums">{lastSyncedTime ? lastSyncedTime.toLocaleTimeString() : 'Hozirgina'}</span></div>
               </CardContent>
             </Card>
           </div>
 
           {/* API Key Management Card */}
-          <Card className="border-border/60 shadow-lg">
+          <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="pb-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Key className="w-5 h-5 text-amber-400" />
+                  <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
+                    <Key className="w-5 h-5 text-[#B45309] dark:text-[#FFD895]" />
                     Ilova API Kaliti (x-api-key)
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
                     Android ilova va tashqi so'rovlar ushbu kalit orqali autentifikatsiyadan o'tadi va ma'lumotlarni oladi.
                   </CardDescription>
                 </div>
-                <Badge variant="secondary" className="text-xs font-mono px-2.5 py-1 self-start sm:self-auto">
+                <Badge variant="secondary" className="text-xs font-mono px-2.5 py-1 self-start sm:self-auto rounded-lg">
                   Header: x-api-key
                 </Badge>
               </div>
@@ -2203,7 +2213,7 @@ export const Admin: React.FC = () => {
                     value={customKeyInput}
                     onChange={(e) => setCustomKeyInput(e.target.value)}
                     placeholder="Masalan: cb_live_mysecretkey123"
-                    className="font-mono text-sm"
+                    className="font-mono text-sm rounded-xl"
                   />
                   <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                     <Button
@@ -2219,7 +2229,7 @@ export const Admin: React.FC = () => {
                     <Button
                       onClick={handleSaveCustomKey}
                       disabled={savingKey}
-                      className="rounded-xl text-xs gap-1.5 font-semibold"
+                      className="rounded-xl text-xs gap-1.5 font-bold bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523]"
                     >
                       <Save className="w-3.5 h-3.5" />
                       {savingKey ? "Saqlanmoqda..." : "Saqlash"}
@@ -2228,7 +2238,7 @@ export const Admin: React.FC = () => {
                 </div>
               ) : (
                 <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
-                  <div className="relative flex-1 bg-muted/50 border border-border/80 rounded-xl px-3.5 py-2.5 flex items-center justify-between font-mono text-sm">
+                  <div className="relative flex-1 bg-muted/60 border border-border rounded-xl px-3.5 py-2.5 flex items-center justify-between font-mono text-sm">
                     <span className="truncate select-all text-foreground font-semibold">
                       {showAppKey ? appApiKey || 'cb_live_...' : (appApiKey ? `${appApiKey.substring(0, 8)}••••••••••••••••` : 'cb_live_••••••••')}
                     </span>
@@ -2269,7 +2279,7 @@ export const Admin: React.FC = () => {
                       variant="outline"
                       onClick={handleRegenerateAppKey}
                       disabled={savingKey}
-                      className="text-xs font-semibold rounded-xl text-amber-500 border-amber-500/30 hover:bg-amber-500/10 flex-1 sm:flex-none"
+                      className="text-xs font-semibold rounded-xl text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/45 hover:bg-[#FFB347]/15 flex-1 sm:flex-none"
                     >
                       <RotateCw className={`w-3.5 h-3.5 mr-1 ${savingKey ? 'animate-spin' : ''}`} />
                       Yangi kalit
@@ -2279,14 +2289,14 @@ export const Admin: React.FC = () => {
               )}
 
               {/* Domain & Server Address Selector */}
-              <div className="bg-muted/40 border border-border/80 rounded-xl p-3.5 space-y-2">
+              <div className="bg-muted/45 border border-border rounded-xl p-3.5 space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-sky-400" />
+                    <Globe className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                     <span>API So'rovlari Domeni (Server Manzili):</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground font-mono">
-                    Tanlangan: <span className="text-primary font-bold">{computedApiBase}</span>
+                    Tanlangan: <span className="text-[#B45309] dark:text-[#FFD895] font-bold">{computedApiBase}</span>
                   </span>
                 </div>
 
@@ -2294,10 +2304,10 @@ export const Admin: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedApiHost('cloudbot')}
-                    className={`px-3 py-2 text-xs font-semibold rounded-lg border text-left flex flex-col gap-0.5 transition-all ${
+                    className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'cloudbot'
-                        ? 'bg-primary/15 border-primary text-primary shadow-sm'
-                        : 'bg-card border-border/70 text-muted-foreground hover:text-foreground'
+                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span className="font-bold flex items-center gap-1">
@@ -2309,10 +2319,10 @@ export const Admin: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedApiHost('dev')}
-                    className={`px-3 py-2 text-xs font-semibold rounded-lg border text-left flex flex-col gap-0.5 transition-all ${
+                    className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'dev'
-                        ? 'bg-primary/15 border-primary text-primary shadow-sm'
-                        : 'bg-card border-border/70 text-muted-foreground hover:text-foreground'
+                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span className="font-bold flex items-center gap-1">
@@ -2324,10 +2334,10 @@ export const Admin: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedApiHost('pre')}
-                    className={`px-3 py-2 text-xs font-semibold rounded-lg border text-left flex flex-col gap-0.5 transition-all ${
+                    className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'pre'
-                        ? 'bg-primary/15 border-primary text-primary shadow-sm'
-                        : 'bg-card border-border/70 text-muted-foreground hover:text-foreground'
+                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span className="font-bold flex items-center gap-1">
@@ -2339,10 +2349,10 @@ export const Admin: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedApiHost('origin')}
-                    className={`px-3 py-2 text-xs font-semibold rounded-lg border text-left flex flex-col gap-0.5 transition-all ${
+                    className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'origin'
-                        ? 'bg-primary/15 border-primary text-primary shadow-sm'
-                        : 'bg-card border-border/70 text-muted-foreground hover:text-foreground'
+                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     <span className="font-bold flex items-center gap-1">
@@ -2354,14 +2364,14 @@ export const Admin: React.FC = () => {
               </div>
 
               {/* Endpoints Table */}
-              <div className="bg-muted/30 border border-border/60 rounded-xl p-3.5 space-y-2.5">
+              <div className="bg-muted/35 border border-border rounded-xl p-3.5 space-y-2.5">
                 <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Mavjud API Endpointlar (URL):
                 </div>
                 <div className="space-y-2 text-xs font-mono">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-sky-400 border-sky-500/40 bg-sky-500/10">POST</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/login</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Ilova Avtorizatsiyasi va Web-sayt profil sinxronizatsiyasi)</span>
                     </div>
@@ -2373,16 +2383,16 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
                     </Button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-emerald-400 border-emerald-500/40 bg-emerald-500/10">GET</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/15">GET</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/sync</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Web & Ilova 2 Tomonlama 5s Sinxronizatsiyasi)</span>
                     </div>
@@ -2394,16 +2404,16 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
                     </Button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-sky-400 border-sky-500/40 bg-sky-500/10">POST</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/user-sync</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Foydalanuvchi ma'lumotlarini 2 tomonlama sinxronlash)</span>
                     </div>
@@ -2415,16 +2425,16 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
                     </Button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-emerald-400 border-emerald-500/40 bg-emerald-500/10">GET</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/15">GET</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/users</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Barcha ro'yxatdan o'tgan foydalanuvchilar ro'yxati)</span>
                     </div>
@@ -2436,16 +2446,16 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
                     </Button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-sky-400 border-sky-500/40 bg-sky-500/10">POST</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/bot-action</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Botni start/stop/restart qilish)</span>
                     </div>
@@ -2457,16 +2467,16 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
                     </Button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-sky-400 border-sky-500/40 bg-sky-500/10">POST</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/support-message</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Ilovadan veb-saytga murojaat yuborish)</span>
                     </div>
@@ -2478,16 +2488,16 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
                     </Button>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 bg-background/60 rounded-lg border border-border/50">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] font-bold text-emerald-400 border-emerald-500/40 bg-emerald-500/10">GET</Badge>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge variant="outline" className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/15">GET</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/ping</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Tezkor 200 OK tekshiruvi)</span>
                     </div>
@@ -2499,7 +2509,7 @@ export const Admin: React.FC = () => {
                         navigator.clipboard.writeText(url);
                         toast.success("URL nusxalandi: " + url);
                       }}
-                      className="h-6 px-2 text-[11px] gap-1 font-sans"
+                      className="h-7 px-2.5 text-[11px] gap-1 font-sans shrink-0"
                     >
                       <Copy className="w-3 h-3" />
                       URL Nusxalash
@@ -2511,12 +2521,12 @@ export const Admin: React.FC = () => {
           </Card>
 
           {/* Integration Code Snippets Card */}
-          <Card className="border-border/60 shadow-lg">
+          <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Code2 className="w-5 h-5 text-sky-400" />
+                  <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
+                    <Code2 className="w-5 h-5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                     Ilovani Ulash Kod Namunalari (5s Polling Code)
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
@@ -2524,11 +2534,11 @@ export const Admin: React.FC = () => {
                   </CardDescription>
                 </div>
 
-                <div className="flex items-center gap-1 bg-muted/60 p-1 rounded-xl border border-border/60">
+                <div className="flex items-center gap-1 bg-muted p-1 rounded-xl border border-border flex-wrap">
                   <button
                     onClick={() => setActiveCodeSnippet('kotlin')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'kotlin' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'kotlin' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Kotlin (Android)
@@ -2536,7 +2546,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('java')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'java' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'java' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Java
@@ -2544,7 +2554,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('curl')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'curl' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'curl' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     cURL
@@ -2552,7 +2562,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('flutter')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'flutter' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'flutter' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Flutter
@@ -2560,7 +2570,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('js')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'js' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'js' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     JS / Node
@@ -2689,7 +2699,7 @@ fetchLiveSync();`;
                   Kodni nusxalash
                 </Button>
 
-                <div className="bg-slate-950 text-slate-100 p-4 rounded-xl font-mono text-xs overflow-x-auto border border-border/60 leading-relaxed">
+                <div className="bg-[#13101C] text-[#F7F5FC] p-4 rounded-xl font-mono text-xs overflow-x-auto border border-[#B79AFF]/25 leading-relaxed">
                   {activeCodeSnippet === 'kotlin' && (
                     <pre>{`// Kotlin (Android Coroutines 5-soniyali doimiy sinxronizatsiya)
 class BotSyncPoller(private val apiKey: String = "${appApiKey || 'cb_live_YOUR_KEY'}") {
@@ -2811,10 +2821,10 @@ fetchLiveSync();`}</pre>
           </Card>
 
           {/* Live Bot Control Tester via API */}
-          <Card className="border-border/60 shadow-lg">
+          <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg font-bold flex items-center gap-2">
-                <Zap className="w-5 h-5 text-amber-400" />
+              <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
+                <Zap className="w-5 h-5 text-[#B45309] dark:text-[#FFD895]" />
                 API Orqali Botlarni Masofadan Sinov Boshqaruvi
               </CardTitle>
               <CardDescription className="text-xs">
@@ -2829,16 +2839,16 @@ fetchLiveSync();`}</pre>
               ) : (
                 <div className="space-y-3">
                   {bots.map(b => (
-                    <div key={b.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-muted/40 rounded-xl border border-border/60">
+                    <div key={b.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-muted/40 rounded-xl border border-border">
                       <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-lg ${b.status === 'running' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-muted text-muted-foreground'}`}>
+                        <div className={`p-2 rounded-lg ${b.status === 'running' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : 'bg-muted text-muted-foreground'}`}>
                           <Bot className="w-4 h-4" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-sm text-foreground">{b.name}</span>
-                            <Badge variant="outline" className={`text-[10px] px-1.5 py-0.2 rounded-md ${
-                              b.status === 'running' ? 'text-emerald-400 border-emerald-500/30' : 'text-muted-foreground'
+                            <Badge variant="outline" className={`text-[10px] px-1.5 py-0.5 rounded-md ${
+                              b.status === 'running' ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/35' : 'text-muted-foreground'
                             }`}>
                               {b.status === 'running' ? 'Ishlayapti' : "To'xtatilgan"}
                             </Badge>
@@ -2893,12 +2903,12 @@ fetchLiveSync();`}</pre>
           </Card>
 
           {/* Live JSON Payload Inspector */}
-          <Card className="border-border/60 shadow-lg">
+          <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-lg font-bold flex items-center gap-2">
-                    <Terminal className="w-5 h-5 text-emerald-400" />
+                  <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
+                    <Terminal className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
                     Jonli JSON Javob Ko'ruvchi (Live 5s Payload)
                   </CardTitle>
                   <CardDescription className="text-xs">
@@ -2923,14 +2933,14 @@ fetchLiveSync();`}</pre>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="bg-slate-950 text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-x-auto max-h-[350px] border border-border/60">
+              <div className="bg-[#13101C] text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-x-auto max-h-[350px] border border-[#B79AFF]/25">
                 <pre>{liveSyncData ? JSON.stringify(liveSyncData, null, 2) : "// Ma'lumotlar yuklanmoqda..."}</pre>
               </div>
             </CardContent>
           </Card>
 
           {/* Danger Zone: Reset All Data */}
-          <Card className="border-destructive/40 bg-destructive/5 shadow-lg">
+          <Card className="rounded-2xl border-destructive/40 bg-destructive/5 shadow-sm">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg font-bold flex items-center gap-2 text-destructive">
                 <AlertTriangle className="w-5 h-5 text-destructive" />
@@ -2941,7 +2951,7 @@ fetchLiveSync();`}</pre>
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-background/80 rounded-xl border border-destructive/30">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-card rounded-xl border border-destructive/30">
                 <div className="text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground block mb-0.5">Veb-saytdagi barcha ma'lumotlarni tozalash</span>
                   Barcha faol va to'xtatilgan botlar, loglar, foydalanuvchi ma'lumotlari hamda xotiradagi jarayonlar tozalanadi.
@@ -2963,18 +2973,18 @@ fetchLiveSync();`}</pre>
         {/* LOAD BALANCER & SERVER CLUSTER TAB */}
         <TabsContent value="external-runners" className="space-y-6">
           {/* Header Card */}
-          <Card className="border-border/60 shadow-lg bg-card/60 backdrop-blur-sm">
+          <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
               <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-cyan-500/10 text-cyan-400 rounded-xl border border-cyan-500/20">
+                <div className="p-3 bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-xl border border-[#B79AFF]/35">
                   <Network className="w-6 h-6" />
                 </div>
                 <div>
-                  <CardTitle className="text-xl font-bold flex items-center gap-2">
+                  <CardTitle className="text-xl font-bold flex items-center gap-2 flex-wrap text-foreground">
                     <span>Load Balancer & Server Klasteri</span>
-                    <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs font-semibold flex items-center gap-1.5">
+                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/35 text-xs font-semibold flex items-center gap-1.5 rounded-lg">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                      Cluster Online ({lbStats.onlineNodes}/{lbStats.totalNodes} Tugun)
+                      <span className="tabular-nums">Cluster Online ({lbStats.onlineNodes}/{lbStats.totalNodes} Tugun)</span>
                     </Badge>
                   </CardTitle>
                   <CardDescription className="text-sm mt-1">
@@ -2999,7 +3009,7 @@ fetchLiveSync();`}</pre>
                   onClick={handleRunClusterHealthCheck}
                   disabled={isRunningHealthCheck}
                   variant="outline"
-                  className="gap-2 rounded-xl text-xs border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/10"
+                  className="gap-2 rounded-xl text-xs border-[#B79AFF]/45 text-[#5B3CC4] dark:text-[#D9C5FF] hover:bg-[#B79AFF]/15"
                 >
                   <Activity className={`w-3.5 h-3.5 ${isRunningHealthCheck ? 'animate-spin' : ''}`} />
                   {isRunningHealthCheck ? "Tekshirilmoqda..." : "Jonli Health Check"}
@@ -3007,7 +3017,7 @@ fetchLiveSync();`}</pre>
                 <Button
                   size="sm"
                   onClick={() => setShowAddNodeModal(true)}
-                  className="gap-2 rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white shadow-md font-semibold"
+                  className="gap-2 rounded-xl text-xs bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] shadow-sm font-bold"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   + Yangi Tugun Qo'shish
@@ -3024,13 +3034,13 @@ fetchLiveSync();`}</pre>
 
           {/* Cluster Status Metrics Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-border/60 bg-card/60 p-4">
+            <Card className="saas-card rounded-2xl border-border p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Klaster Holati</span>
-                <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[10px] font-bold">Faol</Badge>
+                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Klaster Holati</span>
+                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold rounded-md">Faol</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-black text-foreground">{lbStats.onlineNodes} / {lbStats.totalNodes}</span>
+                <span className="text-2xl font-extrabold text-foreground tabular-nums">{lbStats.onlineNodes} / {lbStats.totalNodes}</span>
                 <span className="text-xs text-muted-foreground">tugun online</span>
               </div>
               <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
@@ -3039,47 +3049,47 @@ fetchLiveSync();`}</pre>
               </div>
             </Card>
 
-            <Card className="border-border/60 bg-card/60 p-4">
+            <Card className="saas-card-violet rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">O'rtacha Kechikish</span>
-                <Badge className="bg-cyan-500/15 text-cyan-400 border-cyan-500/30 text-[10px] font-bold">Jonli Ping</Badge>
+                <span className="text-[11px] font-semibold text-[#5B3CC4] dark:text-[#D9C5FF] uppercase tracking-wider">O'rtacha Kechikish</span>
+                <Badge className="bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-[10px] font-bold rounded-md">Jonli Ping</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-black text-cyan-400">{lbStats.avgLatencyMs || 253}</span>
+                <span className="text-2xl font-extrabold text-[#5B3CC4] dark:text-[#B79AFF] tabular-nums">{lbStats.avgLatencyMs || 253}</span>
                 <span className="text-xs text-muted-foreground">ms</span>
               </div>
               <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Clock className="w-3 h-3 text-cyan-400" />
+                <Clock className="w-3 h-3 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                 <span>Tezkor REST API ulanishi</span>
               </div>
             </Card>
 
-            <Card className="border-border/60 bg-card/60 p-4">
+            <Card className="saas-card-warm rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Taqsimlangan So'rovlar</span>
-                <Badge className="bg-blue-500/15 text-blue-400 border-blue-500/30 text-[10px] font-bold">Audit</Badge>
+                <span className="text-[11px] font-semibold text-[#B45309] dark:text-[#FFD895] uppercase tracking-wider">Taqsimlangan So'rovlar</span>
+                <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40 text-[10px] font-bold rounded-md">Audit</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-black text-foreground">{lbStats.totalRequests}</span>
+                <span className="text-2xl font-extrabold text-foreground tabular-nums">{lbStats.totalRequests}</span>
                 <span className="text-xs text-muted-foreground">ta so'rov</span>
               </div>
-              <div className="mt-2 text-[11px] text-emerald-400 flex items-center gap-1.5">
+              <div className="mt-2 text-[11px] text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 font-medium">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>{lbStats.failedRequests === 0 ? "100% muvaffaqiyatli uzatish" : `${lbStats.failedRequests} ta xatolik`}</span>
               </div>
             </Card>
 
-            <Card className="border-border/60 bg-card/60 p-4">
+            <Card className="saas-card rounded-2xl border-border p-4">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Faol Ulanishlar</span>
-                <Badge className="bg-purple-500/15 text-purple-400 border-purple-500/30 text-[10px] font-bold">Real-Time</Badge>
+                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Faol Ulanishlar</span>
+                <Badge className="bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-[10px] font-bold rounded-md">Real-Time</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-black text-foreground">{lbStats.totalActiveConnections}</span>
+                <span className="text-2xl font-extrabold text-foreground tabular-nums">{lbStats.totalActiveConnections}</span>
                 <span className="text-xs text-muted-foreground">ta bot jarayoni</span>
               </div>
               <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Cpu className="w-3 h-3 text-purple-400" />
+                <Cpu className="w-3 h-3 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                 <span>Klaster xotirasi me'yorda</span>
               </div>
             </Card>
@@ -3089,13 +3099,13 @@ fetchLiveSync();`}</pre>
           <ServerMonitoring />
 
           {/* Algorithm Switcher Control Bar */}
-          <Card className="border-border/60 bg-card/70 p-5">
+          <Card className="saas-card rounded-2xl border-border p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
-                <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Sliders className="w-4 h-4 text-cyan-400" />
+                <h4 className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
+                  <Sliders className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                   <span>Trafik Taqsimlash Algoritmi:</span>
-                  <Badge className="bg-cyan-500/20 text-cyan-300 border-cyan-500/40 text-xs font-bold uppercase tracking-wider">
+                  <Badge className="bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-xs font-bold uppercase tracking-wider rounded-lg">
                     {lbConfig.algorithm === 'round_robin' ? 'Round-Robin' : lbConfig.algorithm === 'least_conn' ? 'Least Connections' : 'Lowest Latency'}
                   </Badge>
                 </h4>
@@ -3104,7 +3114,7 @@ fetchLiveSync();`}</pre>
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 bg-muted/40 p-1 rounded-xl border border-border/60 flex-wrap">
+              <div className="flex items-center gap-2 bg-muted p-1 rounded-xl border border-border flex-wrap">
                 <Button
                   size="sm"
                   variant={lbConfig.algorithm === 'round_robin' ? 'default' : 'ghost'}
@@ -3112,7 +3122,7 @@ fetchLiveSync();`}</pre>
                   disabled={isUpdatingLbConfig}
                   className={`h-8 text-xs rounded-lg font-semibold transition-all ${
                     lbConfig.algorithm === 'round_robin'
-                      ? 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm'
+                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -3125,7 +3135,7 @@ fetchLiveSync();`}</pre>
                   disabled={isUpdatingLbConfig}
                   className={`h-8 text-xs rounded-lg font-semibold transition-all ${
                     lbConfig.algorithm === 'least_conn'
-                      ? 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm'
+                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -3138,7 +3148,7 @@ fetchLiveSync();`}</pre>
                   disabled={isUpdatingLbConfig}
                   className={`h-8 text-xs rounded-lg font-semibold transition-all ${
                     lbConfig.algorithm === 'lowest_latency'
-                      ? 'bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm'
+                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -3150,13 +3160,13 @@ fetchLiveSync();`}</pre>
 
           {/* Runners List */}
           {runners.length === 0 && !isLoadingRunners ? (
-            <Card className="p-8 text-center border-dashed border-border/80">
+            <Card className="saas-card rounded-2xl p-8 text-center border-dashed border-border">
               <Server className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-50" />
               <p className="text-sm font-medium text-foreground">Hozircha tashqi server mavjud emas</p>
               <Button
                 size="sm"
                 onClick={() => fetchExternalRunners()}
-                className="mt-3 text-xs"
+                className="mt-3 text-xs rounded-xl"
               >
                 Qayta yuklash
               </Button>
@@ -3168,30 +3178,30 @@ fetchLiveSync();`}</pre>
               const runEndpoint = runnerUrl.endsWith('/run') ? runnerUrl : `${runnerUrl.replace(/\/+$/, '')}/run`;
 
               return (
-                <Card key={runner.id} className="border-border/70 shadow-xl bg-card/80 backdrop-blur overflow-hidden">
+                <Card key={runner.id} className="saas-card rounded-2xl border-border overflow-hidden">
                   {/* Top Bar of Server Card */}
-                  <div className="p-5 border-b border-border/50 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-muted/20">
+                  <div className="p-5 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-4 bg-muted/35">
                     <div className="flex items-start gap-4">
-                      <div className="p-3 bg-gradient-to-br from-cyan-500/20 to-blue-600/20 text-cyan-400 rounded-2xl border border-cyan-500/30 shrink-0">
+                      <div className="p-3 bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-2xl border border-[#B79AFF]/40 shrink-0">
                         <Cpu className="w-6 h-6" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <h3 className="text-lg font-bold text-foreground tracking-tight">{runner.name}</h3>
-                          <Badge variant="outline" className="bg-blue-500/10 text-blue-400 border-blue-500/30 text-xs font-bold uppercase tracking-wider">
+                          <Badge variant="outline" className="bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-xs font-bold uppercase tracking-wider rounded-lg">
                             {runner.technology || 'Node.js Express'}
                           </Badge>
                           {(runner.technology?.includes('2vCPU') || runner.weight > 1) && (
-                            <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-xs font-bold flex items-center gap-1">
+                            <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/45 text-xs font-bold flex items-center gap-1 rounded-lg">
                               ⚡ 2 vCPU / 2 GB RAM (Yuqori Quvvat)
                             </Badge>
                           )}
-                          <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/40 text-xs font-semibold flex items-center gap-1.5">
+                          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/35 text-xs font-semibold flex items-center gap-1.5 rounded-lg">
                             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                             ONLINE
                           </Badge>
                           {runner.weight && runner.weight > 1 && (
-                            <Badge variant="outline" className="text-xs text-muted-foreground border-border/60">
+                            <Badge variant="outline" className="text-xs text-muted-foreground border-border rounded-lg">
                               Vazn: {runner.weight}x ustuvor
                             </Badge>
                           )}
@@ -3202,10 +3212,10 @@ fetchLiveSync();`}</pre>
                             botrunner
                           </span>
                           <span>•</span>
-                          <span>Echasi: Shohjahon Ismoilov</span>
+                          <span>Egasi: Shohjahon Ismoilov</span>
                           <span>•</span>
                           <span className="flex items-center gap-1">
-                            <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                            <Globe className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                             {runner.region || 'us Oregon (US)'}
                           </span>
                         </div>
@@ -3213,10 +3223,10 @@ fetchLiveSync();`}</pre>
                     </div>
 
                     {/* Toggle Server Active */}
-                    <div className="flex items-center gap-3 bg-background/80 px-4 py-2 rounded-xl border border-border/60 shrink-0">
+                    <div className="flex items-center gap-3 bg-card px-4 py-2 rounded-xl border border-border shrink-0">
                       <div className="text-right">
                         <span className="text-xs font-semibold block text-foreground">
-                          {runner.is_active ? "Faol (Uланган)" : "To'xtatilgan"}
+                          {runner.is_active ? "Faol (Ulangan)" : "To'xtatilgan"}
                         </span>
                         <span className="text-[10px] text-muted-foreground">
                           Botlarni bu serverga uzatish
@@ -3228,7 +3238,7 @@ fetchLiveSync();`}</pre>
                         onClick={() => handleToggleRunner(runner.id, runner.is_active)}
                         className={`h-7 px-3 text-xs rounded-lg font-medium transition-all ${
                           runner.is_active 
-                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm' 
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs' 
                             : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
@@ -3240,9 +3250,9 @@ fetchLiveSync();`}</pre>
                   <CardContent className="p-6 space-y-6">
                     {/* Live REST API Endpoint Section */}
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                          <Terminal className="w-3.5 h-3.5 text-cyan-400" />
+                          <Terminal className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                           Jonli REST API Endpoint (/run)
                         </label>
                         <span className="text-[11px] text-muted-foreground">
@@ -3254,7 +3264,7 @@ fetchLiveSync();`}</pre>
                           <Input
                             readOnly
                             value={runEndpoint}
-                            className="font-mono text-xs bg-muted/40 border-border/60 pr-10 text-cyan-300 font-medium select-all"
+                            className="font-mono text-xs bg-muted/50 border-border pr-10 text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold select-all rounded-xl"
                           />
                         </div>
                         <Button
@@ -3270,7 +3280,7 @@ fetchLiveSync();`}</pre>
                         >
                           {copiedRunnerUrl === runner.id ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                               Nusxalandi
                             </>
                           ) : (
@@ -3284,7 +3294,7 @@ fetchLiveSync();`}</pre>
                           href={runnerUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center p-2.5 rounded-xl border border-border/60 hover:bg-muted/60 text-muted-foreground hover:text-foreground transition-colors"
+                          className="inline-flex items-center justify-center p-2.5 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
                           title="Serverni yangi oynada ochish"
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -3294,9 +3304,9 @@ fetchLiveSync();`}</pre>
 
                     {/* API Key Section */}
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                          <Key className="w-3.5 h-3.5 text-amber-400" />
+                          <Key className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
                           Xavfsiz Autentifikatsiya Kaliti (x-api-key)
                         </label>
                         <span className="text-[11px] text-muted-foreground">
@@ -3309,7 +3319,7 @@ fetchLiveSync();`}</pre>
                             readOnly
                             type={isKeyVisible ? "text" : "password"}
                             value={runner.api_key}
-                            className="font-mono text-xs bg-muted/40 border-border/60 pr-10 text-foreground font-semibold select-all"
+                            className="font-mono text-xs bg-muted/50 border-border pr-10 text-foreground font-semibold select-all rounded-xl"
                           />
                           <button
                             type="button"
@@ -3333,7 +3343,7 @@ fetchLiveSync();`}</pre>
                         >
                           {copiedRunnerKey === runner.id ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                               Nusxalandi
                             </>
                           ) : (
@@ -3348,37 +3358,37 @@ fetchLiveSync();`}</pre>
 
                     {/* Server Metrics Grid */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                      <div className="p-3.5 bg-muted/30 border border-border/50 rounded-xl">
-                        <span className="text-[10px] text-muted-foreground block font-medium uppercase tracking-wider">Mintaqa (Region)</span>
+                      <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
+                        <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">Mintaqa (Region)</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                          <Globe className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                           <span className="text-xs font-bold text-foreground truncate">{runner.region || 'us Oregon (US)'}</span>
                         </div>
                       </div>
 
-                      <div className="p-3.5 bg-muted/30 border border-border/50 rounded-xl">
-                        <span className="text-[10px] text-muted-foreground block font-medium uppercase tracking-wider">Bajarilgan So'rovlar</span>
+                      <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
+                        <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">Bajarilgan So'rovlar</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Activity className="w-3.5 h-3.5 text-emerald-400" />
-                          <span className="text-xs font-bold text-foreground">{runner.requests_sent || 0} ta</span>
+                          <Activity className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          <span className="text-xs font-bold text-foreground tabular-nums">{runner.requests_sent || 0} ta</span>
                         </div>
                       </div>
 
-                      <div className="p-3.5 bg-muted/30 border border-border/50 rounded-xl">
-                        <span className="text-[10px] text-muted-foreground block font-medium uppercase tracking-wider">So'nggi Jonli Ping</span>
+                      <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
+                        <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">So'nggi Jonli Ping</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Clock className="w-3.5 h-3.5 text-amber-400" />
-                          <span className="text-xs font-bold text-foreground truncate">
+                          <Clock className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                          <span className="text-xs font-bold text-foreground truncate tabular-nums">
                             {runner.last_ping ? new Date(runner.last_ping).toLocaleTimeString() : 'Biroz avval'}
                           </span>
                         </div>
                       </div>
 
-                      <div className="p-3.5 bg-muted/30 border border-border/50 rounded-xl">
-                        <span className="text-[10px] text-muted-foreground block font-medium uppercase tracking-wider">Tezlik / Latency</span>
+                      <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
+                        <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">Tezlik / Latency</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Wifi className="w-3.5 h-3.5 text-sky-400" />
-                          <span className="text-xs font-bold text-emerald-400">
+                          <Wifi className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                          <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                             {testResult?.latencyMs ? `${testResult.latencyMs} ms` : "266 ms"}
                           </span>
                         </div>
@@ -3390,7 +3400,7 @@ fetchLiveSync();`}</pre>
                       <Button
                         onClick={() => handleTestRunner(runner.id)}
                         disabled={isTestingRunner}
-                        className="gap-2 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white shadow-lg py-5 flex-1"
+                        className="gap-2 rounded-xl text-xs font-bold bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-sm py-5 flex-1"
                       >
                         <Play className={`w-4 h-4 fill-current ${isTestingRunner ? 'animate-spin' : ''}`} />
                         {isTestingRunner ? "Test so'rovi yuborilmoqda..." : "▶ Jonli Test So'rovi Yuborish"}
@@ -3398,10 +3408,10 @@ fetchLiveSync();`}</pre>
                     </div>
 
                     {/* Test Probe Customizer & Inspector */}
-                    <div className="p-4 bg-muted/20 border border-border/60 rounded-2xl space-y-4">
-                      <div className="flex items-center justify-between">
+                    <div className="p-4 bg-muted/35 border border-border rounded-2xl space-y-4">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
                         <span className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <Code2 className="w-4 h-4 text-cyan-400" />
+                          <Code2 className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                           Test So'rovi Parametrlari
                         </span>
                         <span className="text-[11px] text-muted-foreground">
@@ -3416,7 +3426,7 @@ fetchLiveSync();`}</pre>
                             value={testBotName}
                             onChange={(e) => setTestBotName(e.target.value)}
                             placeholder="Bot nomi..."
-                            className="text-xs h-8 bg-background border-border/60"
+                            className="text-xs h-9 bg-background border-border rounded-xl"
                           />
                         </div>
                         <div>
@@ -3424,7 +3434,7 @@ fetchLiveSync();`}</pre>
                           <select
                             value={testBotLang}
                             onChange={(e) => setTestBotLang(e.target.value)}
-                            className="w-full text-xs h-8 bg-background border border-border/60 rounded-md px-2.5 text-foreground"
+                            className="w-full text-xs h-9 bg-background border border-border rounded-xl px-3 text-foreground"
                           >
                             <option value="python">Python (Aiogram / Telebot)</option>
                             <option value="nodejs">Node.js (Telegraf / Grammy)</option>
@@ -3437,7 +3447,7 @@ fetchLiveSync();`}</pre>
                           <select
                             value={testBotAction}
                             onChange={(e) => setTestBotAction(e.target.value)}
-                            className="w-full text-xs h-8 bg-background border border-border/60 rounded-md px-2.5 text-foreground"
+                            className="w-full text-xs h-9 bg-background border border-border rounded-xl px-3 text-foreground"
                           >
                             <option value="start">start (Ishga tushirish)</option>
                             <option value="stop">stop (To'xtatish)</option>
@@ -3449,15 +3459,15 @@ fetchLiveSync();`}</pre>
 
                       {/* Live Test Response Result */}
                       {testResult && (
-                        <div className="mt-4 pt-4 border-t border-border/50 space-y-3 animate-in fade-in duration-300">
+                        <div className="mt-4 pt-4 border-t border-border space-y-3 animate-in fade-in duration-300">
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2">
-                              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/40 text-xs font-bold flex items-center gap-1.5">
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/35 text-xs font-bold flex items-center gap-1.5 rounded-lg">
                                 <CheckCircle className="w-3.5 h-3.5" />
                                 {testResult.status || 200} {testResult.statusText || 'OK'}
                               </Badge>
                               <span className="text-xs font-semibold text-foreground">
-                                Tezlik: <span className="text-cyan-400 font-bold">{testResult.latencyMs} ms</span>
+                                Tezlik: <span className="text-[#5B3CC4] dark:text-[#D9C5FF] font-bold tabular-nums">{testResult.latencyMs} ms</span>
                               </span>
                             </div>
                             <span className="text-[11px] text-muted-foreground">
@@ -3465,11 +3475,11 @@ fetchLiveSync();`}</pre>
                             </span>
                           </div>
 
-                          <div className="bg-black/80 rounded-xl p-3 border border-emerald-500/30 overflow-x-auto">
+                          <div className="bg-[#13101C] rounded-xl p-3.5 border border-emerald-500/30 overflow-x-auto">
                             <div className="text-[11px] text-emerald-400 font-mono font-medium mb-1 flex items-center gap-1.5">
                               <span>●</span> Render Serveridan Qaytgan Jonli Javob:
                             </div>
-                            <pre className="text-[11px] font-mono text-slate-200 leading-relaxed">
+                            <pre className="text-[11px] font-mono text-[#F7F5FC] leading-relaxed">
                               {JSON.stringify(testResult.response, null, 2)}
                             </pre>
                           </div>
@@ -3483,14 +3493,14 @@ fetchLiveSync();`}</pre>
           )}
 
           {/* Load Balancer Traffic & Routing Audit Log */}
-          <Card className="border-border/60 bg-card/60 overflow-hidden shadow-lg">
-            <CardHeader className="pb-3 border-b border-border/50">
+          <Card className="saas-card rounded-2xl border-border overflow-hidden">
+            <CardHeader className="pb-3 border-b border-border">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base font-bold flex items-center gap-2">
-                  <BarChart3 className="w-4 h-4 text-cyan-400" />
+                <CardTitle className="text-base font-bold flex items-center gap-2 text-foreground">
+                  <BarChart3 className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                   <span>Klaster Trafik va So'rovlar Jurnali (Jonli Audit)</span>
                 </CardTitle>
-                <Badge variant="outline" className="text-xs text-muted-foreground">
+                <Badge variant="outline" className="text-xs text-muted-foreground rounded-lg">
                   Real-Time Audit
                 </Badge>
               </div>
@@ -3504,54 +3514,54 @@ fetchLiveSync();`}</pre>
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-muted/30">
-                        <TableHead className="text-xs font-bold">Vaqt</TableHead>
-                        <TableHead className="text-xs font-bold">Bot ID / Nomi</TableHead>
-                        <TableHead className="text-xs font-bold">Yo'naltirilgan Tugun</TableHead>
-                        <TableHead className="text-xs font-bold">Harakat</TableHead>
-                        <TableHead className="text-xs font-bold">Algoritm</TableHead>
-                        <TableHead className="text-xs font-bold">Kechikish</TableHead>
-                        <TableHead className="text-xs font-bold text-right">Holat</TableHead>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableHead className="text-xs font-bold text-foreground">Vaqt</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Bot ID / Nomi</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Yo'naltirilgan Tugun</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Harakat</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Algoritm</TableHead>
+                        <TableHead className="text-xs font-bold text-foreground">Kechikish</TableHead>
+                        <TableHead className="text-xs font-bold text-right text-foreground">Holat</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {lbLogs.slice(0, 15).map((log: any) => (
-                        <TableRow key={log.id} className="hover:bg-muted/20 text-xs">
-                          <TableCell className="font-mono text-muted-foreground whitespace-nowrap">
+                        <TableRow key={log.id} className="hover:bg-muted/35 text-xs">
+                          <TableCell className="font-mono text-muted-foreground whitespace-nowrap tabular-nums">
                             {(log.created_at || log.timestamp) ? new Date(log.created_at || log.timestamp).toLocaleTimeString() : 'N/A'}
                           </TableCell>
                           <TableCell className="font-semibold text-foreground">
                             {log.bot_name || log.bot_id}
                           </TableCell>
-                          <TableCell className="text-cyan-400 font-medium">
+                          <TableCell className="text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold">
                             {log.runner_name || log.runner_id}
                           </TableCell>
                           <TableCell>
-                            <Badge variant="outline" className="text-[10px] uppercase">
+                            <Badge variant="outline" className="text-[10px] uppercase rounded-md">
                               {log.action}
                             </Badge>
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {log.algorithm || 'round_robin'}
                           </TableCell>
-                          <TableCell className="font-mono">
+                          <TableCell className="font-mono tabular-nums">
                             {log.latency_ms !== undefined && log.latency_ms !== null ? `${log.latency_ms} ms` : '-'}
                           </TableCell>
                           <TableCell className="text-right">
                             {log.status === 200 || log.status === 'success' || log.status === 'ok' ? (
-                              <Badge className="bg-emerald-500/20 text-emerald-400">
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 rounded-lg">
                                 200 OK
                               </Badge>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => setSelectedLogForDetails(log)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 hover:border-red-500/60 transition-all cursor-pointer shadow-sm hover:scale-105"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-destructive/15 hover:bg-destructive/25 text-destructive border border-destructive/30 hover:border-destructive/60 transition-all cursor-pointer shadow-xs"
                                 title="Batafsil xatolik logini ko'rish uchun bosing"
                               >
-                                <AlertTriangle className="w-3 h-3 text-red-400 shrink-0" />
+                                <AlertTriangle className="w-3 h-3 shrink-0" />
                                 <span>{log.status || 'ERROR'}</span>
-                                <span className="text-[9px] underline opacity-80 ml-0.5 font-normal">logni ko'rish</span>
+                                <span className="text-[9px] underline opacity-85 ml-0.5 font-normal">logni ko'rish</span>
                               </button>
                             )}
                           </TableCell>
@@ -3573,11 +3583,11 @@ fetchLiveSync();`}</pre>
 
       {/* Yangi Server Tuguni Qo'shish Modali */}
       {showAddNodeModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-card border border-border/80 rounded-2xl max-w-lg w-full p-6 shadow-2xl flex flex-col gap-5">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3">
+        <div className="fixed inset-0 z-50 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-xl border border-cyan-500/20">
+                <div className="p-2.5 bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-xl border border-[#B79AFF]/35">
                   <Server className="w-5 h-5" />
                 </div>
                 <div>
@@ -3603,7 +3613,7 @@ fetchLiveSync();`}</pre>
                   value={newNodeForm.name}
                   onChange={(e) => setNewNodeForm({ ...newNodeForm, name: e.target.value })}
                   placeholder="Masalan: Render Runner Cluster-2 yoki VPS Frankfurt"
-                  className="text-xs"
+                  className="text-xs rounded-xl"
                 />
               </div>
 
@@ -3614,7 +3624,7 @@ fetchLiveSync();`}</pre>
                   value={newNodeForm.url}
                   onChange={(e) => setNewNodeForm({ ...newNodeForm, url: e.target.value })}
                   placeholder="https://runner2.onrender.com yoki http://185.123.45.67:8000/run"
-                  className="font-mono text-xs"
+                  className="font-mono text-xs rounded-xl"
                 />
               </div>
 
@@ -3625,7 +3635,7 @@ fetchLiveSync();`}</pre>
                     value={newNodeForm.api_key}
                     onChange={(e) => setNewNodeForm({ ...newNodeForm, api_key: e.target.value })}
                     placeholder="sh_key_live_..."
-                    className="font-mono text-xs"
+                    className="font-mono text-xs rounded-xl"
                   />
                 </div>
                 <div>
@@ -3636,7 +3646,7 @@ fetchLiveSync();`}</pre>
                     max="10"
                     value={newNodeForm.weight}
                     onChange={(e) => setNewNodeForm({ ...newNodeForm, weight: parseInt(e.target.value) || 1 })}
-                    className="text-xs"
+                    className="text-xs rounded-xl tabular-nums"
                   />
                 </div>
               </div>
@@ -3647,7 +3657,7 @@ fetchLiveSync();`}</pre>
                   <select
                     value={newNodeForm.technology}
                     onChange={(e) => setNewNodeForm({ ...newNodeForm, technology: e.target.value })}
-                    className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 text-foreground focus:outline-none"
+                    className="w-full text-xs h-9 rounded-xl border border-input bg-background px-3 py-1 text-foreground focus:outline-none"
                   >
                     <option value="Node.js Express (Render)">Node.js Express (Render)</option>
                     <option value="Python FastAPI (VPS)">Python FastAPI (VPS)</option>
@@ -3660,7 +3670,7 @@ fetchLiveSync();`}</pre>
                   <select
                     value={newNodeForm.region}
                     onChange={(e) => setNewNodeForm({ ...newNodeForm, region: e.target.value })}
-                    className="w-full text-xs h-9 rounded-md border border-input bg-background px-3 py-1 text-foreground focus:outline-none"
+                    className="w-full text-xs h-9 rounded-xl border border-input bg-background px-3 py-1 text-foreground focus:outline-none"
                   >
                     <option value="us Oregon (US)">us Oregon (US)</option>
                     <option value="eu Frankfurt (Germany)">eu Frankfurt (Germany)</option>
@@ -3670,12 +3680,13 @@ fetchLiveSync();`}</pre>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border/50">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setShowAddNodeModal(false)}
+                  className="rounded-xl"
                 >
                   Bekor qilish
                 </Button>
@@ -3683,7 +3694,7 @@ fetchLiveSync();`}</pre>
                   type="submit"
                   size="sm"
                   disabled={isSavingNode}
-                  className="bg-cyan-600 hover:bg-cyan-500 text-white font-semibold"
+                  className="bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold rounded-xl"
                 >
                   {isSavingNode ? "Saqlanmoqda..." : "Klasterga Qo'shish"}
                 </Button>
@@ -3693,11 +3704,9 @@ fetchLiveSync();`}</pre>
         </div>
       )}
 
-
-
       {/* Bot o'chirishni tasdiqlash modali */}
       {botToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-card border border-destructive/40 rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5">
             <div className="flex items-center gap-3.5 text-destructive">
               <div className="p-3 bg-destructive/10 rounded-full border border-destructive/20">
@@ -3709,7 +3718,7 @@ fetchLiveSync();`}</pre>
               </div>
             </div>
 
-            <div className="bg-muted/40 p-3.5 rounded-xl border border-border/60 text-sm space-y-1.5">
+            <div className="bg-muted/50 p-3.5 rounded-xl border border-border text-sm space-y-1.5">
               <div className="text-xs text-muted-foreground">O'chirilayotgan bot:</div>
               <div className="font-bold text-foreground text-base">
                 {botToDelete.name || 'Nom berilmagan bot'}
@@ -3748,17 +3757,17 @@ fetchLiveSync();`}</pre>
 
       {/* ERROR / LOG DETAILS MODAL */}
       {selectedLogForDetails && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-red-500/30 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-border/60">
+        <div className="fixed inset-0 z-50 bg-[#1A1523]/60 dark:bg-[#0D0B14]/85 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-card border border-destructive/35 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-xl bg-red-500/20 text-red-400 border border-red-500/30">
+                <div className="p-2 rounded-xl bg-destructive/15 text-destructive border border-destructive/30">
                   <AlertTriangle className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-foreground flex items-center gap-2">
                     <span>Xatolik Tafsilotlari & To'liq Log</span>
-                    <Badge variant="destructive" className="text-xs uppercase">
+                    <Badge variant="destructive" className="text-xs uppercase rounded-md">
                       {selectedLogForDetails.status || 'ERROR'}
                     </Badge>
                   </h3>
@@ -3778,21 +3787,21 @@ fetchLiveSync();`}</pre>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50">
+              <div className="p-2.5 rounded-xl bg-muted/45 border border-border">
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Bot</span>
                 <span className="font-bold text-foreground truncate block mt-0.5">{selectedLogForDetails.bot_name || selectedLogForDetails.bot_id || 'N/A'}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50">
+              <div className="p-2.5 rounded-xl bg-muted/45 border border-border">
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Server Tuguni</span>
-                <span className="font-bold text-cyan-400 truncate block mt-0.5">{selectedLogForDetails.runner_name || selectedLogForDetails.runner_id || 'N/A'}</span>
+                <span className="font-bold text-[#5B3CC4] dark:text-[#D9C5FF] truncate block mt-0.5">{selectedLogForDetails.runner_name || selectedLogForDetails.runner_id || 'N/A'}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50">
+              <div className="p-2.5 rounded-xl bg-muted/45 border border-border">
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Harakat</span>
                 <span className="font-bold text-foreground uppercase block mt-0.5">{selectedLogForDetails.action || 'N/A'}</span>
               </div>
-              <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50">
+              <div className="p-2.5 rounded-xl bg-muted/45 border border-border">
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Vaqt</span>
-                <span className="font-mono text-muted-foreground block mt-0.5">
+                <span className="font-mono text-muted-foreground block mt-0.5 tabular-nums">
                   {(selectedLogForDetails.created_at || selectedLogForDetails.timestamp) 
                     ? new Date(selectedLogForDetails.created_at || selectedLogForDetails.timestamp).toLocaleTimeString() 
                     : 'N/A'}
@@ -3803,7 +3812,7 @@ fetchLiveSync();`}</pre>
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <Terminal className="w-3.5 h-3.5 text-red-400" />
+                  <Terminal className="w-3.5 h-3.5 text-destructive" />
                   Xatolik Xabari (Error Trace / Details):
                 </span>
                 {selectedLogForDetails.message && (
@@ -3821,7 +3830,7 @@ fetchLiveSync();`}</pre>
                   </Button>
                 )}
               </div>
-              <div className="p-4 rounded-xl bg-black/90 border border-red-500/30 font-mono text-xs text-red-300 max-h-60 overflow-y-auto whitespace-pre-wrap break-all select-text shadow-inner">
+              <div className="p-4 rounded-xl bg-[#13101C] border border-destructive/35 font-mono text-xs text-red-300 max-h-60 overflow-y-auto whitespace-pre-wrap break-all select-text shadow-inner">
                 {selectedLogForDetails.message || selectedLogForDetails.error || "Ushbu so'rov uchun qo'shimcha xato matni qaytarilmagan."}
               </div>
             </div>

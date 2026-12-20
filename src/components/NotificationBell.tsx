@@ -1,9 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
-import { Bell, Check, Trash2, AlertTriangle, Crown, Zap, Info, ShieldAlert, MessageSquare, X, UserPlus } from 'lucide-react';
-import { collection, query, where, onSnapshot, doc, orderBy } from 'firebase/firestore';
-import { safeUpdateDoc, safeDeleteDoc, safeAddDoc } from '../lib/safeFirestore';
+import { Bell, Check, Trash2, AlertTriangle, Crown, Info, ShieldAlert } from 'lucide-react';
+import { collection, query, onSnapshot, doc } from 'firebase/firestore';
+import { safeUpdateDoc, safeDeleteDoc } from '../lib/safeFirestore';
 import { db } from '../lib/firebase';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
@@ -25,7 +24,6 @@ export interface AppNotification {
 
 export const NotificationBell: React.FC = () => {
   const { user, isAdmin } = useAuth();
-  const navigate = useNavigate();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [hasNewAlert, setHasNewAlert] = useState(false);
@@ -55,7 +53,7 @@ export const NotificationBell: React.FC = () => {
         if (perm === 'granted') {
           toast.success("Telefon tizim bildirishnomalari yoqildi!");
           new Notification("Bildirishnomalar Faol!", {
-            body: "Endi obuna, to'lov va chat xabarlari to'g'ridan-to'g'ri telefoningiz bildirishnoma panelida chiqadi.",
+            body: "Endi obuna, to'lov va tizim xabarlari to'g'ridan-to'g'ri telefoningiz bildirishnoma panelida chiqadi.",
             icon: "/favicon.svg"
           });
         } else {
@@ -186,100 +184,6 @@ export const NotificationBell: React.FC = () => {
       await markSingleRead(n.id);
     }
     setIsOpen(false);
-
-    if (n.chatId) {
-      navigate(`/messages?chatId=${n.chatId}`);
-    } else if (n.type === 'chat_message' || n.type === 'contact_message' || n.type === 'chat_invite_accepted') {
-      navigate('/messages');
-    }
-  };
-
-  const handleAcceptChatInvite = async (n: AppNotification) => {
-    try {
-      const senderNameVal = n.senderName || n.senderEmail?.split('@')[0] || 'Foydalanuvchi';
-      const senderEmailVal = n.senderEmail || '';
-
-      // 1. Create active chat document in contact_messages
-      const docRef = await safeAddDoc(collection(db, 'contact_messages'), {
-        userId: senderEmailVal,
-        userEmail: senderEmailVal,
-        userName: senderNameVal,
-        targetUserId: user?.uid || '',
-        targetUserEmail: user?.email || '',
-        targetUserName: user?.displayName || user?.email?.split('@')[0] || 'Foydalanuvchi',
-        message: '',
-        createdAt: new Date().toISOString(),
-        read: false,
-        unreadAdmin: false,
-        unreadUser: false,
-        unreadTarget: false,
-        replies: []
-      });
-
-      // 2. Update notification status to accepted
-      await safeUpdateDoc(doc(db, 'notifications', n.id), {
-        status: 'accepted',
-        read: true,
-        chatId: docRef ? docRef.id : null
-      });
-
-      // 3. Notify sender that invitation was accepted
-      if (senderEmailVal) {
-        await safeAddDoc(collection(db, 'notifications'), {
-          userId: senderEmailVal.toLowerCase(),
-          userEmail: senderEmailVal.toLowerCase(),
-          senderEmail: user?.email?.toLowerCase() || '',
-          senderName: user?.displayName || user?.email?.split('@')[0] || 'Foydalanuvchi',
-          title: `✅ Chat taklifi qabul qilindi`,
-          message: `${user?.displayName || user?.email?.split('@')[0] || 'Foydalanuvchi'} sizning chat taklifingizni qabul qildi.`,
-          type: 'chat_invite_accepted',
-          chatId: docRef ? docRef.id : null,
-          createdAt: new Date().toISOString(),
-          read: false
-        });
-      }
-
-      toast.success("Chat taklifi qabul qilindi! Chat yaratildi.");
-      setIsOpen(false);
-      if (docRef) {
-        navigate(`/messages?chatId=${docRef.id}`);
-      } else {
-        navigate('/messages');
-      }
-    } catch (err: any) {
-      console.error("Accept chat invite error:", err);
-      toast.error("Xatolik yuz berdi: " + err.message);
-    }
-  };
-
-  const handleDeclineChatInvite = async (n: AppNotification) => {
-    try {
-      // 1. Update notification status to declined
-      await safeUpdateDoc(doc(db, 'notifications', n.id), {
-        status: 'declined',
-        read: true
-      });
-
-      // 2. Notify sender that invitation was declined
-      if (n.senderEmail) {
-        await safeAddDoc(collection(db, 'notifications'), {
-          userId: n.senderEmail.toLowerCase(),
-          userEmail: n.senderEmail.toLowerCase(),
-          senderEmail: user?.email?.toLowerCase() || '',
-          senderName: user?.displayName || user?.email?.split('@')[0] || 'Foydalanuvchi',
-          title: `❌ Chat taklifi rad etildi`,
-          message: `${user?.displayName || user?.email?.split('@')[0] || 'Foydalanuvchi'} chat taklifingizni rad etdi.`,
-          type: 'chat_invite_declined',
-          createdAt: new Date().toISOString(),
-          read: false
-        });
-      }
-
-      toast.info("Chat taklifi rad etildi. Chat yaratilmadi.");
-    } catch (err: any) {
-      console.error("Decline chat invite error:", err);
-      toast.error("Xatolik yuz berdi: " + err.message);
-    }
   };
 
   if (!user) return null;
@@ -293,7 +197,7 @@ export const NotificationBell: React.FC = () => {
           setIsOpen(!isOpen);
           if (!isOpen) markAllRead();
         }}
-        className="relative p-2 rounded-xl border border-border/60 bg-card hover:bg-muted/80 text-foreground transition-all focus:outline-none shrink-0 flex items-center justify-center"
+        className="relative p-2 rounded-xl border border-border bg-card hover:bg-muted text-foreground transition-all focus:outline-none shrink-0 flex items-center justify-center shadow-xs cursor-pointer"
         title="Bildirishnomalar va ogohlantirishlar"
       >
         <Bell className="w-4 h-4 text-foreground" />
@@ -302,7 +206,7 @@ export const NotificationBell: React.FC = () => {
           <motion.span
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}
-            className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[9px] font-bold text-white shadow-lg animate-pulse"
+            className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold text-white shadow-md animate-pulse"
           >
             {unreadCount > 9 ? '9+' : unreadCount}
           </motion.span>
@@ -323,15 +227,15 @@ export const NotificationBell: React.FC = () => {
               initial={{ opacity: 0, y: 10, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 10, scale: 0.95 }}
-              className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xl shadow-2xl z-50 overflow-hidden"
+              className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl saas-card bg-card/98 backdrop-blur-xl shadow-2xl z-50 overflow-hidden"
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/40">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/50 dark:bg-[#1C172B]/80">
                 <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-primary" />
-                  <span className="font-bold text-sm">Bildirishnomalar</span>
+                  <Bell className="w-4 h-4 text-[#B45309] dark:text-[#FFD895]" />
+                  <span className="font-bold text-sm text-foreground">Bildirishnomalar</span>
                   {unreadCount > 0 && (
-                    <span className="text-xs bg-red-500/20 text-red-500 px-2 py-0.5 rounded-full font-bold">
+                    <span className="text-xs bg-destructive/15 text-destructive px-2 py-0.5 rounded-full font-bold tabular-nums">
                       {unreadCount} ta yangi
                     </span>
                   )}
@@ -341,7 +245,7 @@ export const NotificationBell: React.FC = () => {
                   <div className="flex items-center gap-2.5">
                     <button
                       onClick={markAllRead}
-                      className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1 transition-colors"
+                      className="text-xs text-muted-foreground hover:text-[#5B3CC4] dark:hover:text-[#D9C5FF] flex items-center gap-1 transition-colors cursor-pointer"
                       title="Barchasini o'qilgan deb belgilash"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -349,7 +253,7 @@ export const NotificationBell: React.FC = () => {
                     </button>
                     <button
                       onClick={deleteAllNotifications}
-                      className="text-xs text-red-400 hover:text-red-500 flex items-center gap-1 transition-colors"
+                      className="text-xs text-destructive hover:text-destructive/80 flex items-center gap-1 transition-colors cursor-pointer"
                       title="Barcha bildirishnomalarni o'chirish"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -361,13 +265,13 @@ export const NotificationBell: React.FC = () => {
 
               {/* Native Push Request Banner */}
               {nativePermStatus !== 'granted' && (
-                <div className="px-3 py-3 bg-primary/10 border-b border-primary/20 flex flex-col gap-2">
+                <div className="px-3.5 py-3 bg-[#F2ECFF] dark:bg-[#1C172B] border-b border-[#B79AFF]/30 flex flex-col gap-2">
                   <span className="text-[12px] font-medium text-foreground leading-snug">
                     📱 Telefoningiz bildirishnoma panelida xabarlar chiqishi uchun ruxsat bering
                   </span>
                   <button
                     onClick={requestNativeNotificationPermission}
-                    className="self-end bg-primary hover:bg-primary/90 text-primary-foreground text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-sm"
+                    className="self-end bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-xs cursor-pointer"
                   >
                     Yoqish
                   </button>
@@ -375,7 +279,7 @@ export const NotificationBell: React.FC = () => {
               )}
 
               {/* List */}
-              <div className="max-h-96 overflow-y-auto divide-y divide-border/40">
+              <div className="max-h-96 overflow-y-auto divide-y divide-border/60">
                 {notifications.length === 0 ? (
                   <div className="p-8 text-center text-muted-foreground text-sm">
                     <Info className="w-8 h-8 text-muted-foreground/50 mx-auto mb-2" />
@@ -384,33 +288,25 @@ export const NotificationBell: React.FC = () => {
                 ) : (
                   notifications.map((n) => {
                     const isDueWarning = n.type === 'due_warning';
-                    const isChatMessage = n.type === 'chat_message' || n.type === 'contact_message' || n.type === 'chat_invite_accepted';
                     const isSubExpired = n.type === 'sub_expired';
-                    const isChatInvite = n.type === 'chat_invite';
 
                     return (
                       <div
                         key={n.id}
                         onClick={() => handleNotificationClick(n)}
                         className={`p-3.5 transition-colors flex gap-3 items-start relative cursor-pointer group ${
-                          !n.read ? 'bg-amber-500/5 dark:bg-amber-500/10 hover:bg-amber-500/10' : 'hover:bg-muted/40'
+                          !n.read
+                            ? 'bg-[#FFF9ED] dark:bg-[#FFB347]/10 hover:bg-[#FFF2D9]/80 dark:hover:bg-[#FFB347]/15'
+                            : 'hover:bg-muted/50'
                         }`}
                       >
                         {/* Type Icon */}
                         <div className={`p-2 rounded-xl shrink-0 ${
-                          isChatInvite
-                            ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
-                            : isChatMessage
-                            ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20'
-                            : isSubExpired || isDueWarning
-                            ? 'bg-red-500/10 text-red-500 border border-red-500/20' 
-                            : 'bg-primary/10 text-primary border border-primary/20'
+                          isSubExpired || isDueWarning
+                            ? 'bg-destructive/10 text-destructive border border-destructive/25' 
+                            : 'bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895] border border-[#FFB347]/35'
                         }`}>
-                          {isChatInvite ? (
-                            <UserPlus className="w-4 h-4" />
-                          ) : isChatMessage ? (
-                            <MessageSquare className="w-4 h-4" />
-                          ) : isSubExpired ? (
+                          {isSubExpired ? (
                             <ShieldAlert className="w-4 h-4" />
                           ) : isDueWarning ? (
                             <AlertTriangle className="w-4 h-4" />
@@ -422,69 +318,21 @@ export const NotificationBell: React.FC = () => {
                         {/* Text Content */}
                         <div className="flex-1 min-w-0 pr-6">
                           <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className="font-bold text-xs text-foreground truncate group-hover:text-primary transition-colors">
+                            <span className="font-bold text-xs text-foreground truncate group-hover:text-[#5B3CC4] dark:group-hover:text-[#D9C5FF] transition-colors">
                               {n.title}
                             </span>
                             {!n.read && (
-                              <span className="w-2 h-2 rounded-full bg-red-500 shrink-0 inline-block" />
+                              <span className="w-2 h-2 rounded-full bg-[#FFB347] shrink-0 inline-block" />
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground leading-snug whitespace-pre-wrap line-clamp-3">
                             {n.message}
                           </p>
 
-                          {/* Chat Invite Action Buttons */}
-                          {isChatInvite && (!n.status || n.status === 'pending') && (
-                            <div className="mt-2 pt-2 border-t border-border/30">
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleAcceptChatInvite(n);
-                                  }}
-                                  className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex items-center justify-center gap-1 shadow-sm transition-all"
-                                >
-                                  <Check className="w-3.5 h-3.5" />
-                                  <span>Qabul qilish</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleDeclineChatInvite(n);
-                                  }}
-                                  className="flex-1 bg-red-600/10 hover:bg-red-600/20 text-red-600 text-[11px] font-bold px-2.5 py-1.5 rounded-lg flex items-center justify-center gap-1 border border-red-500/20 transition-all"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                  <span>Rad etish</span>
-                                </button>
-                              </div>
-                            </div>
-                          )}
-
                           <div className="flex items-center justify-between mt-1.5">
-                            <span className="text-[10px] text-muted-foreground/70">
+                            <span className="text-[10px] text-muted-foreground/75 tabular-nums">
                               {n.createdAt ? new Date(n.createdAt).toLocaleString('uz-UZ') : ''}
                             </span>
-                            
-                            {isChatInvite && n.status === 'accepted' && (
-                              <span className="text-[10px] font-bold text-emerald-500 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
-                                ✅ Qabul qilingan
-                              </span>
-                            )}
-
-                            {isChatInvite && n.status === 'declined' && (
-                              <span className="text-[10px] font-bold text-red-500 bg-red-500/10 px-2 py-0.5 rounded-md border border-red-500/20">
-                                ❌ Rad etilgan
-                              </span>
-                            )}
-
-                            {isChatMessage && (
-                              <span className="text-[10px] font-semibold text-primary">
-                                Chatga o'tish &rarr;
-                              </span>
-                            )}
                           </div>
                         </div>
 
@@ -494,7 +342,7 @@ export const NotificationBell: React.FC = () => {
                             e.stopPropagation();
                             deleteNotification(n.id);
                           }}
-                          className="absolute top-3 right-3 p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          className="absolute top-3 right-3 p-1 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
                           title="O'chirish"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

@@ -9,3 +9,11 @@ coverage/
 *.tmp
 __pycache__/
 *.pyc
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+bots_running/
+hosted_websites/
+.aistudio/

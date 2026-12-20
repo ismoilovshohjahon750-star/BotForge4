@@ -2,24 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '../components/ui/card';
-import { 
-  Check, 
-  MessageSquare, 
-  Send, 
-  X, 
-  Sparkles, 
-  ShieldCheck, 
-  PhoneCall, 
-  User, 
-  Mail, 
-  Loader2, 
-  ArrowRight, 
-  Zap, 
-  Bot, 
-  Server, 
+import {
+  Check,
+  Send,
+  Sparkles,
+  ShieldCheck,
+  ArrowRight,
+  Zap,
   HelpCircle,
   ExternalLink,
-  CheckCircle2,
   Clock,
   Cpu
 } from 'lucide-react';
@@ -28,15 +19,21 @@ import { doc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { safeGetDoc } from '../lib/safeFirestore';
 import { toast } from 'sonner';
-import { motion, AnimatePresence } from 'motion/react';
-import { useTranslation } from '../context/LanguageContext';
 import { CustomerReviews } from '../components/CustomerReviews';
+import {
+  DEFAULT_USD_TO_UZS,
+  buildSubscriptionTelegramUrl,
+  fetchUsdToUzsRate,
+  getFormattedPlanUzs,
+  notifySubscriptionRequest,
+  roundUzs,
+} from '../lib/subscription';
 
 interface Plan {
   id: 'free' | 'pro' | 'vip';
   name: string;
   price: string;
-  starsPrice?: string;
+  priceUsd: number;
   desc: string;
   features: string[];
   button: string;
@@ -45,109 +42,100 @@ interface Plan {
 
 export const Pricing: React.FC = () => {
   const { user, login } = useAuth();
-  const { t } = useTranslation();
   const navigate = useNavigate();
   const [userTier, setUserTier] = useState<string>('free');
-  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [message, setMessage] = useState('');
-  const [sending, setSending] = useState(false);
   const [activeFaq, setActiveFaq] = useState<number | null>(null);
-  const [botUsername, setBotUsername] = useState<string>('CloudBotUz_bot');
+  const [usdToUzs, setUsdToUzs] = useState<number>(DEFAULT_USD_TO_UZS);
 
   useEffect(() => {
-    fetch('/api/telegram-bot/public')
-      .then(res => res.json())
-      .then(data => {
-        if (data.success && data.botUsername) {
-          setBotUsername(data.botUsername);
-        }
-      })
-      .catch(() => {});
+    fetchUsdToUzsRate().then(rate => setUsdToUzs(rate));
   }, []);
 
   const plans: Plan[] = [
     {
       id: 'free',
-      name: t('plan_free_name', "Bepul"),
+      name: "Bepul",
       price: "$0",
-      desc: t('plan_free_desc', "Yangi boshlovchilar va sinov uchun"),
+      priceUsd: 0,
+      desc: "Boshlash va sinov uchun — jami 2 ta bepul servis",
       features: [
-        t('plan_free_f1', "2 tagacha bot joylashtirish"),
-        t('plan_free_f2', "Botlar 2 oy ishlab beradi"),
-        t('plan_free_f3', "Ish vaqti: 07:25 dan 21:00 gacha (O'zb vaqti)"),
-        t('plan_free_f4', "Botly AI limiti: 45 tokin/kuniga"),
-        t('plan_free_f5', "Avtomatik ertalabki tiklanish"),
-        t('plan_free_f6', "Standart qo'llab-quvvatlash")
+        "Jami 2 ta servis (bot yoki web sayt)",
+        "1 ta loyiha ichidagi 1 ta bot yoki sayt = 1 ta servis",
+        "Limit to'lgach: Pro/VIP ga o'tish yoki 1 servisni o'chirish",
+        "Ish vaqti: 07:25 dan 21:00 gacha (O'zb vaqti)",
+        "Botly AI limiti: 45 token/kuniga",
+        "ZIP yuklash, GitHub import va Web Hosting",
+        "Real-time loglar va .env muhit sirlari"
       ],
-      button: t('pricing_start_now', "Hozir boshlang"),
+      button: "Hozir boshlang",
       popular: false
     },
     {
       id: 'pro',
-      name: t('plan_pro_name', "Pro"),
+      name: "Pro",
       price: "$20",
-      starsPrice: "150 ⭐️ Stars",
-      desc: t('plan_pro_desc', "Kichik biznes va faol loyihalar uchun"),
+      priceUsd: 20,
+      desc: "Faol botlar va web saytlar uchun — 31 kunlik obuna",
       features: [
-        t('plan_pro_f1', "10 tagacha bot joylashtirish"),
-        t('plan_pro_f2', "Botlar 10 oy davomida kafolatli ishlaydi"),
-        t('plan_pro_f3', "Ish vaqti: 06:30 dan 22:35 gacha (O'zb vaqti)"),
-        t('plan_pro_f4', "Botly AI limiti: 145 tokin/kuniga"),
-        t('plan_pro_f5', "Batafsil terminal loglari va audit"),
-        t('plan_pro_f6', "Prioritet tezkor qo'llab-quvvatlash"),
-        t('plan_pro_f7', "Maxsus webhooklar va ZIP arxiv yuklash"),
-        t('plan_pro_f8', "Kengaytirilgan xotira va CPU resursi")
+        "Jami 10 tagacha servis (bot yoki web sayt)",
+        "5 tagacha loyiha (har birida 2 tagacha servis)",
+        "Muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)",
+        "Ish vaqti: 06:30 dan 22:35 gacha (O'zb vaqti)",
+        "Botly AI limiti: 145 token/kuniga",
+        "Web Hosting (HTML, CSS, JS, React, Vite, Vue)",
+        "ZIP yuklash, GitHub import va .env muhit sirlari",
+        "Batafsil terminal loglari va ustuvor yordam"
       ],
-      button: t('pricing_subscribe', "Obuna bo'lish"),
+      button: "Obuna bo'lish",
       popular: true
     },
     {
       id: 'vip',
-      name: t('plan_vip_name', "VIP"),
+      name: "VIP",
       price: "$35",
-      starsPrice: "350 ⭐️ Stars",
-      desc: t('plan_vip_desc', "Professional va yirik loyihalar uchun"),
+      priceUsd: 35,
+      desc: "Yirik loyihalar va maksimal tezlik — 31 kunlik obuna",
       features: [
-        t('plan_vip_f1', "30 tagacha bot joylashtirish"),
-        t('plan_vip_f2', "Botlar cheksiz ravishda ishlab beradi"),
-        t('plan_vip_f3', "Ish vaqti: 04:00 dan 00:00 (yarim kecha) gacha"),
-        t('plan_vip_f4', "Botly AI limiti: 500 tokin/kuniga"),
-        t('plan_vip_f5', "Cheksiz terminal loglari tarixi"),
-        t('plan_vip_f6', "24/7 Shaxsiy Telegram yordamchi"),
-        t('plan_vip_f7', "Maksimal server resurslari va tezkor tarmoq"),
-        t('plan_vip_f8', "Avtomatik xatoliklarni tuzatuvchi sun'iy intellekt")
+        "Jami 30 tagacha servis (bot yoki web sayt)",
+        "15 tagacha loyiha (har birida 2 tagacha servis)",
+        "Muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)",
+        "Ish vaqti: 04:00 dan 00:00 (yarim kecha) gacha",
+        "Botly AI limiti: 500 token/kuniga",
+        "Web Hosting (HTML, CSS, JS, React, Vite, Vue)",
+        "Kengaytirilgan terminal loglari tarixi",
+        "Shaxsiy Telegram yordam (@I_Shohjahon)",
+        "Maksimal server resurslari va ustuvorlik"
       ],
-      button: t('pricing_subscribe', "Obuna bo'lish"),
+      button: "Obuna bo'lish",
       popular: false
     }
   ];
 
   const faqs = [
     {
-      q: t('faq_q1', "Bepul tarifdan qanday foydalanish mumkin?"),
-      a: t('faq_a1', "Bepul tarifni tanlash uchun hech qanday karta yoki to'lov talab qilinmaydi. 'Hozir boshlang' tugmasini bosib to'g'ridan-to'g'ri Dashboardga o'tasiz va darhol o'z botingizni deploy qilishingiz mumkin.")
+      q: "Bepul tarifdagi 2 ta servis qanday hisoblanadi?",
+      a: "Bepul tarifda jami 2 ta servis taqdim etiladi — xoh web sayt, xoh Telegram/Discord bot bo'lsin. 1 ta loyiha ichiga joylangan har bir bot yoki web sayt 1 ta servisga teng. Masalan, bitta loyihaga 2 ta servis yuklasangiz bepul limit tugaydi; yangi servis qo'shish uchun Pro/VIP tarifga o'tish yoki mavjud 2 ta servisdan bittasini o'chirish kerak bo'ladi."
     },
     {
-      q: t('faq_q2', "Pro yoki VIP tarifga qanday to'lov qilinadi?"),
-      a: t('faq_a2', "Tarif ostidagi 'Obuna bo'lish' tugmasini bosib, telefon raqamingizni yuborsangiz yoki to'g'ridan-to'g'ri @shoh_deweloper telegram profiliga yozsangiz, administrator bir necha daqiqada sizga to'lov rekvizitlarini (Payme / Click / Visa / Kripto) yuboradi va obunangizni faollashtiradi.")
+      q: "Pro yoki VIP obuna muddati tugagach nima bo'ladi?",
+      a: "Pro va VIP obunalar 31 kun davomida amal qiladi. 31 kundan keyin hisobingiz avtomatik ravishda Bepul (Free) tarifga o'tkaziladi va agar faol servislaringiz 2 tadan ko'p bo'lsa, ortiqchalari to'xtatiladi."
     },
     {
-      q: t('faq_q3', "Botlarim qanday texnologiyalarda ishlaydi?"),
-      a: t('faq_a3', "CloudBot platformasi Python (Aiogram 3, Telebot, Python-Telegram-Bot) va Node.js (Telegraf, Grammy) texnologiyalarini to'liq qo'llab-quvvatlaydi. Muhitlar izolyatsiyalangan holda 24/7 ishlaydi.")
+      q: "Pro yoki VIP tarifga qanday to'lov qilinadi?",
+      a: "Tarif ostidagi 'Obuna bo'lish' tugmasini bosishingiz bilan so'rovingiz avtomatik tarzda adminga Telegram orqali yuboriladi va to'g'ridan-to'g'ri @I_Shohjahon chatiga o'tasiz. Barcha to'lovlar qat'iy va qaytarilmaydi (No Refund Policy)."
     },
     {
-      q: t('faq_q4', "Botly AI tokenlari nima uchun kerak?"),
-      a: t('faq_a4', "Botly AI — bu siz uchun Python/Node.js bot kodlarini generatsiya qilib beruvchi, xatoliklarni avtomatik tuzatuvchi va savollaringizga javob beruvchi maxsus aqlli yordamchidir.")
+      q: "Qaysi dasturlash tillari va saytlar qo'llab-quvvatlanadi?",
+      a: "Botlar uchun Node.js, Python (Aiogram, Telebot, Python-Telegram-Bot), Go, Rust, Ruby va PHP. Web Hosting uchun esa HTML/CSS/JS, React, Vite va Vue loyihalarini .zip yoki .html ko'rinishida yuklash mumkin."
+    },
+    {
+      q: "Botly AI tokenlari nima uchun kerak?",
+      a: "Botly AI — bot kodlarini generatsiya qilib beruvchi, loglardagi xatoliklarni tahlil qilib tuzatuvchi va texnik savollaringizga javob beruvchi yordamchidir (Bepul: 45, Pro: 145, VIP: 500 token/kuniga)."
     }
   ];
 
-  // Load user profile / tier info
   useEffect(() => {
     if (user) {
-      if (user.displayName && !name) setName(user.displayName);
       const loadProfile = async () => {
         try {
           const profileDoc = await safeGetDoc(doc(db, 'profiles', user.uid));
@@ -163,432 +151,278 @@ export const Pricing: React.FC = () => {
     }
   }, [user]);
 
-  const handlePlanClick = (plan: Plan) => {
-    if (plan.id === 'free') {
-      // Bepul obunadagi tugma to'g'ridan-to'g'ri Dashboardni ochadi!
-      if (!user) {
-        toast.info("Dashboardga kirish uchun tizimga kiring");
-        login().then(() => {
-          navigate('/dashboard');
-        }).catch(() => {
-          navigate('/dashboard');
-        });
-      } else {
-        toast.success("Dashboardga o'tilmoqda...");
-        navigate('/dashboard');
-      }
-      return;
-    }
+  const getPlanTelegramUrl = (plan: Plan) =>
+    buildSubscriptionTelegramUrl({
+      planName: plan.name,
+      priceUsd: plan.priceUsd,
+      uzsFormatted: getFormattedPlanUzs(plan.priceUsd, usdToUzs),
+      durationLabel: '31 kun',
+      currentPlan: userTier,
+      userEmail: user?.email,
+      userName: user?.displayName,
+    });
 
-    // Pro va VIP uchun esa modal ochiladi
-    setSelectedPlan(plan);
-    setIsModalOpen(true);
-    setMessage(`Assalomu alaykum! Men CloudBot platformasidagi ${plan.name} (${plan.price}/oy) tarifiga obuna bo'lmoqchiman. Iltimos to'lov rekvizitlari va faollashtirish shartlarini yuborsangiz.`);
+  const handleSubscribeClick = (plan: Plan) => {
+    const priceUzs = roundUzs(plan.priceUsd, usdToUzs);
+    const uzsFormatted = getFormattedPlanUzs(plan.priceUsd, usdToUzs);
+
+    void notifySubscriptionRequest({
+      planId: plan.id,
+      planName: plan.name,
+      priceUsd: plan.priceUsd,
+      priceUzs,
+      durationLabel: '31 kun',
+      currentPlan: userTier,
+      source: 'pricing',
+      userId: user?.uid,
+      userEmail: user?.email,
+      userName: user?.displayName,
+    });
+
+    toast.success(`${plan.name} (${plan.price} / ${uzsFormatted}) so'rovi Telegramga yuborildi. @I_Shohjahon ochilmoqda...`);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phone.trim()) {
-      toast.error("Telefon raqamingizni kiritishingiz shart!");
-      return;
-    }
-    if (!message.trim()) {
-      toast.error("Iltimos, xabar matnini kiriting!");
-      return;
-    }
-
-    setSending(true);
-    try {
-      const planName = selectedPlan?.name || "Noma'lum";
-      const planPrice = selectedPlan?.price || "";
-      const senderName = name.trim() || user?.displayName || "Foydalanuvchi";
-      const senderPhone = phone.trim();
-      const userEmail = user?.email || "Noma'lum email";
-
-      const formattedMessage = `[TARIF SO'ROVI: ${planName} (${planPrice}/oy)]\n\n📞 Telefon raqami: ${senderPhone}\n✉️ Account Email: ${userEmail}\n\n💬 Xabar:\n${message.trim()}`;
-
-      const res = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: senderName,
-          email: `${senderPhone} (${userEmail})`,
-          message: formattedMessage
-        })
+  const handleFreePlanClick = () => {
+    if (!user) {
+      toast.info("Dashboardga kirish uchun tizimga kiring");
+      login().then(() => {
+        navigate('/dashboard');
+      }).catch(() => {
+        navigate('/dashboard');
       });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        toast.success(`Xabaringiz muvaffaqiyatli yuborildi! Administrator ${senderPhone} raqamiga tez orada javob beradi.`);
-        setIsModalOpen(false);
-      } else {
-        toast.error(data.error || "Xabarni yuborishda xatolik yuz berdi");
-      }
-    } catch (err) {
-      console.error("Submit error:", err);
-      toast.error("Tarmoq xatosi. Xabar yuborilmadi.");
-    } finally {
-      setSending(false);
+    } else {
+      toast.success("Dashboardga o'tilmoqda...");
+      navigate('/dashboard');
     }
   };
 
   return (
-    <div className="container mx-auto px-4 py-16 md:py-24 relative max-w-7xl">
-      {/* Header Banner */}
-      <div className="text-center mb-10 max-w-3xl mx-auto space-y-4">
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold uppercase tracking-wider">
-          <Zap className="w-3.5 h-3.5" />
-          <span>{t('pricing_title', 'Shaffof va Qulay Tariflar')}</span>
+    <div className="bg-background text-foreground">
+      <div className="container mx-auto px-4 py-14 md:py-20 relative max-w-7xl">
+        {/* Header Banner */}
+        <div className="text-center mb-12 max-w-3xl mx-auto space-y-3">
+          <div className="inline-flex items-center gap-2 text-[#5B3CC4] dark:text-[#D9C5FF] text-xs font-bold uppercase tracking-wider">
+            <Zap className="w-3.5 h-3.5" />
+            <span>{"Shaffof va moslashuvchan tariflar"}</span>
+          </div>
+          <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-foreground">
+            {"Sizga mos tarif rejasini tanlang"}
+          </h1>
+          <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
+            {"Bepul boshlang yoki loyihangiz ko'lamiga qarab yuqori quvvatli server va kengaytirilgan Botly AI imkoniyatlarini faollashtiring."}
+          </p>
         </div>
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight text-white">
-          {t('pricing_title', 'Sizga mos tarif rejasini tanlang')}
-        </h1>
-        <p className="text-slate-400 text-sm md:text-base leading-relaxed">
-          {t('pricing_subtitle', "O'zingizga mos tarifni tanlang va botlaringizni 24/7 uzluksiz ishga tushiring")}
-        </p>
-      </div>
 
-      {/* Pricing Cards Grid */}
-      <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto items-stretch pt-4">
-        {plans.map((plan) => {
-          const isCurrentPlan = user && userTier === plan.id;
-          const isFree = plan.id === 'free';
+        {/* Pricing Cards Grid */}
+        <div className="grid md:grid-cols-3 gap-7 max-w-6xl mx-auto items-stretch pt-4">
+          {plans.map((plan) => {
+            const isCurrentPlan = user && userTier === plan.id;
+            const isFree = plan.id === 'free';
+            const isVip = plan.id === 'vip';
 
-          return (
-            <Card 
-              key={plan.id} 
-              className={`relative flex flex-col transition-all duration-300 rounded-2xl bg-[#111116] border overflow-visible ${
-                plan.popular 
-                  ? 'border-primary shadow-2xl shadow-primary/20 md:-translate-y-2 z-10' 
-                  : 'border-white/10 hover:border-white/20'
-              }`}
-            >
-              {plan.popular && (
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 bg-gradient-to-r from-primary to-indigo-600 text-white text-xs font-bold rounded-full shadow-xl flex items-center gap-1.5 whitespace-nowrap z-30 border border-white/20">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{t('pricing_popular_badge', 'ENG OMMABOP')}</span>
-                </div>
-              )}
-
-              <CardHeader className="pb-4">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-2xl font-bold text-white flex items-center gap-2">
-                    {plan.name}
-                  </CardTitle>
-                  {isCurrentPlan && (
-                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                      {t('pricing_current_plan', 'Joriy Tarif')}
-                    </span>
-                  )}
-                </div>
-                <CardDescription className="text-xs text-slate-400 min-h-[32px] pt-1">
-                  {plan.desc}
-                </CardDescription>
-              </CardHeader>
-
-              <CardContent className="flex-1 space-y-6">
-                <div className="border-b border-white/5 pb-6">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-4xl md:text-5xl font-extrabold text-white">{plan.price}</span>
-                    <span className="text-slate-400 text-sm">
-                      {isFree ? t('pricing_per_forever', '/abadiy') : t('pricing_per_month', '/oyiga')}
-                    </span>
+            return (
+              <Card
+                key={plan.id}
+                className={`relative flex flex-col transition-all duration-200 rounded-2xl overflow-visible ${
+                  plan.popular
+                    ? 'saas-card-warm border-2 border-[#FFB347] md:-translate-y-2 z-10'
+                    : isVip
+                      ? 'saas-card-violet'
+                      : 'saas-card'
+                }`}
+              >
+                {plan.popular && (
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 bg-[#FFB347] text-[#1A1523] text-xs font-bold rounded-lg shadow-md flex items-center gap-1.5 whitespace-nowrap z-30">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{"ENG OMMABOP"}</span>
                   </div>
-                  {plan.starsPrice && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-semibold">
-                      <span>yoki</span>
-                      <span className="font-bold text-amber-200">{plan.starsPrice}</span>
+                )}
+
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-2xl font-bold text-foreground">
+                      {plan.name}
+                    </CardTitle>
+                    {isCurrentPlan && (
+                      <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        {"Joriy Tarif"}
+                      </span>
+                    )}
+                  </div>
+                  <CardDescription className="text-xs text-muted-foreground min-h-[32px] pt-1">
+                    {plan.desc}
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="flex-1 space-y-6">
+                  <div className="border-b border-border pb-6">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-4xl md:text-5xl font-extrabold text-foreground tabular-nums font-mono">
+                        {plan.price}
+                      </span>
+                      <span className="text-muted-foreground text-sm">
+                        {isFree ? "/abadiy" : "/31 kun"}
+                      </span>
                     </div>
-                  )}
-                </div>
+                    {!isFree && (
+                      <p className="mt-1.5 text-sm font-semibold text-foreground/85 tabular-nums font-mono">
+                        ≈ {getFormattedPlanUzs(plan.priceUsd, usdToUzs)}
+                      </p>
+                    )}
+                  </div>
 
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                    {t('pricing_features_header', 'Tarif imkoniyatlari:')}
-                  </p>
-                  <ul className="space-y-3">
-                    {plan.features.map((f, j) => (
-                      <li key={j} className="flex items-start gap-2.5 text-xs md:text-sm text-slate-300 leading-snug">
-                        <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </CardContent>
+                  <div className="space-y-3">
+                    <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                      {"Tarif imkoniyatlari"}
+                    </p>
+                    <ul className="space-y-2.5">
+                      {plan.features.map((f, j) => (
+                        <li key={j} className="flex items-start gap-2.5 text-xs md:text-sm text-foreground/90 leading-snug">
+                          <Check
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              plan.popular
+                                ? 'text-[#D97706] dark:text-[#FFB347]'
+                                : isVip
+                                  ? 'text-[#5B3CC4] dark:text-[#C9AEFF]'
+                                  : 'text-emerald-600 dark:text-emerald-400'
+                            }`}
+                          />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </CardContent>
 
-              <CardFooter className="pt-2 pb-6 flex flex-col gap-2">
-                <Button 
-                  className={`w-full h-12 rounded-xl flex items-center justify-center gap-2 font-semibold text-sm cursor-pointer transition-all shadow-md ${
-                    isFree 
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-950/40' 
-                      : plan.popular 
-                        ? 'bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/30' 
-                        : 'bg-white/10 hover:bg-white/15 text-white border border-white/10'
-                  }`}
-                  onClick={() => handlePlanClick(plan)}
-                >
+                <CardFooter className="pt-2 pb-6 flex flex-col gap-2.5">
                   {isFree ? (
-                    <>
+                    <Button
+                      className="w-full h-11 rounded-xl flex items-center justify-center gap-2 font-bold text-sm cursor-pointer transition-all bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border"
+                      onClick={handleFreePlanClick}
+                    >
                       <span>{plan.button}</span>
                       <ArrowRight className="w-4 h-4" />
-                    </>
+                    </Button>
                   ) : (
-                    <>
-                      <MessageSquare className="w-4 h-4" />
+                    <a
+                      href={getPlanTelegramUrl(plan)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => handleSubscribeClick(plan)}
+                      className={`w-full h-11 rounded-xl flex items-center justify-center gap-2 font-bold text-sm cursor-pointer transition-all ${
+                        plan.popular
+                          ? 'bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] shadow-md shadow-[#FFB347]/20'
+                          : 'bg-[#B79AFF] hover:bg-[#A684FA] text-[#1A1523] shadow-md shadow-[#B79AFF]/20'
+                      }`}
+                    >
+                      <Send className="w-4 h-4" />
                       <span>{plan.button}</span>
-                    </>
+                      <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+                    </a>
                   )}
-                </Button>
-
-                {!isFree && (
-                  <a
-                    href={`https://t.me/${botUsername || 'CloudBotUz_bot'}?start=stars`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-2.5 px-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <span>⭐️ Stars bilan to'lash ({plan.starsPrice})</span>
-                    <ExternalLink className="w-3 h-3 opacity-70" />
-                  </a>
-                )}
-              </CardFooter>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Trust & Guarantee Badges */}
-      <div className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-4xl mx-auto">
-        <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 flex items-center gap-3.5">
-          <div className="p-2.5 rounded-lg bg-indigo-500/10 text-indigo-400">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="text-xs font-semibold text-white">{t('trust_uptime_title', '24/7 Ishonchli Uptime')}</h4>
-            <p className="text-[11px] text-slate-400">{t('trust_uptime_desc', "Botlaringiz hech qachon to'xtamaydi")}</p>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 flex items-center gap-3.5">
-          <div className="p-2.5 rounded-lg bg-emerald-500/10 text-emerald-400">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="text-xs font-semibold text-white">{t('trust_sec_title', 'Kafolatlangan Xavfsizlik')}</h4>
-            <p className="text-[11px] text-slate-400">{t('trust_sec_desc', "Ma'lumotlar va maxfiy kalitlar himoyasi")}</p>
-          </div>
-        </div>
-
-        <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 flex items-center gap-3.5">
-          <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
-            <Cpu className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="text-xs font-semibold text-white">{t('trust_ai_title', 'Botly AI Integratsiyasi')}</h4>
-            <p className="text-[11px] text-slate-400">{t('trust_ai_desc', 'Kod tuzatish va generatsiya yordamchisi')}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* FAQ Section */}
-      <div className="mt-24 max-w-3xl mx-auto">
-        <div className="text-center mb-10 space-y-2">
-          <h3 className="text-2xl md:text-3xl font-bold text-white">{t('faq_section_title', "Ko'p beriladigan savollar")}</h3>
-          <p className="text-xs md:text-sm text-slate-400">{t('faq_section_subtitle', "Tariflar va platforma bo'yicha eng muhim ma'lumotlar")}</p>
-        </div>
-
-        <div className="space-y-3">
-          {faqs.map((faq, idx) => {
-            const isOpen = activeFaq === idx;
-            return (
-              <div 
-                key={idx}
-                className="rounded-xl border border-white/5 bg-[#111116] overflow-hidden transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveFaq(isOpen ? null : idx)}
-                  className="w-full p-4 text-left flex items-center justify-between gap-4 text-sm font-semibold text-slate-200 hover:text-white cursor-pointer"
-                >
-                  <span className="flex items-center gap-2.5">
-                    <HelpCircle className="w-4 h-4 text-primary shrink-0" />
-                    <span>{faq.q}</span>
-                  </span>
-                  <span className="text-slate-400 text-lg font-light">{isOpen ? '−' : '+'}</span>
-                </button>
-                {isOpen && (
-                  <div className="px-4 pb-4 pt-1 text-xs md:text-sm text-slate-400 leading-relaxed border-t border-white/5">
-                    {faq.a}
-                  </div>
-                )}
-              </div>
+                </CardFooter>
+              </Card>
             );
           })}
         </div>
+
+        {/* Trust & Guarantee Badges */}
+        <div className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-4xl mx-auto">
+          <div className="p-4 rounded-2xl saas-card flex items-center gap-3.5">
+            <div className="p-2.5 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
+              <Clock className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold text-foreground">{"24/7 Ishonchli Uptime"}</h4>
+              <p className="text-xs text-muted-foreground">{"Botlaringiz doim barqaror ishlaydi"}</p>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl saas-card flex items-center gap-3.5">
+            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold text-foreground">{"Kafolatlangan Xavfsizlik"}</h4>
+              <p className="text-xs text-muted-foreground">{"Ma'lumotlar va maxfiy kalitlar himoyasi"}</p>
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl saas-card flex items-center gap-3.5">
+            <div className="p-2.5 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]">
+              <Cpu className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-xs font-bold text-foreground">{"Botly AI Integratsiyasi"}</h4>
+              <p className="text-xs text-muted-foreground">{"Kod tuzatish va generatsiya yordamchisi"}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* FAQ Section */}
+        <div className="mt-20 max-w-3xl mx-auto">
+          <div className="text-center mb-8 space-y-2">
+            <h2 className="text-2xl md:text-3xl font-bold text-foreground">{"Ko'p beriladigan savollar"}</h2>
+            <p className="text-xs md:text-sm text-muted-foreground">{"Tariflar va platforma bo'yicha eng muhim ma'lumotlar"}</p>
+          </div>
+
+          <div className="space-y-3">
+            {faqs.map((faq, idx) => {
+              const isOpen = activeFaq === idx;
+              return (
+                <div
+                  key={idx}
+                  className="rounded-2xl saas-card overflow-hidden transition-colors"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveFaq(isOpen ? null : idx)}
+                    className="w-full p-4 text-left flex items-center justify-between gap-4 text-sm font-semibold text-foreground hover:text-[#5B3CC4] dark:hover:text-[#D9C5FF] cursor-pointer whitespace-normal"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <HelpCircle className="w-4 h-4 text-[#B45309] dark:text-[#FFB347] shrink-0" />
+                      <span>{faq.q}</span>
+                    </span>
+                    <span className="text-muted-foreground text-lg font-light shrink-0">{isOpen ? '−' : '+'}</span>
+                  </button>
+                  {isOpen && (
+                    <div className="px-4 pb-4 pt-2 text-xs md:text-sm text-muted-foreground leading-relaxed border-t border-border">
+                      {faq.a}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
-      {/* Real Customer Reviews Section on Pricing Page */}
-      <div className="mt-20">
-        <CustomerReviews />
-      </div>
+      {/* Real Customer Reviews Section */}
+      <CustomerReviews />
 
       {/* Direct Telegram Support Banner */}
-      <div className="mt-16 p-6 rounded-2xl bg-gradient-to-r from-indigo-950/40 via-purple-950/20 to-slate-900 border border-indigo-500/20 max-w-3xl mx-auto text-center space-y-4">
-        <div className="space-y-1">
-          <h4 className="text-lg font-bold text-white">{t('support_title', 'Bot sozlashda yordam kerakmi?')}</h4>
-          <p className="text-xs text-slate-300">
-            {t('support_desc', "Administrator bilan to'g'ridan-to'g'ri Telegram orqali bog'lanishingiz mumkin.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <a
-            href="https://t.me/shoh_deweloper"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-semibold transition-colors shadow-lg shadow-sky-950/50"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>{t('support_btn', '@shoh_deweloper ga yozish')}</span>
-            <ExternalLink className="w-3.5 h-3.5 opacity-70" />
-          </a>
+      <div className="container mx-auto px-4 pb-20">
+        <div className="mt-12 p-6 md:p-8 rounded-3xl saas-card-violet max-w-3xl mx-auto text-center space-y-4">
+          <div className="space-y-1">
+            <h4 className="text-lg font-bold text-foreground">{"Bot sozlashda yordam kerakmi?"}</h4>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              {"Administrator bilan to'g'ridan-to'g'ri Telegram orqali bog'laning va 5 daqiqa ichida loyihangizni serverga joylashtiring."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="https://t.me/I_Shohjahon"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] text-xs font-bold transition-colors shadow-sm"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{"@I_Shohjahon ga yozish"}</span>
+              <ExternalLink className="w-3.5 h-3.5 opacity-75" />
+            </a>
+          </div>
         </div>
       </div>
-
-      {/* Subscription Request & Direct Message Modal */}
-      <AnimatePresence>
-        {isModalOpen && selectedPlan && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              transition={{ duration: 0.2 }}
-              className="bg-[#111116] border border-white/10 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden my-8"
-            >
-              {/* Modal Header */}
-              <div className="p-6 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-primary/10 rounded-xl text-primary">
-                    <Sparkles className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-bold tracking-tight text-white">{t('modal_sub_title', 'Obuna va Xabar Yuborish')}</h2>
-                    <p className="text-xs text-slate-400">
-                      <span className="font-semibold text-primary">{selectedPlan.name}</span> ({selectedPlan.price}/oy) {t('modal_sub_desc', "tarifi bo'yicha administratorga murojaat")}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full hover:bg-white/10 text-slate-400 hover:text-white"
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  <X className="w-5 h-5" />
-                </Button>
-              </div>
-
-              {/* Plan Badge Preview */}
-              <div className="px-6 py-3 bg-primary/5 border-b border-white/10 flex items-center justify-between text-xs font-medium">
-                <span className="flex items-center gap-1.5 text-primary">
-                  <ShieldCheck className="w-4 h-4" />
-                  {t('modal_sub_direct', 'Murojaatingiz bevosita administratsiyaga yetkaziladi')}
-                </span>
-                <span className="bg-primary/20 text-primary px-2.5 py-0.5 rounded-full font-bold">
-                  {selectedPlan.name} - {selectedPlan.price}
-                </span>
-              </div>
-
-              {/* Form Content */}
-              <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                {/* Name field */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    {t('modal_name_label', 'Ismingiz')}
-                  </label>
-                  <div className="relative">
-                    <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                    <input
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder={t('modal_name_placeholder', 'Ismingizni kiriting')}
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-white/10 bg-black/40 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Mandatory Phone field */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5 flex items-center justify-between">
-                    <span>{t('modal_phone_label', 'Telefon raqamingiz')}</span>
-                    <span className="text-rose-400 font-bold">{t('modal_required', '* Majburiy')}</span>
-                  </label>
-                  <div className="relative">
-                    <PhoneCall className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+998 90 123 45 67"
-                      className="w-full pl-9 pr-4 py-2.5 rounded-xl border border-white/10 bg-black/40 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-                      required
-                    />
-                  </div>
-                </div>
-
-                {/* Message Textarea */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
-                    {t('modal_msg_label', 'Xabaringiz')}
-                  </label>
-                  <textarea
-                    rows={4}
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder={t('modal_msg_placeholder', "Xabaringiz va obuna bo'yicha istaklaringizni shu yerga yozing...")}
-                    className="w-full p-3 rounded-xl border border-white/10 bg-black/40 text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 resize-none"
-                    required
-                  />
-                </div>
-
-                {/* Modal Actions */}
-                <div className="pt-2 flex items-center justify-end gap-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setIsModalOpen(false)}
-                    className="rounded-xl text-slate-400 hover:text-white"
-                  >
-                    {t('modal_cancel', 'Bekor qilish')}
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={sending}
-                    className="rounded-xl px-6 flex items-center gap-2 font-semibold shadow-lg shadow-primary/20 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer"
-                  >
-                    {sending ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>{t('modal_sending', 'Yuborilmoqda...')}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4" />
-                        <span>{t('modal_send_btn', 'Xabarni Yuborish')}</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 };
-
-

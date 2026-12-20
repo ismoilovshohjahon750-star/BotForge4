@@ -5,9 +5,9 @@
 
 import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { CallProvider } from './context/CallContext';
-import { LanguageProvider } from './context/LanguageContext';
 import { FeedbackProvider } from './context/FeedbackContext';
 import { FeedbackModal } from './components/FeedbackModal';
 import { Navbar } from './components/Navbar';
@@ -15,7 +15,6 @@ import { Landing } from './pages/Landing';
 import { Dashboard } from './pages/Dashboard';
 import { Pricing } from './pages/Pricing';
 import { Admin } from './pages/Admin';
-import { Messages } from './pages/Messages';
 import { Auth } from './pages/Auth';
 import { ResetPassword } from './pages/ResetPassword';
 import { BotlyAi } from './pages/BotlyAi';
@@ -25,9 +24,9 @@ import { Footer } from './components/Footer';
 import { Toaster } from './components/ui/sonner';
 
 const RouteLoadingFallback = () => (
-  <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] p-8 text-zinc-400">
-    <div className="w-8 h-8 border-2 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-3" />
-    <span className="text-xs text-zinc-400 font-medium">Sahifa yuklanmoqda...</span>
+  <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] p-8 text-muted-foreground">
+    <div className="w-8 h-8 border-2 border-[#B79AFF]/30 border-t-[#FFB347] rounded-full animate-spin mb-3" />
+    <span className="text-xs text-muted-foreground font-medium">Sahifa yuklanmoqda...</span>
   </div>
 );
 
@@ -35,8 +34,8 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: React.React
   const { user, loading, isAdmin } = useAuth();
   
   if (loading) return (
-    <div className="h-[60vh] flex flex-col items-center justify-center text-zinc-400">
-      <div className="w-8 h-8 border-2 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-3" />
+    <div className="h-[60vh] flex flex-col items-center justify-center text-muted-foreground">
+      <div className="w-8 h-8 border-2 border-[#B79AFF]/30 border-t-[#FFB347] rounded-full animate-spin mb-3" />
       <span className="text-xs">Profil tekshirilmoqda...</span>
     </div>
   );
@@ -48,12 +47,12 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: React.React
 
 function AppLayout() {
   const location = useLocation();
-  const isMessagesPage = location.pathname === '/messages';
+  const isBotlyAi = location.pathname.startsWith('/botly-ai');
 
   return (
-    <div className={`flex flex-col bg-background font-sans antialiased text-foreground ${isMessagesPage ? 'h-screen w-screen overflow-hidden' : 'min-h-screen'}`}>
+    <div className="flex flex-col bg-background font-sans antialiased text-foreground min-h-screen transition-colors duration-200">
       <Navbar />
-      <main className={`flex-1 flex flex-col w-full overflow-hidden ${isMessagesPage ? 'h-[calc(100vh-4rem)]' : ''}`}>
+      <main className="flex-1 flex flex-col w-full overflow-x-hidden">
         <Suspense fallback={<RouteLoadingFallback />}>
           <Routes>
             <Route path="/" element={<Landing />} />
@@ -66,11 +65,10 @@ function AppLayout() {
             <Route path="/botly-ai" element={<ProtectedRoute><BotlyAi /></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/admin" element={<ProtectedRoute adminOnly><Admin /></ProtectedRoute>} />
-            <Route path="/messages" element={<ProtectedRoute><Messages /></ProtectedRoute>} />
           </Routes>
         </Suspense>
       </main>
-      {!isMessagesPage && <Footer />}
+      {!isBotlyAi && <Footer />}
       <FeedbackModal />
       <Toaster position="top-right" duration={3500} richColors />
     </div>
@@ -79,8 +77,8 @@ function AppLayout() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <LanguageProvider>
+    <ThemeProvider>
+      <AuthProvider>
         <FeedbackProvider>
           <CallProvider>
             <Router>
@@ -88,8 +86,8 @@ export default function App() {
             </Router>
           </CallProvider>
         </FeedbackProvider>
-      </LanguageProvider>
-    </AuthProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

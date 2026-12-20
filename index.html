@@ -1,20 +1,26 @@
 <!doctype html>
-<html lang="uz" class="dark" style="color-scheme: dark;">
+<html lang="uz">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#09090b" />
-    <meta name="supported-color-schemes" content="dark" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FAF7FF" />
+    <meta name="supported-color-schemes" content="light dark" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
-    <title>CloudBot — Botlar uchun 24/7 Cloud Hosting</title>
-    <meta name="description" content="Telegram va Discord botlarini .zip orqali yuklab, 24/7 cloud hostingda ishga tushiruvchi SaaS platforma." />
-    <meta property="og:title" content="CloudBot — Botlar uchun 24/7 Cloud Hosting" />
-    <meta property="og:description" content="Telegram va Discord botlarini .zip orqali yuklab, 24/7 cloud hostingda ishga tushiruvchi SaaS platforma." />
-    <meta property="og:image" content="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <title>CloudBot — Botlar uçun 24/7 Cloud Hosting</title>
+    <meta name="description" content="Telegram va Discord botlarini .zip orqali yuklab, 24/7 cloud hostingda işga tuşiruvçi SaaS platforma." />
+    <meta property="og:title" content="CloudBot — Botlar uçun 24/7 Cloud Hosting" />
+    <meta property="og:description" content="Telegram va Discord botlarini .zip orqali yuklab, 24/7 cloud hostingda işga tuşiruvçi SaaS platforma." />
+    <meta property="og:image" content="/assets/cloudbot-brand-banner.jpg" />
     <meta property="og:type" content="website" />
     <!-- Google AdSense -->
     <script
@@ -24,6 +30,24 @@
     ></script>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script>
+      // Pre-hydration Light/Dark theme initialization (prevents flash of wrong theme)
+      (function() {
+        try {
+          var savedTheme = window.localStorage.getItem('cloudbot-theme');
+          var isDark = savedTheme === 'dark';
+          var root = document.documentElement;
+          if (isDark) {
+            root.classList.add('dark');
+            root.style.colorScheme = 'dark';
+          } else {
+            root.classList.remove('dark');
+            root.style.colorScheme = 'light';
+          }
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', isDark ? '#0D0B14' : '#FAF7FF');
+        } catch (_) {}
+      })();
+
       // Cleanly handle benign iframe WebSocket notices and Firestore transient offline/unavailable messages
       window.addEventListener('unhandledrejection', function(event) {
         var reason = event && (event.reason ? (event.reason.message || event.reason + '') : '');
@@ -53,7 +77,6 @@
         };
         console.error = function() {
           if (isBenignFirestoreNotice(arguments)) {
-            // Downgrade to subtle notice without triggering error trackers
             return;
           }
           return originalError.apply(console, arguments);
@@ -67,7 +90,6 @@
           window.localStorage.setItem(testKey, '1');
           window.localStorage.removeItem(testKey);
         } catch (e) {
-          console.warn('localStorage is restricted or unavailable, installing memory fallback');
           var memStore = {};
           var dummyStorage = {
             getItem: function(k) { return memStore.hasOwnProperty(k) ? memStore[k] : null; },
@@ -81,7 +103,6 @@
             Object.defineProperty(window, 'localStorage', { value: dummyStorage, configurable: true, writable: true });
           } catch (_) {}
         }
-        // Global object safety for older engines
         if (typeof globalThis === 'undefined') {
           window.globalThis = window;
         }
@@ -92,21 +113,27 @@
         box-sizing: border-box;
       }
       :root {
-        color-scheme: dark;
         --spacing: 4px;
         --tw-leading: 1.5;
+        --boot-bg: #FAF7FF;
+        --boot-fg: #1A1523;
+        --boot-muted: #5E5670;
+      }
+      html.dark {
+        --boot-bg: #0D0B14;
+        --boot-fg: #F7F5FC;
+        --boot-muted: #A9A2BE;
       }
       html, body {
         margin: 0;
         padding: 0;
         min-height: 100vh;
-        background-color: #09090b;
-        color: #fafafa;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background-color: var(--boot-bg);
+        color: var(--boot-fg);
+        font-family: 'Plus Jakarta Sans', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         -webkit-text-size-adjust: 100%;
         line-height: 1.5;
       }
-      /* Prevent unstyled raw browser links and buttons on any browser */
       a {
         color: inherit;
         text-decoration: none;
@@ -116,7 +143,6 @@
       }
       button, [role="button"] {
         font-family: inherit;
-        border: none;
         outline: none;
         display: inline-flex;
         align-items: center;
@@ -124,32 +150,34 @@
         box-sizing: border-box;
         line-height: 1.25;
       }
-      /* Ensure headings have healthy line-height and don't overlap */
       h1, h2, h3, h4, h5, h6 {
-        line-height: 1.25 !important;
+        line-height: 1.2;
         margin-top: 0;
       }
       p {
-        line-height: 1.5 !important;
+        line-height: 1.55;
       }
       #root {
         min-height: 100vh;
-        background-color: #09090b;
+        background-color: var(--boot-bg);
       }
     </style>
   </head>
-  <body class="bg-[#09090b] text-[#fafafa]">
-    <!-- App Initial Loader (Overlay that automatically fades out and removes itself immediately) -->
-    <div id="app-initial-loader" style="position: fixed; inset: 0; z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: #09090b; color: #e4e4e7; font-family: system-ui, -apple-system, sans-serif; padding: 20px; text-align: center; transition: opacity 0.25s ease-out;">
-      <div style="width: 44px; height: 44px; border: 3px solid rgba(34, 197, 94, 0.2); border-top-color: #22c55e; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 20px;"></div>
+  <body>
+    <!-- App Initial Loader -->
+    <div id="app-initial-loader" style="position: fixed; inset: 0; z-index: 999999; display: flex; flex-direction: column; align-items: center; justify-content: center; background-color: var(--boot-bg); color: var(--boot-fg); font-family: 'Plus Jakarta Sans', 'Noto Sans', system-ui, sans-serif; padding: 20px; text-align: center; transition: opacity 0.25s ease-out;">
+      <div style="width: 68px; height: 68px; border-radius: 18px; overflow: hidden; margin-bottom: 18px; background: #FFFFFF; box-shadow: 0 10px 28px rgba(29, 99, 237, 0.22); border: 1px solid rgba(29, 99, 237, 0.16); display: flex; align-items: center; justify-content: center;">
+        <img src="/favicon.svg" alt="CloudBot.uz" style="width: 100%; height: 100%; object-fit: contain;" />
+      </div>
+      <div style="width: 36px; height: 36px; border: 3px solid rgba(183, 154, 255, 0.3); border-top-color: #FFB347; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px;"></div>
       <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
-      <h3 id="loader-title" style="font-size: 18px; font-weight: 600; margin: 0 0 8px 0; color: #ffffff;">CloudBot yuklanmoqda...</h3>
-      <p id="loader-desc" style="font-size: 13px; color: #a1a1aa; max-width: 320px; margin: 0 auto 16px auto; line-height: 1.5;">
-        Iltimos kuting, xizmatlar ishga tushirilmoqda...
+      <h3 id="loader-title" style="font-size: 18px; font-weight: 700; margin: 0 0 8px 0; color: var(--boot-fg);">CloudBot yuklanmoqda...</h3>
+      <p id="loader-desc" style="font-size: 13px; color: var(--boot-muted); max-width: 320px; margin: 0 auto 16px auto; line-height: 1.5;">
+        Iltimos kuting, xizmatlar işga tuşirilmoqda...
       </p>
       <div id="loader-actions" style="display: none; margin-top: 14px; gap: 8px;">
-        <button onclick="refreshApp()" style="background: #22c55e; color: #000; font-weight: 600; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-size: 13px; margin: 0 4px;">Qayta yuklash</button>
-        <button onclick="clearAndReload()" style="background: #27272a; color: #fafafa; font-weight: 500; padding: 10px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.15); cursor: pointer; font-size: 13px; margin: 0 4px;">Keshni tozalash</button>
+        <button onclick="refreshApp()" style="background: #FFB347; color: #1A1523; font-weight: 700; padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer; font-size: 13px; margin: 0 4px;">Qayta yuklaş</button>
+        <button onclick="clearAndReload()" style="background: rgba(183, 154, 255, 0.18); color: var(--boot-fg); font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(183, 154, 255, 0.4); cursor: pointer; font-size: 13px; margin: 0 4px;">Keşni tozalaş</button>
       </div>
     </div>
 
@@ -167,8 +195,6 @@
           }, 300);
         }
       }
-
-      // Automatically dismiss the splash screen after 1.8 seconds max under any circumstance
       setTimeout(function() {
         dismissLoader();
       }, 1800);
@@ -200,7 +226,7 @@
           var actions = document.getElementById('loader-actions');
           var msg = e && (e.message || (e.error && e.error.message) || '');
           if (msg && !/ResizeObserver|Script error/i.test(msg)) {
-            if (desc) desc.textContent = "Yuklashda uzilish yuz berdi. Iltimos, sahifani qayta yuklang.";
+            if (desc) desc.textContent = "Yuklaşda uziliş yuz berdi. Iltimos, sahifani qayta yuklang.";
             if (actions) {
               actions.style.display = 'flex';
               actions.style.justifyContent = 'center';
@@ -209,12 +235,11 @@
         }
       });
 
-      // Quick fallback if module loading takes more than 4.5 seconds
       setTimeout(function() {
         if (!window.__hasAppLoaded) {
           var desc = document.getElementById('loader-desc');
           var actions = document.getElementById('loader-actions');
-          if (desc) desc.textContent = "Xizmatlar ulanishi kutilmoqda. Qayta yuklash tugmasini bosishingiz mumkin.";
+          if (desc) desc.textContent = "Xizmatlar ulanişi kutilmoqda. Qayta yuklaş tugmasini bosişingiz mumkin.";
           if (actions) {
             actions.style.display = 'flex';
             actions.style.justifyContent = 'center';

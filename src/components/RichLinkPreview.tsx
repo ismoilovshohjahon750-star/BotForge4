@@ -159,8 +159,8 @@ export const FormattedMessageText: React.FC<{ text: string; isMe?: boolean }> = 
               onClick={(e) => e.stopPropagation()}
               className={`underline font-medium break-all [overflow-wrap:anywhere] max-w-full transition-colors inline-flex items-center gap-1 ${
                 isMe
-                  ? 'text-cyan-100 hover:text-white decoration-cyan-300/60 hover:decoration-white'
-                  : 'text-cyan-400 hover:text-cyan-300 decoration-cyan-500/40 hover:decoration-cyan-300'
+                  ? 'text-current decoration-current/60 hover:opacity-80'
+                  : 'text-[#5B3CC4] dark:text-[#D9C5FF] hover:opacity-80 decoration-[#B79AFF]/50'
               }`}
             >
               <span className="break-all">{part}</span>
@@ -174,7 +174,7 @@ export const FormattedMessageText: React.FC<{ text: string; isMe?: boolean }> = 
   );
 };
 
-// Rich Link Preview Card Component in CloudBot dark glassmorphism styling
+// Rich Link Preview Card Component in CloudBot Modern SaaS styling
 export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({ url, isMe }) => {
   const [imageError, setImageError] = useState(false);
   const info = parseUrlInfo(url);
@@ -186,15 +186,15 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
         e.stopPropagation();
         window.open(info.url, '_blank', 'noopener,noreferrer');
       }}
-      className={`mt-2.5 w-full max-w-full rounded-xl overflow-hidden border transition-all cursor-pointer group shadow-lg ${
+      className={`mt-2.5 w-full max-w-full rounded-xl overflow-hidden border transition-all cursor-pointer group saas-card ${
         isMe
-          ? 'bg-[#0b141e]/90 border-cyan-400/30 hover:border-cyan-300/60 shadow-black/40'
-          : 'bg-[#0d101d]/90 border-white/10 hover:border-cyan-500/40 shadow-black/50'
+          ? 'bg-card/95 border-[#FFB347]/45 hover:border-[#FFB347]'
+          : 'bg-card border-border hover:border-[#B79AFF]/55'
       }`}
     >
       {/* Visual Thumbnail (if YouTube or Image) */}
       {info.imageUrl && !imageError && (
-        <div className="relative w-full h-36 sm:h-44 bg-black/80 overflow-hidden border-b border-white/10 flex items-center justify-center">
+        <div className="relative w-full h-36 sm:h-44 bg-muted overflow-hidden border-b border-border flex items-center justify-center">
           <img
             src={info.imageUrl}
             alt={info.title}
@@ -202,8 +202,8 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
           {info.isVideo && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/40 group-hover:bg-black/20 transition-colors">
-              <div className="w-12 h-12 rounded-full bg-rose-600/90 text-white flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/35 group-hover:bg-black/20 transition-colors">
+              <div className="w-12 h-12 rounded-full bg-rose-600/95 text-white flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
                 <Play className="w-5 h-5 fill-white ml-0.5" />
               </div>
             </div>
@@ -216,11 +216,11 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
         {/* Header with Favicon & Domain */}
         <div className="flex items-center justify-between gap-2 mb-1.5 min-w-0">
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 bg-white/10 flex items-center justify-center">
+            <div className="w-4 h-4 rounded-full overflow-hidden shrink-0 bg-muted flex items-center justify-center">
               {info.type === 'github' ? (
-                <Github className="w-3.5 h-3.5 text-white" />
+                <Github className="w-3.5 h-3.5 text-foreground" />
               ) : info.type === 'telegram' ? (
-                <TelegramIcon className="w-3.5 h-3.5 text-cyan-400" />
+                <TelegramIcon className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
               ) : (
                 <img
                   src={faviconUrl}
@@ -232,25 +232,25 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
                 />
               )}
             </div>
-            <span className="text-[11px] font-semibold tracking-wide text-cyan-400/90 uppercase font-mono truncate">
+            <span className="text-[11px] font-semibold tracking-wide text-[#5B3CC4] dark:text-[#D9C5FF] uppercase font-mono truncate">
               {info.domain}
             </span>
           </div>
 
-          <span className="text-[10px] text-zinc-400 group-hover:text-cyan-300 transition-colors flex items-center gap-1 shrink-0 font-medium">
+          <span className="text-[10px] text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1 shrink-0 font-medium">
             <span>Ochish</span>
             <ExternalLink className="w-3 h-3" />
           </span>
         </div>
 
         {/* Title */}
-        <h4 className="text-xs sm:text-sm font-bold text-white group-hover:text-cyan-200 transition-colors line-clamp-1 mb-0.5 break-words">
+        <h4 className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#5B3CC4] dark:group-hover:text-[#D9C5FF] transition-colors line-clamp-1 mb-0.5 break-words">
           {info.title}
         </h4>
 
         {/* Description / Subtext */}
         {info.description && (
-          <p className="text-[11px] text-zinc-400 line-clamp-2 leading-relaxed break-all [overflow-wrap:anywhere]">
+          <p className="text-[11px] text-muted-foreground line-clamp-2 leading-relaxed break-all [overflow-wrap:anywhere]">
             {info.description}
           </p>
         )}

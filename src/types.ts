@@ -21,6 +21,7 @@ export interface UserRole {
 export interface Bot {
   id: string;
   userId: string;
+  projectId?: string | null;
   userEmail?: string;
   name: string;
   language: string;
@@ -28,6 +29,35 @@ export interface Bot {
   entryPoint?: string;
   uptimeStart?: string;
   createdAt: string;
+}
+
+export interface HostedSite {
+  id: string;
+  projectId?: string | null;
+  name: string;
+  subdomain: string;
+  status: string;
+  framework?: string;
+  entry_file?: string;
+  web_root?: string;
+  created_at: string;
+  updated_at?: string;
+  url: string;
+  liveUrl: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  created_at: string;
+  updated_at?: string;
+  botsCount: number;
+  sitesCount: number;
+  servicesCount: number;
+  runningBotsCount: number;
+  bots: Bot[];
+  sites: HostedSite[];
 }
 
 export interface BotLog {
@@ -61,12 +91,17 @@ export interface ChatMessageItem {
   isCustomMarkdown?: boolean;
   files?: ChatFileItem[];
   secrets?: ChatSecretItem[];
+  projectMeta?: {
+    projectType?: string;
+    stack?: string;
+    label?: string;
+  };
 }
 
 export interface ChatHistory {
   id: string;
   userId: string;
-  persona: 'Agent' | 'Code Expert';
+  persona: 'Agent' | 'Coding' | 'Code Expert';
   text: string;
   messages?: ChatMessageItem[];
   timestamp: any;

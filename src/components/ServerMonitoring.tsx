@@ -20,8 +20,6 @@ import {
   Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { useTranslation } from '../context/LanguageContext';
-
 export interface NodeMetrics {
   cpuPercent: number;
   ramUsedMb: number;
@@ -82,38 +80,43 @@ interface MiniChartProps {
 const colorMap = {
   emerald: {
     stroke: '#10b981',
-    fillStart: 'rgba(16, 185, 129, 0.35)',
+    fillStart: 'rgba(16, 185, 129, 0.3)',
     fillEnd: 'rgba(16, 185, 129, 0.0)',
-    dot: '#34d399',
-    text: 'text-emerald-400'
+    dot: '#10b981',
+    text: 'text-emerald-600 dark:text-emerald-400',
+    dotBg: 'bg-emerald-500'
   },
   cyan: {
-    stroke: '#06b6d4',
-    fillStart: 'rgba(6, 182, 212, 0.35)',
-    fillEnd: 'rgba(6, 182, 212, 0.0)',
-    dot: '#22d3ee',
-    text: 'text-cyan-400'
+    stroke: '#7C5CFA',
+    fillStart: 'rgba(124, 92, 250, 0.3)',
+    fillEnd: 'rgba(124, 92, 250, 0.0)',
+    dot: '#B79AFF',
+    text: 'text-[#5B3CC4] dark:text-[#D9C5FF]',
+    dotBg: 'bg-[#B79AFF]'
   },
   indigo: {
-    stroke: '#6366f1',
-    fillStart: 'rgba(99, 102, 241, 0.35)',
-    fillEnd: 'rgba(99, 102, 241, 0.0)',
-    dot: '#818cf8',
-    text: 'text-indigo-400'
+    stroke: '#B79AFF',
+    fillStart: 'rgba(183, 154, 255, 0.3)',
+    fillEnd: 'rgba(183, 154, 255, 0.0)',
+    dot: '#C9AEFF',
+    text: 'text-[#5B3CC4] dark:text-[#D9C5FF]',
+    dotBg: 'bg-[#B79AFF]'
   },
   amber: {
-    stroke: '#f59e0b',
-    fillStart: 'rgba(245, 158, 11, 0.35)',
-    fillEnd: 'rgba(245, 158, 11, 0.0)',
-    dot: '#fbbf24',
-    text: 'text-amber-400'
+    stroke: '#FFB347',
+    fillStart: 'rgba(255, 179, 71, 0.32)',
+    fillEnd: 'rgba(255, 179, 71, 0.0)',
+    dot: '#FFB347',
+    text: 'text-[#B45309] dark:text-[#FFD895]',
+    dotBg: 'bg-[#FFB347]'
   },
   rose: {
     stroke: '#f43f5e',
-    fillStart: 'rgba(244, 63, 94, 0.35)',
+    fillStart: 'rgba(244, 63, 94, 0.3)',
     fillEnd: 'rgba(244, 63, 94, 0.0)',
     dot: '#fb7185',
-    text: 'text-rose-400'
+    text: 'text-rose-600 dark:text-rose-400',
+    dotBg: 'bg-rose-500'
   }
 };
 
@@ -131,7 +134,7 @@ export const MiniSparkline: React.FC<MiniChartProps> = ({
   if (!values || values.length === 0) {
     return (
       <div 
-        className="w-full rounded bg-muted/20 flex items-center justify-center text-[10px] text-muted-foreground"
+        className="w-full rounded bg-muted/40 flex items-center justify-center text-[10px] text-muted-foreground"
         style={{ height }}
       >
         Ma'lumotlar to'planmoqda...
@@ -172,10 +175,10 @@ export const MiniSparkline: React.FC<MiniChartProps> = ({
     <div className="relative w-full group select-none">
       <div className="flex items-center justify-between text-[10px] mb-1 text-muted-foreground">
         <span className="font-medium flex items-center gap-1">
-          <span className={`w-1.5 h-1.5 rounded-full ${scheme.text.replace('text-', 'bg-')}`} />
+          <span className={`w-1.5 h-1.5 rounded-full ${scheme.dotBg}`} />
           {label} trend
         </span>
-        <span className="font-mono text-foreground font-semibold">
+        <span className="font-mono text-foreground font-semibold tabular-nums">
           {activePoint.val}{unit}
           {activePoint.time && (
             <span className="text-muted-foreground ml-1 font-normal">
@@ -186,7 +189,7 @@ export const MiniSparkline: React.FC<MiniChartProps> = ({
       </div>
 
       <div 
-        className="relative overflow-hidden rounded bg-black/20 border border-white/5 p-0.5"
+        className="relative overflow-hidden rounded bg-background/70 dark:bg-[#13101C]/80 border border-border p-0.5"
         style={{ height }}
         onMouseLeave={() => setHoverIndex(null)}
       >
@@ -197,13 +200,13 @@ export const MiniSparkline: React.FC<MiniChartProps> = ({
         >
           <defs>
             <linearGradient id={`grad-${chartId}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={scheme.stroke} stopOpacity="0.4" />
+              <stop offset="0%" stopColor={scheme.stroke} stopOpacity="0.35" />
               <stop offset="100%" stopColor={scheme.stroke} stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
           {/* Background grid lines */}
-          <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="currentColor" strokeOpacity="0.08" strokeDasharray="2,2" />
+          <line x1="0" y1={height / 2} x2={width} y2={height / 2} stroke="currentColor" strokeOpacity="0.1" strokeDasharray="2,2" />
 
           {/* Area Fill */}
           <path d={areaPath} fill={`url(#grad-${chartId})`} />
@@ -225,7 +228,7 @@ export const MiniSparkline: React.FC<MiniChartProps> = ({
               cy={activePoint.y} 
               r="2.75" 
               fill={scheme.dot} 
-              stroke="#0f172a" 
+              stroke="var(--card)" 
               strokeWidth="1.5" 
               className="transition-all duration-150"
             />
@@ -253,63 +256,10 @@ export const MiniSparkline: React.FC<MiniChartProps> = ({
   );
 };
 
-const DEFAULT_NODES: HostedNode[] = [
-  {
-    id: "master",
-    name: "Master Cloud VPS (Frankfurt)",
-    role: "master",
-    technology: "Docker & PM2 Isolated Engine",
-    region: "Frankfurt, DE",
-    flag: "🇩🇪",
-    status: "online",
-    is_active: 1,
-    weight: 100,
-    specs: { vcpu: 4, vcpuLabel: "4 vCPU AMD EPYC", ramMb: 8192, ramGb: "8.0 GB" },
-    metrics: { cpuPercent: 12, ramUsedMb: 1420, ramTotalMb: 8192, ramPercent: 17, latencyMs: 14, activeBots: 3, uptimeSeconds: 245000, loadStatus: "healthy" },
-    history: [
-      { time: "12:00", cpu: 14, ram: 17 },
-      { time: "12:05", cpu: 12, ram: 17 },
-      { time: "12:10", cpu: 15, ram: 18 },
-      { time: "12:15", cpu: 11, ram: 17 },
-      { time: "12:20", cpu: 12, ram: 17 }
-    ]
-  },
-  {
-    id: "worker_helsinki",
-    name: "Runner-01 (Helsinki High-Perf)",
-    role: "worker",
-    technology: "2vCPU KVM Worker Node",
-    region: "Helsinki, FI",
-    flag: "🇫🇮",
-    status: "online",
-    is_active: 1,
-    weight: 90,
-    specs: { vcpu: 2, vcpuLabel: "2 vCPU Dedicated", ramMb: 4096, ramGb: "4.0 GB" },
-    metrics: { cpuPercent: 8, ramUsedMb: 680, ramTotalMb: 4096, ramPercent: 16, latencyMs: 28, activeBots: 2, uptimeSeconds: 180000, loadStatus: "healthy" },
-    history: [
-      { time: "12:00", cpu: 9, ram: 16 },
-      { time: "12:05", cpu: 8, ram: 16 },
-      { time: "12:10", cpu: 10, ram: 16 },
-      { time: "12:15", cpu: 7, ram: 16 },
-      { time: "12:20", cpu: 8, ram: 16 }
-    ]
-  }
-];
-
 export const ServerMonitoring: React.FC = () => {
-  const { t } = useTranslation();
-  const [nodes, setNodes] = useState<HostedNode[]>(DEFAULT_NODES);
-  const [summary, setSummary] = useState<ClusterSummary | null>({
-    totalNodes: 2,
-    onlineNodes: 2,
-    totalVcpu: 6,
-    totalRamMb: 12288,
-    totalRamGb: "12.0 GB",
-    avgCpuPercent: 10,
-    avgRamPercent: 17,
-    totalActiveBots: 5
-  });
-  const [loading, setLoading] = useState(false);
+  const [nodes, setNodes] = useState<HostedNode[]>([]);
+  const [summary, setSummary] = useState<ClusterSummary | null>(null);
+  const [loading, setLoading] = useState(true);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [regionFilter, setRegionFilter] = useState<string>('all');
@@ -399,30 +349,30 @@ export const ServerMonitoring: React.FC = () => {
   };
 
   return (
-    <Card className="border-border/80 bg-card/60 backdrop-blur-sm shadow-sm overflow-hidden w-full min-w-0" id="server-monitoring-panel">
-      <CardHeader className="pb-3 border-b border-border/40">
+    <Card className="saas-card rounded-2xl overflow-hidden w-full min-w-0" id="server-monitoring-panel">
+      <CardHeader className="pb-3 border-b border-border">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 rounded-md bg-primary/10 text-primary">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="p-1.5 rounded-lg bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]">
                 <Activity className="w-5 h-5" />
               </div>
               <CardTitle className="text-lg font-bold tracking-tight">
-                {t('dash_serverMonitoring', 'Server Monitoring & Klaster Telemetriyasi')}
+                {"Server Monitoring & Klaster Telemetriyasi"}
               </CardTitle>
-              <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-400 border-emerald-500/30 flex items-center gap-1.5">
+              <Badge variant="outline" className="text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 flex items-center gap-1.5 tabular-nums">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 {summary ? `${summary.onlineNodes}/${summary.totalNodes} Tugun Faol` : "Jonli"}
               </Badge>
             </div>
             <CardDescription className="text-xs">
-              {t('dash_serverMonitoringDesc', 'Barcha ulangan server tugunlarining real-vaqt CPU va RAM resurslari monitoringi')}
+              {"Barcha ulangan server tugunlarining real-vaqt CPU va RAM resurslari monitoringi"}
             </CardDescription>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
             {/* View Mode Switcher */}
-            <div className="inline-flex rounded-lg border border-border/60 bg-muted/30 p-0.5">
+            <div className="inline-flex rounded-lg border border-border bg-muted/50 p-0.5">
               <Button
                 variant={viewMode === 'cards' ? 'secondary' : 'ghost'}
                 size="sm"
@@ -449,11 +399,11 @@ export const ServerMonitoring: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              className={`h-7 px-2 text-xs gap-1.5 ${autoRefresh ? 'border-primary/50 text-primary' : 'text-muted-foreground'}`}
+              className={`h-7 px-2 text-xs gap-1.5 ${autoRefresh ? 'border-[#B79AFF]/60 text-[#5B3CC4] dark:text-[#D9C5FF]' : 'text-muted-foreground'}`}
               onClick={() => setAutoRefresh(!autoRefresh)}
               title={autoRefresh ? "Avtomatik yangilanishni to'xtatish" : "Avtomatik yangilanishni yoqish"}
             >
-              <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-primary animate-ping' : 'bg-muted-foreground'}`} />
+              <span className={`w-1.5 h-1.5 rounded-full ${autoRefresh ? 'bg-[#B79AFF] animate-ping' : 'bg-muted-foreground'}`} />
               {autoRefresh ? "Jonli (6s)" : "Pauza"}
             </Button>
 
@@ -473,39 +423,39 @@ export const ServerMonitoring: React.FC = () => {
 
         {/* Aggregate Cluster Quick Stats */}
         {summary && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-3 mt-1 border-t border-border/30">
-            <div className="p-2.5 rounded-lg bg-background/50 border border-border/40">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 mt-1 border-t border-border/60">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
                 <span className="flex items-center gap-1">
-                  <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+                  <Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   Klaster CPU
                 </span>
-                <span className="font-mono font-semibold text-foreground">{summary.avgCpuPercent}%</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">{summary.avgCpuPercent}%</span>
               </div>
               <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                 <div 
                   className={`h-full transition-all duration-500 rounded-full ${
-                    summary.avgCpuPercent > 80 ? 'bg-rose-500' : (summary.avgCpuPercent > 50 ? 'bg-amber-500' : 'bg-emerald-500')
+                    summary.avgCpuPercent > 80 ? 'bg-rose-500' : (summary.avgCpuPercent > 50 ? 'bg-[#FFB347]' : 'bg-emerald-500')
                   }`}
                   style={{ width: `${Math.min(100, Math.max(5, summary.avgCpuPercent))}%` }}
                 />
               </div>
-              <div className="text-[10px] text-muted-foreground mt-1">
+              <div className="text-[10px] text-muted-foreground mt-1 tabular-nums">
                 Jami: {summary.totalVcpu} vCPU quvvati
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg bg-background/50 border border-border/40">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
               <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
                 <span className="flex items-center gap-1">
-                  <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+                  <HardDrive className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                   Klaster RAM
                 </span>
-                <span className="font-mono font-semibold text-foreground">{summary.avgRamPercent}%</span>
+                <span className="font-mono font-semibold text-foreground tabular-nums">{summary.avgRamPercent}%</span>
               </div>
               <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                 <div 
-                  className="h-full bg-cyan-500 transition-all duration-500 rounded-full"
+                  className="h-full bg-[#B79AFF] transition-all duration-500 rounded-full"
                   style={{ width: `${Math.min(100, Math.max(5, summary.avgRamPercent))}%` }}
                 />
               </div>
@@ -514,29 +464,29 @@ export const ServerMonitoring: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg bg-background/50 border border-border/40">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
               <div className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                <Server className="w-3.5 h-3.5 text-indigo-400" />
+                <Server className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                 Klaster Sig'imi
               </div>
-              <div className="text-sm font-bold font-mono text-foreground">
+              <div className="text-sm font-bold font-mono text-foreground tabular-nums">
                 {summary.totalNodes} ta Server
               </div>
-              <div className="text-[10px] text-emerald-400 mt-0.5 flex items-center gap-1 font-medium">
+              <div className="text-[10px] text-emerald-700 dark:text-emerald-400 mt-0.5 flex items-center gap-1 font-medium">
                 <CheckCircle2 className="w-3 h-3" />
                 100% Aloqa barqaror
               </div>
             </div>
 
-            <div className="p-2.5 rounded-lg bg-background/50 border border-border/40">
+            <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
               <div className="text-xs text-muted-foreground flex items-center gap-1 mb-1">
-                <Zap className="w-3.5 h-3.5 text-amber-400" />
+                <Zap className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
                 Yuklama & Aloqa
               </div>
-              <div className="text-sm font-bold font-mono text-foreground flex items-center gap-1">
+              <div className="text-sm font-bold font-mono text-foreground flex items-center gap-1 tabular-nums">
                 {summary.totalActiveBots} ta Faol Bot
               </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 font-mono">
+              <div className="text-[10px] text-muted-foreground mt-0.5 font-mono tabular-nums">
                 Yangilandi: {lastUpdated.toLocaleTimeString()}
               </div>
             </div>
@@ -559,10 +509,10 @@ export const ServerMonitoring: React.FC = () => {
             <button
               key={f.id}
               onClick={() => setRegionFilter(f.id)}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
                 regionFilter === f.id
-                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                  : 'bg-muted/40 text-muted-foreground hover:bg-muted/70 hover:text-foreground'
+                  ? 'bg-[#FFB347] text-[#1A1523] font-bold shadow-xs'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
               }`}
             >
               {f.label}
@@ -574,7 +524,7 @@ export const ServerMonitoring: React.FC = () => {
       <CardContent className="pt-4">
         {loading && nodes.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground text-sm flex flex-col items-center justify-center gap-2">
-            <RefreshCw className="w-6 h-6 animate-spin text-primary" />
+            <RefreshCw className="w-6 h-6 animate-spin text-[#FFB347]" />
             <span>Klaster serverlarining CPU va RAM telemetriyasi yuklanmoqda...</span>
           </div>
         ) : filteredNodes.length === 0 ? (
@@ -596,7 +546,7 @@ export const ServerMonitoring: React.FC = () => {
               return (
                 <div 
                   key={node.id}
-                  className="rounded-xl border border-border/60 bg-background/40 hover:bg-background/70 hover:border-border transition-all duration-200 p-4 space-y-3 shadow-xs"
+                  className="rounded-xl border border-border bg-muted/25 hover:bg-muted/45 hover:border-[#B79AFF]/50 transition-all duration-200 p-4 space-y-3 shadow-xs"
                 >
                   {/* Node Header */}
                   <div className="flex items-start justify-between gap-2">
@@ -607,12 +557,12 @@ export const ServerMonitoring: React.FC = () => {
                           {node.name}
                         </h4>
                         {isRailway2vCPU && (
-                          <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[10px] px-1.5 py-0 font-semibold gap-0.5">
+                          <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/35 text-[10px] px-1.5 py-0 font-semibold gap-0.5">
                             ⚡ 2vCPU / 2GB
                           </Badge>
                         )}
                         {node.role === 'master' && (
-                          <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30 text-[10px] px-1.5 py-0">
+                          <Badge variant="outline" className="bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/35 text-[10px] px-1.5 py-0">
                             Master Engine
                           </Badge>
                         )}
@@ -627,7 +577,7 @@ export const ServerMonitoring: React.FC = () => {
                     </div>
 
                     <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[11px] font-semibold gap-1">
+                      <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[11px] font-semibold gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         ONLINE
                       </Badge>
@@ -639,7 +589,7 @@ export const ServerMonitoring: React.FC = () => {
                         disabled={testingNodeId === node.id}
                         title="Tugunni tekshirish / ping"
                       >
-                        <Wifi className={`w-3.5 h-3.5 ${testingNodeId === node.id ? 'animate-spin text-primary' : ''}`} />
+                        <Wifi className={`w-3.5 h-3.5 ${testingNodeId === node.id ? 'animate-spin text-[#FFB347]' : ''}`} />
                       </Button>
                     </div>
                   </div>
@@ -647,14 +597,14 @@ export const ServerMonitoring: React.FC = () => {
                   {/* CPU & RAM Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     {/* CPU Box */}
-                    <div className="rounded-lg bg-black/20 border border-white/5 p-3 space-y-2">
+                    <div className="rounded-lg bg-card border border-border p-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                          <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+                          <Cpu className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                           CPU Bandligi
                         </span>
-                        <span className={`text-base font-bold font-mono ${
-                          node.metrics.cpuPercent > 80 ? 'text-rose-400' : (node.metrics.cpuPercent > 60 ? 'text-amber-400' : 'text-emerald-400')
+                        <span className={`text-base font-bold font-mono tabular-nums ${
+                          node.metrics.cpuPercent > 80 ? 'text-rose-600 dark:text-rose-400' : (node.metrics.cpuPercent > 60 ? 'text-[#B45309] dark:text-[#FFD895]' : 'text-emerald-600 dark:text-emerald-400')
                         }`}>
                           {node.metrics.cpuPercent}%
                         </span>
@@ -671,10 +621,10 @@ export const ServerMonitoring: React.FC = () => {
                       />
 
                       {/* Progress Bar */}
-                      <div className="w-full h-1 bg-muted/40 rounded-full overflow-hidden">
+                      <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
                         <div 
                           className={`h-full transition-all duration-300 rounded-full ${
-                            node.metrics.cpuPercent > 80 ? 'bg-rose-500' : (node.metrics.cpuPercent > 60 ? 'bg-amber-500' : 'bg-emerald-500')
+                            node.metrics.cpuPercent > 80 ? 'bg-rose-500' : (node.metrics.cpuPercent > 60 ? 'bg-[#FFB347]' : 'bg-emerald-500')
                           }`}
                           style={{ width: `${Math.min(100, Math.max(3, node.metrics.cpuPercent))}%` }}
                         />
@@ -682,14 +632,14 @@ export const ServerMonitoring: React.FC = () => {
                     </div>
 
                     {/* RAM Box */}
-                    <div className="rounded-lg bg-black/20 border border-white/5 p-3 space-y-2">
+                    <div className="rounded-lg bg-card border border-border p-3 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
-                          <HardDrive className="w-3.5 h-3.5 text-cyan-400" />
+                          <HardDrive className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
                           RAM Ishlatilishi
                         </span>
                         <div className="text-right">
-                          <span className="text-base font-bold font-mono text-cyan-400">
+                          <span className="text-base font-bold font-mono tabular-nums text-[#5B3CC4] dark:text-[#D9C5FF]">
                             {node.metrics.ramPercent}%
                           </span>
                         </div>
@@ -707,13 +657,13 @@ export const ServerMonitoring: React.FC = () => {
 
                       {/* Progress Bar & MB Label */}
                       <div className="space-y-1">
-                        <div className="w-full h-1 bg-muted/40 rounded-full overflow-hidden">
+                        <div className="w-full h-1 bg-muted rounded-full overflow-hidden">
                           <div 
-                            className="h-full bg-cyan-500 transition-all duration-300 rounded-full"
+                            className="h-full bg-[#B79AFF] transition-all duration-300 rounded-full"
                             style={{ width: `${Math.min(100, Math.max(3, node.metrics.ramPercent))}%` }}
                           />
                         </div>
-                        <div className="flex justify-between text-[10px] text-muted-foreground font-mono">
+                        <div className="flex justify-between text-[10px] text-muted-foreground font-mono tabular-nums">
                           <span>{node.metrics.ramUsedMb} MB</span>
                           <span>{node.metrics.ramTotalMb} MB</span>
                         </div>
@@ -722,19 +672,19 @@ export const ServerMonitoring: React.FC = () => {
                   </div>
 
                   {/* Node Sub-Footer Status */}
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground border-t border-border/30">
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-muted-foreground border-t border-border/60">
                     <div className="flex items-center gap-3">
-                      <span className="flex items-center gap-1 font-mono">
+                      <span className="flex items-center gap-1 font-mono tabular-nums">
                         <Clock className="w-3 h-3 text-muted-foreground" />
                         Ping: <span className="text-foreground font-semibold">{node.metrics.latencyMs}ms</span>
                       </span>
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-1 tabular-nums">
                         Yuklama vazni: <span className="font-semibold text-foreground">{node.weight}x</span>
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className={node.metrics.activeBots > 0 ? "text-emerald-400 font-medium" : "text-muted-foreground/80 font-normal"}>
+                      <span className={node.metrics.activeBots > 0 ? "text-emerald-700 dark:text-emerald-400 font-medium" : "text-muted-foreground font-normal"}>
                         {node.metrics.activeBots > 0 ? `${node.metrics.activeBots} ta bot yo'naltirilgan` : "Bo'sh (0 ta bot)"}
                       </span>
                     </div>
@@ -745,9 +695,9 @@ export const ServerMonitoring: React.FC = () => {
           </div>
         ) : (
           /* Table View */
-          <div className="overflow-x-auto rounded-lg border border-border/60">
+          <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-xs text-left">
-              <thead className="bg-muted/40 text-muted-foreground text-[11px] uppercase tracking-wider font-semibold border-b border-border/60">
+              <thead className="bg-muted/50 text-muted-foreground text-[11px] uppercase tracking-wider font-semibold border-b border-border">
                 <tr>
                   <th className="py-2.5 px-3">Tugun</th>
                   <th className="py-2.5 px-3">Texnologiya</th>
@@ -758,9 +708,9 @@ export const ServerMonitoring: React.FC = () => {
                   <th className="py-2.5 px-3 text-right">Holat</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody className="divide-y divide-border/60">
                 {filteredNodes.map(node => (
-                  <tr key={node.id} className="hover:bg-muted/20 transition-colors">
+                  <tr key={node.id} className="hover:bg-muted/30 transition-colors">
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2">
                         <span className="text-base">{node.flag}</span>
@@ -768,7 +718,7 @@ export const ServerMonitoring: React.FC = () => {
                           <div className="font-semibold text-foreground flex items-center gap-1">
                             {node.name}
                             {node.role === 'master' && (
-                              <span className="text-[10px] text-primary font-mono">(Master)</span>
+                              <span className="text-[10px] text-[#5B3CC4] dark:text-[#D9C5FF] font-mono">(Master)</span>
                             )}
                           </div>
                           <div className="text-[10px] text-muted-foreground">{node.region}</div>
@@ -778,16 +728,16 @@ export const ServerMonitoring: React.FC = () => {
                     <td className="py-3 px-3 text-muted-foreground font-mono">
                       {node.technology}
                     </td>
-                    <td className="py-3 px-3 font-mono font-medium">
+                    <td className="py-3 px-3 font-mono font-medium tabular-nums">
                       {node.specs.vcpuLabel} / {node.specs.ramGb}
                     </td>
                     <td className="py-3 px-3">
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] font-mono">
-                          <span className="font-bold text-emerald-400">{node.metrics.cpuPercent}%</span>
+                        <div className="flex justify-between text-[11px] font-mono tabular-nums">
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{node.metrics.cpuPercent}%</span>
                           <span className="text-muted-foreground text-[10px]">{node.specs.vcpuLabel}</span>
                         </div>
-                        <div className="w-full h-1.5 bg-muted/60 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                           <div 
                             className="h-full bg-emerald-500 rounded-full transition-all duration-300"
                             style={{ width: `${Math.min(100, Math.max(4, node.metrics.cpuPercent))}%` }}
@@ -797,23 +747,23 @@ export const ServerMonitoring: React.FC = () => {
                     </td>
                     <td className="py-3 px-3">
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] font-mono">
-                          <span className="font-bold text-cyan-400">{node.metrics.ramPercent}%</span>
+                        <div className="flex justify-between text-[11px] font-mono tabular-nums">
+                          <span className="font-bold text-[#5B3CC4] dark:text-[#D9C5FF]">{node.metrics.ramPercent}%</span>
                           <span className="text-muted-foreground text-[10px]">{node.metrics.ramUsedMb}MB</span>
                         </div>
-                        <div className="w-full h-1.5 bg-muted/60 rounded-full overflow-hidden">
+                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
                           <div 
-                            className="h-full bg-cyan-500 rounded-full transition-all duration-300"
+                            className="h-full bg-[#B79AFF] rounded-full transition-all duration-300"
                             style={{ width: `${Math.min(100, Math.max(4, node.metrics.ramPercent))}%` }}
                           />
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-3 font-mono">
+                    <td className="py-3 px-3 font-mono tabular-nums">
                       <span className="text-foreground font-medium">{node.metrics.latencyMs} ms</span>
                     </td>
                     <td className="py-3 px-3 text-right">
-                      <Badge className="bg-emerald-500/15 text-emerald-400 border-emerald-500/30 text-[10px] font-semibold">
+                      <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-semibold">
                         ONLINE
                       </Badge>
                     </td>
