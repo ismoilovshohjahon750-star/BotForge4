@@ -112,8 +112,8 @@ export const ResetPassword: React.FC = () => {
     if (strengthScore === 2 || strengthScore === 3) {
       return {
         label: "O'rtacha",
-        color: "text-[#B45309] dark:text-[#FFD895]",
-        barColor: "bg-[#FFB347]",
+        color: "text-[#1E263B] dark:text-[#DCE3EF]",
+        barColor: "bg-[#536684]",
         percent: 65,
       };
     }
@@ -197,13 +197,13 @@ export const ResetPassword: React.FC = () => {
 
   return (
     <div className="relative min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 sm:p-6 overflow-hidden bg-background text-foreground">
-      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[500px] h-[360px] bg-[#B79AFF]/15 dark:bg-[#B79AFF]/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 right-1/4 w-[420px] h-[320px] bg-[#FFB347]/15 dark:bg-[#FFB347]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-[500px] h-[360px] bg-[#536684]/15 dark:bg-[#536684]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute -bottom-32 right-1/4 w-[420px] h-[320px] bg-[#98A9C4]/15 dark:bg-[#98A9C4]/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative w-full max-w-md z-10">
         {isSuccess ? (
           <Card className="saas-card rounded-3xl overflow-hidden text-center">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FFB347] to-[#B79AFF]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#536684] to-[#98A9C4]" />
             <CardHeader className="pt-8 pb-4">
               <div className="mx-auto w-16 h-16 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 flex items-center justify-center mb-4">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
@@ -219,7 +219,7 @@ export const ResetPassword: React.FC = () => {
               <Button
                 type="button"
                 onClick={() => navigate('/auth')}
-                className="w-full py-6 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-6 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold text-sm shadow-md cursor-pointer flex items-center justify-center gap-2"
               >
                 <span>Tizimga Kirish</span>
                 <ArrowLeft className="w-4 h-4 rotate-180" />
@@ -228,7 +228,7 @@ export const ResetPassword: React.FC = () => {
           </Card>
         ) : isVerifyingCode ? (
           <Card className="saas-card rounded-3xl p-8 text-center">
-            <Loader2 className="w-10 h-10 text-[#5B3CC4] dark:text-[#C9AEFF] animate-spin mx-auto mb-4" />
+            <Loader2 className="w-10 h-10 text-[#303D59] dark:text-[#DCE3EF] animate-spin mx-auto mb-4" />
             <h3 className="text-lg font-bold text-foreground">Havola tekshirilmoqda...</h3>
             <p className="text-xs text-muted-foreground mt-2">Iltimos kuting, xavfsizlik kodi tekshirilmoqda.</p>
           </Card>
@@ -267,7 +267,7 @@ export const ResetPassword: React.FC = () => {
                   <Button
                     type="submit"
                     disabled={isSendingLink}
-                    className="w-full py-5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold text-xs shadow-sm"
+                    className="w-full py-5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold text-xs shadow-sm"
                   >
                     {isSendingLink ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                     Qayta Havola Yuborish
@@ -285,12 +285,12 @@ export const ResetPassword: React.FC = () => {
           </Card>
         ) : !oobCode ? (
           <Card className="saas-card rounded-3xl overflow-hidden">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FFB347] to-[#B79AFF]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#536684] to-[#98A9C4]" />
             <CardHeader className="text-center pt-6 pb-4">
               <div className="flex items-center justify-center gap-3 mb-3">
                 <div className="relative">
                   <LogoIcon size={58} className="shadow-md" />
-                  <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#FFB347] text-[#1A1523] flex items-center justify-center shadow-md border-2 border-card">
+                  <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] flex items-center justify-center shadow-md border-2 border-card">
                     <Lock className="w-3 h-3" />
                   </div>
                 </div>
@@ -341,7 +341,7 @@ export const ResetPassword: React.FC = () => {
                   <Button
                     type="submit"
                     disabled={isSendingLink}
-                    className="w-full py-6 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-extrabold text-sm shadow-md cursor-pointer transition-all"
+                    className="w-full py-6 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-extrabold text-sm shadow-md cursor-pointer transition-all"
                   >
                     {isSendingLink ? (
                       <>
@@ -368,13 +368,13 @@ export const ResetPassword: React.FC = () => {
           </Card>
         ) : (
           <Card className="saas-card rounded-3xl overflow-hidden">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FFB347] to-[#B79AFF]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#536684] to-[#98A9C4]" />
 
             <CardHeader className="text-center pt-7 pb-4">
               <div className="flex items-center justify-center gap-2.5 mb-3">
                 <div className="relative">
                   <LogoIcon size={58} className="shadow-md" />
-                  <div className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#FFB347] text-[#1A1523] flex items-center justify-center shadow-md border-2 border-card">
+                  <div className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] flex items-center justify-center shadow-md border-2 border-card">
                     <Lock className="w-2.5 h-2.5 stroke-[2.5]" />
                   </div>
                 </div>
@@ -387,7 +387,7 @@ export const ResetPassword: React.FC = () => {
 
               <CardDescription className="text-xs text-muted-foreground mt-1.5 max-w-xs mx-auto">
                 {verifiedEmail ? (
-                  <span><strong className="text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold">{verifiedEmail}</strong> hisobi uchun yangi maxfiy parol o'rnating.</span>
+                  <span><strong className="text-[#303D59] dark:text-[#DCE3EF] font-semibold">{verifiedEmail}</strong> hisobi uchun yangi maxfiy parol o'rnating.</span>
                 ) : (
                   "Hisobingiz uchun yangi xavfsiz va mustahkam parol tanlang."
                 )}
@@ -502,7 +502,7 @@ export const ResetPassword: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={!isFormValid}
-                  className="w-full py-6 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-extrabold text-sm shadow-md disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer flex items-center justify-center gap-2 mt-2"
+                  className="w-full py-6 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-extrabold text-sm shadow-md disabled:opacity-50 disabled:pointer-events-none transition-all cursor-pointer flex items-center justify-center gap-2 mt-2"
                 >
                   {isSubmitting ? (
                     <>

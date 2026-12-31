@@ -39,21 +39,21 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
       title: "1. Foydalanuvchilar va Kirish Nuqtasi (Cloudflare DNS & Edge)",
       badge: "Xavfsizlik & Tezlik",
       desc: "Mijozlarning (Telegram / Web) so'rovlari birinchi navbatda Cloudflare DDoS himoyasi va eng yaqin Edge tarmoq orqali qabul qilinadi.",
-      color: "bg-[#F2ECFF]/70 dark:bg-[#1C172B] border-[#B79AFF]/35 text-[#5B3CC4] dark:text-[#D9C5FF]"
+      color: "bg-[#DCE3EF]/75 dark:bg-[#1E263B] border-[#536684]/35 text-[#303D59] dark:text-[#DCE3EF]"
     },
     {
       id: 2,
       title: "2. CloudBot Load Balancer (Yuklama Balanseri)",
       badge: "Single Entry Point",
       desc: "NGINX / HAProxy mexanizmi orqali so'rovlar qabul qilinadi va Health Checker orqali faqat sog'lom (ONLINE) serverlarga taqsimlanadi.",
-      color: "bg-card border-border text-[#5B3CC4] dark:text-[#D9C5FF]"
+      color: "bg-card border-border text-[#303D59] dark:text-[#DCE3EF]"
     },
     {
       id: 3,
       title: "3. Master Controller (Control Plane & Telemetriya)",
       badge: "Tizim Miyaasi",
       desc: "CPU/RAM yuklamasini doimiy o'lchaydi, botlarni avtomatik tegishli tugunga deploy qiladi va klaster salomatligini tekshiradi.",
-      color: "bg-[#FFF9ED] dark:bg-[#1D1820] border-[#FFB347]/40 text-[#B45309] dark:text-[#FFD895]"
+      color: "bg-[#DCE3EF] dark:bg-[#1E263B] border-[#536684]/40 text-[#1E263B] dark:text-[#DCE3EF]"
     },
     {
       id: 4,
@@ -65,17 +65,17 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
   ];
 
   return (
-    <Card className="saas-card rounded-2xl border-[#B79AFF]/35 overflow-hidden" id="architecture-diagram-card">
-      <CardHeader className="border-b border-border pb-4 bg-secondary/40 dark:bg-[#1C172B]/60">
+    <Card className="saas-card rounded-2xl border-[#536684]/35 overflow-hidden" id="architecture-diagram-card">
+      <CardHeader className="border-b border-border pb-4 bg-secondary/40 dark:bg-[#1E263B]/60">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 border border-[#B79AFF]/35 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+            <div className="p-2.5 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 border border-[#536684]/35 text-[#303D59] dark:text-[#DCE3EF] shrink-0">
               <Network className="w-5 h-5" />
             </div>
             <div>
               <CardTitle className="text-base sm:text-lg font-bold flex items-center gap-2 flex-wrap text-foreground">
                 <span>CloudBot Infratuzilmasi: Botlarni Boshqarish Tizimi</span>
-                <Badge className="bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/35 text-[10px] font-mono font-bold tracking-wider">
+                <Badge className="bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/35 text-[10px] font-mono font-bold tracking-wider">
                   Klaster Arxitekturasi
                 </Badge>
               </CardTitle>
@@ -89,7 +89,7 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
             variant="outline"
             size="sm"
             onClick={() => setShowFullExplanation(!showFullExplanation)}
-            className="text-xs gap-1.5 h-8 border-[#B79AFF]/40 text-[#5B3CC4] dark:text-[#D9C5FF] hover:bg-[#F2ECFF] dark:hover:bg-[#B79AFF]/15 self-start sm:self-auto shrink-0"
+            className="text-xs gap-1.5 h-8 border-[#536684]/40 text-[#303D59] dark:text-[#DCE3EF] hover:bg-[#DCE3EF] dark:hover:bg-[#536684]/15 self-start sm:self-auto shrink-0"
             id="btn-toggle-architecture-guide"
           >
             <Info className="w-3.5 h-3.5" />
@@ -101,7 +101,7 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
 
       <CardContent className="p-4 sm:p-6 space-y-6">
         {/* INTERACTIVE VISUAL ARCHITECTURE SCHEME */}
-        <div className="relative rounded-2xl border border-border bg-[#F2ECFF]/45 dark:bg-[#13101C]/90 p-4 sm:p-6 overflow-x-auto" id="visual-architecture-map">
+        <div className="relative rounded-2xl border border-border bg-[#DCE3EF]/45 dark:bg-[#111522]/90 p-4 sm:p-6 overflow-x-auto" id="visual-architecture-map">
           
           <div className="min-w-[700px] flex flex-col items-center space-y-5 relative z-10">
 
@@ -110,9 +110,9 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
               {/* Users Box */}
               <div 
                 onClick={() => setActiveStep(activeStep === 1 ? null : 1)}
-                className={`cursor-pointer transition-all duration-200 px-6 py-2.5 rounded-2xl bg-card border ${activeStep === 1 ? 'border-[#B79AFF] ring-2 ring-[#B79AFF]/30 shadow-lg' : 'border-border hover:border-[#B79AFF]/60'} flex items-center gap-3 shadow-xs`}
+                className={`cursor-pointer transition-all duration-200 px-6 py-2.5 rounded-2xl bg-card border ${activeStep === 1 ? 'border-[#536684] ring-2 ring-[#536684]/30 shadow-lg' : 'border-border hover:border-[#536684]/60'} flex items-center gap-3 shadow-xs`}
               >
-                <div className="p-1.5 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
+                <div className="p-1.5 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]">
                   <Users className="w-4 h-4" />
                 </div>
                 <div>
@@ -122,36 +122,36 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
               </div>
 
               {/* Connecting arrows */}
-              <div className="flex justify-center my-2 text-[#5B3CC4] dark:text-[#D9C5FF] animate-pulse">
+              <div className="flex justify-center my-2 text-[#303D59] dark:text-[#DCE3EF] animate-pulse">
                 <ArrowDown className="w-4 h-4" />
               </div>
 
               {/* Cloudflare Edge Box */}
               <div 
                 onClick={() => setActiveStep(activeStep === 1 ? null : 1)}
-                className={`cursor-pointer transition-all duration-200 w-full max-w-xl p-3.5 rounded-xl bg-card border ${activeStep === 1 ? 'border-[#B79AFF] ring-2 ring-[#B79AFF]/30 shadow-lg' : 'border-[#B79AFF]/35 hover:border-[#B79AFF]'} flex items-center justify-between gap-4 shadow-xs`}
+                className={`cursor-pointer transition-all duration-200 w-full max-w-xl p-3.5 rounded-xl bg-card border ${activeStep === 1 ? 'border-[#536684] ring-2 ring-[#536684]/30 shadow-lg' : 'border-[#536684]/35 hover:border-[#536684]'} flex items-center justify-between gap-4 shadow-xs`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                  <div className="p-2 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] shrink-0">
                     <Globe className="w-4 h-4" />
                   </div>
                   <div>
                     <div className="text-xs font-bold text-foreground flex items-center gap-2">
                       <span>INTERNET (Cloudflare DNS / Edge Network)</span>
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
                       DDoS himoyasi, TLS/SSL shifrlash va global eng yaqin nuqtadan tezkor yetkazib berish
                     </p>
                   </div>
                 </div>
-                <Badge className="bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/35 text-[10px] shrink-0 font-mono">
+                <Badge className="bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/35 text-[10px] shrink-0 font-mono">
                   DDoS Protected
                 </Badge>
               </div>
 
               {/* Connecting arrow */}
-              <div className="flex justify-center my-2 text-[#5B3CC4] dark:text-[#D9C5FF]">
+              <div className="flex justify-center my-2 text-[#303D59] dark:text-[#DCE3EF]">
                 <ArrowDown className="w-4 h-4" />
               </div>
             </div>
@@ -165,11 +165,11 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
                 {/* LOAD BALANCER BOX */}
                 <div 
                   onClick={() => setActiveStep(activeStep === 2 ? null : 2)}
-                  className={`cursor-pointer transition-all duration-200 p-4 rounded-xl bg-card border shadow-xs ${activeStep === 2 ? 'border-[#B79AFF] ring-2 ring-[#B79AFF]/30 shadow-lg' : 'border-border hover:border-[#B79AFF]/60'} relative`}
+                  className={`cursor-pointer transition-all duration-200 p-4 rounded-xl bg-card border shadow-xs ${activeStep === 2 ? 'border-[#536684] ring-2 ring-[#536684]/30 shadow-lg' : 'border-border hover:border-[#536684]/60'} relative`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                      <div className="p-2 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] shrink-0">
                         <Network className="w-4 h-4" />
                       </div>
                       <div>
@@ -180,62 +180,62 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
                         <span className="text-[11px] text-muted-foreground">Trafik yo'naltiruvchi & Yuklama muvozanatchisi</span>
                       </div>
                     </div>
-                    <Badge className="bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/35 text-[10px] font-mono">
+                    <Badge className="bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/35 text-[10px] font-mono">
                       Weighted Round-Robin
                     </Badge>
                   </div>
 
                   <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-muted-foreground border-t border-border pt-2.5">
                     <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B79AFF]"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#536684]"></span>
                       <span>Single Entry Point (NGINX/HAProxy)</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#B79AFF]"></span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#536684]"></span>
                       <span>Traffic Manager & Health Checker</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Arrow from LB to Controller */}
-                <div className="flex items-center justify-center text-[#B45309] dark:text-[#FFD895]">
+                <div className="flex items-center justify-center text-[#1E263B] dark:text-[#DCE3EF]">
                   <ArrowDown className="w-4 h-4" />
                 </div>
 
                 {/* MASTER CONTROLLER BOX */}
                 <div 
                   onClick={() => setActiveStep(activeStep === 3 ? null : 3)}
-                  className={`cursor-pointer transition-all duration-200 p-4 rounded-xl saas-card-warm border ${activeStep === 3 ? 'border-[#FFB347] ring-2 ring-[#FFB347]/35 shadow-lg' : 'border-[#FFB347]/40 hover:border-[#FFB347]'}`}
+                  className={`cursor-pointer transition-all duration-200 p-4 rounded-xl saas-card-warm border ${activeStep === 3 ? 'border-[#536684] ring-2 ring-[#536684]/35 shadow-lg' : 'border-[#536684]/40 hover:border-[#536684]'}`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="p-2 rounded-lg bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] shrink-0">
+                      <div className="p-2 rounded-lg bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] shrink-0">
                         <Cpu className="w-4 h-4" />
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                           <span>[MASTER CONTROLLER]</span>
-                          <span className="text-[10px] text-[#B45309] dark:text-[#FFD895] font-mono font-normal">(Tizim Miyaasi)</span>
+                          <span className="text-[10px] text-[#1E263B] dark:text-[#DCE3EF] font-mono font-normal">(Tizim Miyaasi)</span>
                         </h4>
                         <span className="text-[11px] text-muted-foreground">Control Plane & Telemetry Engine</span>
                       </div>
                     </div>
-                    <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40 text-[10px] font-mono">
+                    <Badge className="bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/40 text-[10px] font-mono">
                       Auto-Deploy
                     </Badge>
                   </div>
 
                   <div className="mt-3 space-y-1.5 text-[11px] text-muted-foreground border-t border-border/60 pt-2.5">
                     <div className="flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                      <Activity className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                       <span>CPU / RAM Telemetriya & Jonli resurs nazorati</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Bot className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                      <Bot className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                       <span>Botlarni avto-deploy qilish va taqsimlash</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                       <span>Node Health Monitoring & Failover boshqaruvi</span>
                     </div>
                   </div>
@@ -280,12 +280,12 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-muted-foreground tabular-nums">
                       <span>2 vCPU / 2048 MB RAM</span>
-                      <span className="font-bold text-[#5B3CC4] dark:text-[#D9C5FF]">Yuklama vazni: 3x</span>
+                      <span className="font-bold text-[#303D59] dark:text-[#DCE3EF]">Yuklama vazni: 3x</span>
                     </div>
                   </div>
 
                   {/* Worker Node 2: US Bot1 */}
-                  <div className="mt-2 p-2.5 rounded-lg bg-muted/40 border border-border hover:border-[#B79AFF]/50 transition-all space-y-1">
+                  <div className="mt-2 p-2.5 rounded-lg bg-muted/40 border border-border hover:border-[#536684]/50 transition-all space-y-1">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm">🇺🇸</span>
@@ -302,7 +302,7 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
                   </div>
 
                   {/* Worker Node 3: GB London Express (Render) */}
-                  <div className="mt-2 p-2.5 rounded-lg bg-[#F2ECFF]/70 dark:bg-[#1C172B] border border-[#B79AFF]/35 hover:border-[#B79AFF] transition-all space-y-1">
+                  <div className="mt-2 p-2.5 rounded-lg bg-[#DCE3EF]/75 dark:bg-[#1E263B] border border-[#536684]/35 hover:border-[#536684] transition-all space-y-1">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm">🇬🇧</span>
@@ -313,8 +313,8 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
                       </Badge>
                     </div>
                     <div className="flex items-center justify-between text-[10px] text-muted-foreground tabular-nums">
-                      <span className="font-mono text-[#5B3CC4] dark:text-[#D9C5FF]">cloudsrv-in3u.onrender.com</span>
-                      <span className="text-[#5B3CC4] dark:text-[#D9C5FF] font-medium">Yuklama vazni: 1x</span>
+                      <span className="font-mono text-[#303D59] dark:text-[#DCE3EF]">cloudsrv-in3u.onrender.com</span>
+                      <span className="text-[#303D59] dark:text-[#DCE3EF] font-medium">Yuklama vazni: 1x</span>
                     </div>
                   </div>
                 </div>
@@ -334,7 +334,7 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
         {showFullExplanation && (
           <div className="space-y-3 pt-2 animate-in fade-in-50 duration-200">
             <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
               Infratuzilma Bo'g'inlarining Batafsil Vazifalari
             </h4>
 
@@ -357,8 +357,8 @@ export const ArchitectureDiagram: React.FC<ArchitectureDiagramProps> = ({
               ))}
             </div>
 
-            <div className="p-3.5 rounded-xl bg-[#F2ECFF]/80 dark:bg-[#1C172B] border border-[#B79AFF]/35 text-xs text-foreground leading-relaxed flex items-start gap-2.5">
-              <Zap className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-[#DCE3EF]/75 dark:bg-[#1E263B] border border-[#536684]/35 text-xs text-foreground leading-relaxed flex items-start gap-2.5">
+              <Zap className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0 mt-0.5" />
               <span>
                 <strong>Xulosa:</strong> Ushbu infratuzilma yuqori samaradorlik va ishonchlilikni ta'minlaydi. Load Balancer yuklamani taqsimlaydi, Master Controller tizimning sog'lig'ini va botlarni deploy qilishni nazorat qiladi, Worker Node'lar esa botlarning o'zini uzluksiz yurgizadi.
               </span>

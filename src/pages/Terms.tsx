@@ -1,10 +1,23 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShieldCheck, FileText, AlertTriangle, CheckCircle2, ArrowLeft, Lock, Ban, CreditCard } from 'lucide-react';
 import { LogoFull } from '../components/Logo';
 
 export const Terms: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'terms' | 'privacy'>('terms');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<'terms' | 'privacy'>(() =>
+    location.pathname.startsWith('/privacy') ? 'privacy' : 'terms'
+  );
+
+  useEffect(() => {
+    setActiveTab(location.pathname.startsWith('/privacy') ? 'privacy' : 'terms');
+  }, [location.pathname]);
+
+  const handleTabChange = (tab: 'terms' | 'privacy') => {
+    setActiveTab(tab);
+    navigate(tab === 'privacy' ? '/privacy' : '/terms', { replace: true });
+  };
 
   return (
     <div className="bg-background text-foreground py-10 md:py-14 px-4 sm:px-6 lg:px-8">
@@ -25,10 +38,10 @@ export const Terms: React.FC = () => {
         <div className="flex p-1.5 bg-muted border border-border rounded-2xl max-w-md mx-auto mb-8">
           <button
             type="button"
-            onClick={() => setActiveTab('terms')}
+            onClick={() => handleTabChange('terms')}
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'terms'
-                ? 'bg-card text-[#B45309] dark:text-[#FFD895] shadow-sm border border-border'
+                ? 'bg-card text-[#1E263B] dark:text-[#DCE3EF] shadow-sm border border-border'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -37,10 +50,10 @@ export const Terms: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('privacy')}
+            onClick={() => handleTabChange('privacy')}
             className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === 'privacy'
-                ? 'bg-card text-[#5B3CC4] dark:text-[#D9C5FF] shadow-sm border border-border'
+                ? 'bg-card text-[#303D59] dark:text-[#DCE3EF] shadow-sm border border-border'
                 : 'text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -51,7 +64,7 @@ export const Terms: React.FC = () => {
 
         {/* Highlight Banner */}
         <div className="mb-8 p-4 rounded-2xl saas-card-warm flex items-start gap-3.5">
-          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FFB347]" />
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-[#1E263B] dark:text-[#DCE3EF]" />
           <div className="text-xs space-y-1">
             <strong className="block text-foreground text-sm font-bold">
               MUHIM QOIDALAR: To'lovlar qaytarilmaydi & Zararli botlar taqiqlanadi!
@@ -69,7 +82,7 @@ export const Terms: React.FC = () => {
           {activeTab === 'terms' ? (
             <div className="space-y-8 text-xs sm:text-sm text-muted-foreground leading-relaxed">
               <div>
-                <div className="flex items-center gap-2.5 text-[#B45309] dark:text-[#FFD895] font-bold text-base mb-2">
+                <div className="flex items-center gap-2.5 text-[#1E263B] dark:text-[#DCE3EF] font-bold text-base mb-2">
                   <FileText className="w-5 h-5" />
                   <h2>1. Umumiy Foydalanish Shartlari</h2>
                 </div>
@@ -107,13 +120,13 @@ export const Terms: React.FC = () => {
                   <li>Spam tarqatuvchi, noqonuniy mahsulotlar savdosi yoki firibgarlik botlari.</li>
                   <li>Sayt kodi yoki server arxitekturasini buzishga, o'g'irlashga urinuvchi har qanday jarayonlar.</li>
                 </ul>
-                <p className="mt-2 text-[#B45309] dark:text-[#FFD895] font-medium">
+                <p className="mt-2 text-[#1E263B] dark:text-[#DCE3EF] font-medium">
                   Bunday noqonuniy harakatlar aniqlanganda, bot va foydalanuvchi hisobi ogohlantirishsiz darhol bloklanadi va to'lov qaytarilmaydi!
                 </p>
               </div>
 
               <div>
-                <div className="flex items-center gap-2.5 text-[#5B3CC4] dark:text-[#D9C5FF] font-bold text-base mb-2">
+                <div className="flex items-center gap-2.5 text-[#303D59] dark:text-[#DCE3EF] font-bold text-base mb-2">
                   <ShieldCheck className="w-5 h-5" />
                   <h2>4. Server Resurslari va Kafolatlar</h2>
                 </div>
@@ -124,7 +137,7 @@ export const Terms: React.FC = () => {
               </div>
 
               <div>
-                <div className="flex items-center gap-2.5 text-[#5B3CC4] dark:text-[#D9C5FF] font-bold text-base mb-2">
+                <div className="flex items-center gap-2.5 text-[#303D59] dark:text-[#DCE3EF] font-bold text-base mb-2">
                   <Lock className="w-5 h-5" />
                   <h2>5. Xizmatni To'xtatish va O'zgartirish</h2>
                 </div>
@@ -136,7 +149,7 @@ export const Terms: React.FC = () => {
           ) : (
             <div className="space-y-8 text-xs sm:text-sm text-muted-foreground leading-relaxed">
               <div>
-                <div className="flex items-center gap-2.5 text-[#5B3CC4] dark:text-[#D9C5FF] font-bold text-base mb-2">
+                <div className="flex items-center gap-2.5 text-[#303D59] dark:text-[#DCE3EF] font-bold text-base mb-2">
                   <ShieldCheck className="w-5 h-5" />
                   <h2>1. Shaxsiy Ma'lumotlarni Himoyalash</h2>
                 </div>
@@ -147,7 +160,7 @@ export const Terms: React.FC = () => {
               </div>
 
               <div>
-                <div className="flex items-center gap-2.5 text-[#5B3CC4] dark:text-[#D9C5FF] font-bold text-base mb-2">
+                <div className="flex items-center gap-2.5 text-[#303D59] dark:text-[#DCE3EF] font-bold text-base mb-2">
                   <Lock className="w-5 h-5" />
                   <h2>2. Bot Tokenlari va Maxfiy Kalitlar (Secrets) Maxfiyligi</h2>
                 </div>
@@ -158,7 +171,7 @@ export const Terms: React.FC = () => {
               </div>
 
               <div className="p-4 rounded-2xl saas-card-violet space-y-2">
-                <div className="flex items-center gap-2 font-bold text-sm text-[#5B3CC4] dark:text-[#D9C5FF]">
+                <div className="flex items-center gap-2 font-bold text-sm text-[#303D59] dark:text-[#DCE3EF]">
                   <ShieldCheck className="w-4 h-4" />
                   <h3>3. Server va Sayt Infratuzilmasi Maxfiyligi</h3>
                 </div>
@@ -189,7 +202,7 @@ export const Terms: React.FC = () => {
               href="https://t.me/I_Shohjahon"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold transition-all"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold transition-all"
             >
               <span>@I_Shohjahon</span>
             </a>

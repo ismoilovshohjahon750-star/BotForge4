@@ -138,7 +138,7 @@ function getStatusDisplay(status?: string): { label: string; dotClass: string; t
     return { label: 'Xatolik', dotClass: 'bg-destructive', textClass: 'text-destructive' };
   }
   if (normalized === 'building' || normalized === 'pending') {
-    return { label: 'Tayyorlanmoqda', dotClass: 'bg-[#FFB347]', textClass: 'text-[#B45309] dark:text-[#FFD895]' };
+    return { label: 'Tayyorlanmoqda', dotClass: 'bg-[#536684]', textClass: 'text-[#1E263B] dark:text-[#DCE3EF]' };
   }
   if (normalized === 'stopped' || normalized === 'inactive') {
     return { label: "To'xtatilgan", dotClass: 'bg-muted-foreground', textClass: 'text-muted-foreground' };
@@ -167,7 +167,7 @@ const SiteFavicon: React.FC<SiteFaviconProps> = ({ site, isUploading, onChangeIc
       disabled={isUploading}
       title="Ikonkani almashtirish (.png, .ico, .svg)"
       aria-label={`${site.name} ikonkasini almashtirish`}
-      className="relative group/icon w-9 h-9 rounded-lg shrink-0 overflow-hidden bg-muted border border-border hover:border-[#B79AFF]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B79AFF]/60 cursor-pointer"
+      className="relative group/icon w-9 h-9 rounded-lg shrink-0 overflow-hidden bg-muted border border-border hover:border-[#536684]/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#536684]/60 cursor-pointer"
     >
       {hasError ? (
         <span className="w-full h-full flex items-center justify-center text-xs font-semibold text-foreground bg-secondary">
@@ -183,12 +183,12 @@ const SiteFavicon: React.FC<SiteFaviconProps> = ({ site, isUploading, onChangeIc
         />
       )}
       <span
-        className={`absolute inset-0 bg-[#1A1523]/70 flex items-center justify-center transition-opacity ${
+        className={`absolute inset-0 bg-[#111522]/70 flex items-center justify-center transition-opacity ${
           isUploading ? 'opacity-100' : 'opacity-0 group-hover/icon:opacity-100'
         }`}
       >
         {isUploading ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#FFB347]" />
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-[#303D59] dark:text-[#98A9C4]" />
         ) : (
           <ImagePlus className="w-3.5 h-3.5 text-white" />
         )}
@@ -544,9 +544,9 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
         <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-4">
           <div className="min-w-0 space-y-1">
             <CardTitle className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0" />
+              <Globe className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />
               <span>Web Hosting</span>
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">Beta</span>
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]">Beta</span>
             </CardTitle>
             <CardDescription className="text-xs">
               Statik saytlar va frontend loyihalarni (HTML, React, Vite, Vue, Next.js) bitta joydan joylashtiring
@@ -581,7 +581,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                       ? `Loyiha limiti (${maxServicesPerProject}/${maxServicesPerProject})`
                       : undefined
                 }
-                className="gap-1.5 whitespace-nowrap shrink-0 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold"
+                className="gap-1.5 whitespace-nowrap shrink-0 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold"
               >
                 <Plus className="w-4 h-4" />
                 <span>
@@ -601,7 +601,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
               onClick={handleUpgradeClick}
               className="shrink-0"
             >
-              <Button type="button" size="sm" className="gap-1.5 whitespace-nowrap shrink-0 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold">
+              <Button type="button" size="sm" className="gap-1.5 whitespace-nowrap shrink-0 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold">
                 <span>Tarifni yangilash</span>
               </Button>
             </a>
@@ -628,7 +628,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 py-4">
               <div className="space-y-3 max-w-xl">
                 <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                  <Lock className="w-4 h-4 text-[#B45309] dark:text-[#FFD895] shrink-0" />
+                  <Lock className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF] shrink-0" />
                   <span>Pro va VIP tariflari uchun mavjud</span>
                 </div>
                 <p className="text-sm text-muted-foreground leading-relaxed">
@@ -640,11 +640,11 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                     <span>Bepul SSL sertifikat</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Layers className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0" />
+                    <Layers className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />
                     <span>HTML, React, Vite, Vue</span>
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Zap className="w-4 h-4 text-[#B45309] dark:text-[#FFD895] shrink-0" />
+                    <Zap className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF] shrink-0" />
                     <span>Moslashtiriladigan favicon</span>
                   </div>
                 </div>
@@ -656,7 +656,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                   rel="noopener noreferrer"
                   onClick={handleUpgradeClick}
                 >
-                  <Button type="button" className="whitespace-nowrap shrink-0 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold">
+                  <Button type="button" className="whitespace-nowrap shrink-0 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold">
                     Pro / VIP tarifga o'tish
                   </Button>
                 </a>
@@ -788,7 +788,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={5} className="py-12 text-center whitespace-normal">
                         <div className="flex flex-col items-center gap-3 max-w-sm mx-auto">
-                          <div className="w-11 h-11 rounded-xl bg-secondary border border-border flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
+                          <div className="w-11 h-11 rounded-xl bg-secondary border border-border flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF]">
                             <Globe className="w-5 h-5" />
                           </div>
                           <div className="space-y-1">
@@ -805,7 +805,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                               size="sm"
                               onClick={handleOpenDeploy}
                               disabled={isProjectLimitReached}
-                              className="gap-1.5 whitespace-nowrap shrink-0 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold"
+                              className="gap-1.5 whitespace-nowrap shrink-0 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold"
                             >
                               <Upload className="w-3.5 h-3.5" />
                               <span>Sayt joylashtirish</span>
@@ -860,7 +860,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                                   href={site.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="text-xs font-mono text-muted-foreground hover:text-[#5B3CC4] dark:hover:text-[#D9C5FF] transition-colors inline-flex items-center gap-1 truncate max-w-[240px]"
+                                  className="text-xs font-mono text-muted-foreground hover:text-[#111522] dark:hover:text-[#DCE3EF] transition-colors inline-flex items-center gap-1 truncate max-w-[240px]"
                                 >
                                   <span className="truncate">/sites/{site.subdomain}/</span>
                                 </a>
@@ -923,7 +923,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                                 rel="noopener noreferrer"
                                 title="Saytni ochish"
                                 aria-label={`${site.name} saytini ochish`}
-                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-[#5B3CC4] dark:hover:text-[#D9C5FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-transparent text-muted-foreground transition-colors hover:bg-muted hover:text-[#111522] dark:hover:text-[#DCE3EF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                               >
                                 <ExternalLink className="w-4 h-4" />
                               </a>
@@ -965,7 +965,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
         <DialogContent className="sm:max-w-lg bg-card border-border text-card-foreground">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0" />
+              <Globe className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />
               <span>Yangi sayt joylashtirish</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -999,7 +999,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                     <label htmlFor="wh-subdomain" className="text-xs font-medium text-foreground">
                       Subdomain manzili
                     </label>
-                    <div className="flex items-center rounded-lg bg-background border border-border focus-within:border-[#B79AFF] focus-within:ring-2 focus-within:ring-[#B79AFF]/25 px-3 h-9 text-xs transition-colors">
+                    <div className="flex items-center rounded-lg bg-background border border-border focus-within:border-[#536684] focus-within:ring-2 focus-within:ring-[#536684]/25 px-3 h-9 text-xs transition-colors">
                       <span className="text-muted-foreground select-none truncate max-w-[45%] sm:max-w-[55%] shrink-0">
                         {hostPreview}
                       </span>
@@ -1012,7 +1012,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                           setIsSubdomainEdited(true);
                           setSubdomain(sanitizeSubdomainInput(e.target.value));
                         }}
-                        className="bg-transparent text-[#5B3CC4] dark:text-[#D9C5FF] font-mono focus:outline-none flex-1 min-w-0"
+                        className="bg-transparent text-[#303D59] dark:text-[#DCE3EF] font-mono focus:outline-none flex-1 min-w-0"
                         required
                       />
                       <span className="text-muted-foreground select-none shrink-0">/</span>
@@ -1026,7 +1026,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                     {siteFile ? (
                       <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-lg bg-card border border-border flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                          <div className="w-9 h-9 rounded-lg bg-card border border-border flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF] shrink-0">
                             {getFileExtension(siteFile.name) === '.zip' ? (
                               <FileArchive className="w-4 h-4" />
                             ) : (
@@ -1069,8 +1069,8 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                         }}
                         className={`flex flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed px-4 py-6 text-center cursor-pointer transition-colors ${
                           isDragOver
-                            ? 'border-[#FFB347] bg-[#FFF9ED] dark:bg-[#FFB347]/10'
-                            : 'border-border bg-muted/30 hover:border-[#B79AFF]'
+                            ? 'border-[#536684] bg-[#98A9C4]/20 dark:bg-[#303D59]/55'
+                            : 'border-border bg-muted/30 hover:border-[#536684]'
                         }`}
                       >
                         <input
@@ -1101,7 +1101,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                     <div className="flex items-center gap-2">
                       <label
                         htmlFor="wh-icon-file"
-                        className="flex-1 flex items-center gap-2.5 rounded-lg border border-border bg-background hover:border-[#B79AFF]/60 px-3 py-2 cursor-pointer transition-colors min-w-0"
+                        className="flex-1 flex items-center gap-2.5 rounded-lg border border-border bg-background hover:border-[#536684]/60 px-3 py-2 cursor-pointer transition-colors min-w-0"
                       >
                         <input
                           id="wh-icon-file"
@@ -1162,7 +1162,7 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                   >
                     Bekor qilish
                   </Button>
-                  <Button type="submit" disabled={isSubmitting || !siteFile} className="gap-1.5 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold">
+                  <Button type="submit" disabled={isSubmitting || !siteFile} className="gap-1.5 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold">
                     {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{isSubmitting ? 'Joylashtirilmoqda...' : 'Joylashtirish'}</span>
                   </Button>

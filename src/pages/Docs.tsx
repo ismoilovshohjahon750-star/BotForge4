@@ -24,11 +24,11 @@ export const Docs: React.FC = () => {
   const sections = [
     { id: 'about', title: "Platforma haqida", icon: <BookOpen className="w-4 h-4" /> },
     { id: 'how-it-works', title: "Qanday ishlaydi?", icon: <Server className="w-4 h-4" /> },
-    { id: 'uploading', title: "Bot va .ZIP yuklash tartibi", icon: <Rocket className="w-4 h-4 text-[#B45309] dark:text-[#FFB347]" /> },
+    { id: 'uploading', title: "Bot va .ZIP yuklash tartibi", icon: <Rocket className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF]" /> },
     { id: 'supported', title: "Qo'llab-quvvatlanadigan tillar", icon: <Code className="w-4 h-4" /> },
     { id: 'limits', title: "Tariflar va Limitlar", icon: <Server className="w-4 h-4" /> },
     { id: 'security', title: "Xavfsizlik", icon: <Shield className="w-4 h-4" /> },
-    { id: 'support', title: "Yordam va Administrator", icon: <Send className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" /> },
+    { id: 'support', title: "Yordam va Administrator", icon: <Send className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" /> },
   ];
 
   return (
@@ -36,7 +36,7 @@ export const Docs: React.FC = () => {
       {/* Mobile Sidebar Toggle */}
       <div className="md:hidden border-b border-border p-4 flex items-center justify-between bg-card">
         <h2 className="font-bold text-base flex items-center gap-2 text-foreground">
-          <BookOpen className="w-5 h-5 text-[#B45309] dark:text-[#FFB347]" />
+          <BookOpen className="w-5 h-5 text-[#1E263B] dark:text-[#DCE3EF]" />
           {"Hujjatlar"}
         </h2>
         <Button variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
@@ -48,7 +48,7 @@ export const Docs: React.FC = () => {
       <aside className={`w-full md:w-72 border-r border-border bg-card/70 flex-shrink-0 ${mobileMenuOpen ? 'block' : 'hidden md:block'}`}>
         <div className="p-6 sticky top-16">
           <h2 className="font-bold text-base mb-5 hidden md:flex items-center gap-2 text-foreground">
-            <BookOpen className="w-5 h-5 text-[#B45309] dark:text-[#FFB347]" />
+            <BookOpen className="w-5 h-5 text-[#1E263B] dark:text-[#DCE3EF]" />
             {"Hujjatlar"}
           </h2>
           <nav className="space-y-1">
@@ -62,7 +62,7 @@ export const Docs: React.FC = () => {
                 }}
                 className={`w-full flex items-center justify-start gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left ${
                   activeSection === section.id
-                    ? 'bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#2A1F42] dark:text-foreground font-semibold border border-[#B79AFF]/40'
+                    ? 'bg-[#DCE3EF] dark:bg-[#536684]/20 text-[#303D59] dark:text-foreground font-semibold border border-[#536684]/40'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
               >
@@ -92,12 +92,12 @@ export const Docs: React.FC = () => {
               </p>
               <div className="grid sm:grid-cols-2 gap-6 mt-8">
                 <div className="p-6 rounded-2xl saas-card-warm">
-                  <Terminal className="w-8 h-8 text-[#B45309] dark:text-[#FFB347] mb-4" />
+                  <Terminal className="w-8 h-8 text-[#1E263B] dark:text-[#DCE3EF] mb-4" />
                   <h3 className="text-lg font-bold text-foreground mb-2">Avtomatlashtirilgan muhit</h3>
                   <p className="text-sm text-muted-foreground">Bizning tizim kodingizni avtomatik tahlil qiladi va mos keluvchi muhitni (Node.js, Python va h.k.) o'rnatadi.</p>
                 </div>
                 <div className="p-6 rounded-2xl saas-card-violet">
-                  <Server className="w-8 h-8 text-[#5B3CC4] dark:text-[#D9C5FF] mb-4" />
+                  <Server className="w-8 h-8 text-[#303D59] dark:text-[#DCE3EF] mb-4" />
                   <h3 className="text-lg font-bold text-foreground mb-2">24/7 Barqarorlik</h3>
                   <p className="text-sm text-muted-foreground">Botlaringiz alohida konteynerlarda ishlaydi va tizim orqali doimiy nazorat qilinib turiladi.</p>
                 </div>
@@ -114,14 +114,14 @@ export const Docs: React.FC = () => {
 
               <div className="space-y-6 mt-8">
                 <div className="flex gap-4 p-5 rounded-2xl saas-card">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] flex items-center justify-center font-bold text-base font-mono">1</div>
+                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#98A9C4]/25 dark:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF] flex items-center justify-center font-bold text-base font-mono">1</div>
                   <div>
                     <h3 className="text-lg font-bold text-foreground mb-1">Kodni import qilish</h3>
                     <p className="text-sm text-muted-foreground">Siz o'z botingiz kodini zip formatida yuklashingiz yoki to'g'ridan-to'g'ri GitHub repozitoriyangizni ulashingiz mumkin.</p>
                   </div>
                 </div>
                 <div className="flex gap-4 p-5 rounded-2xl saas-card">
-                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center justify-center font-bold text-base font-mono">2</div>
+                  <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] flex items-center justify-center font-bold text-base font-mono">2</div>
                   <div>
                     <h3 className="text-lg font-bold text-foreground mb-1">Avtomatik sozlash</h3>
                     <p className="text-sm text-muted-foreground">CloudBot sizning <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">package.json</code>, <code className="font-mono text-xs bg-muted px-1.5 py-0.5 rounded">requirements.txt</code> kabi fayllaringizni aniqlaydi va kerakli kutubxonalarni avtomatik o'rnatadi.</p>
@@ -142,7 +142,7 @@ export const Docs: React.FC = () => {
             <div className="space-y-8">
               <div>
                 <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-foreground flex items-center gap-3">
-                  <FolderArchive className="w-8 h-8 text-[#B45309] dark:text-[#FFB347] shrink-0" />
+                  <FolderArchive className="w-8 h-8 text-[#1E263B] dark:text-[#DCE3EF] shrink-0" />
                   <span>Bot va .ZIP arxiv yuklash tartibi</span>
                 </h1>
                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed mt-2">
@@ -152,7 +152,7 @@ export const Docs: React.FC = () => {
 
               <div className="space-y-6">
                 <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3">
-                  <span className="w-7 h-7 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center justify-center text-sm font-bold font-mono">1</span>
+                  <span className="w-7 h-7 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] flex items-center justify-center text-sm font-bold font-mono">1</span>
                   <span>ZIP arxivini to'g'ri tayyorlash (Fayllar tuzilishi)</span>
                 </h2>
 
@@ -191,13 +191,13 @@ export const Docs: React.FC = () => {
                   </div>
 
                   <div className="p-3.5 rounded-xl saas-card-violet text-xs text-foreground/90 flex items-start gap-2.5">
-                    <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                    <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-[#303D59] dark:text-[#DCE3EF]" />
                     <span><strong>Avtomatik o'rnatish imkoniyati:</strong> Agar sizda <code className="font-mono">package.json</code> yoki <code className="font-mono">requirements.txt</code> bo'lmasa ham xavotir olmang! CloudBot kodingizni skanerlab barcha kerakli kutubxonalarni (aiogram, telegraf, grammy, pyTelegramBotAPI) avtomatik o'rnatib beradi.</span>
                   </div>
                 </div>
 
                 <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3 pt-2">
-                  <span className="w-7 h-7 rounded-lg bg-[#FFF2D9] dark:bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] flex items-center justify-center text-sm font-bold font-mono">2</span>
+                  <span className="w-7 h-7 rounded-lg bg-[#98A9C4]/25 dark:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF] flex items-center justify-center text-sm font-bold font-mono">2</span>
                   <span>Claude AI yoki ChatGPT'dan olingan botlarni sozlash</span>
                 </h2>
 
@@ -206,7 +206,7 @@ export const Docs: React.FC = () => {
                     AI yozgan botlar ishga tushganda eng ko'p uchraydigan holat — bu <strong className="text-foreground">tokenning namunaviy matn bo'lib qolishi</strong>. Masalan:
                   </p>
 
-                  <div className="bg-[#1A1523] text-slate-200 p-4 rounded-xl border border-border font-mono text-xs space-y-1">
+                  <div className="bg-[#111522] text-slate-200 p-4 rounded-xl border border-border font-mono text-xs space-y-1">
                     <p className="text-rose-400">// ❌ Xato holat:</p>
                     <p>const bot = new Telegraf('YOUR_BOT_TOKEN');</p>
                     <p className="text-emerald-400 mt-2">// ✅ To'g'ri xavfsiz holat:</p>
@@ -216,7 +216,7 @@ export const Docs: React.FC = () => {
                   <div className="space-y-2">
                     <p className="font-semibold text-foreground">Buni qanday to'g'irlash kerak?</p>
                     <ol className="list-decimal list-inside space-y-1.5 text-xs sm:text-sm ml-2">
-                      <li>Telegramda <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold hover:underline">@BotFather</a> ga kiring.</li>
+                      <li>Telegramda <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" className="text-[#303D59] dark:text-[#DCE3EF] font-semibold hover:underline">@BotFather</a> ga kiring.</li>
                       <li><code className="font-mono bg-muted px-1.5 py-0.5 rounded">/mybots</code> buyrug'ini yuboring va o'z botingizni tanlang.</li>
                       <li><strong className="text-foreground">API Token</strong> tugmasini bosib, maxsus kalitni nusxalang (masalan: <code className="font-mono bg-muted px-1.5 py-0.5 rounded">7123456789:AAH...</code>).</li>
                       <li>CloudBot boshqaruv panelidagi <strong className="text-foreground">"Muhit sirlari (.env)"</strong> bo'limiga o'ting va <code className="font-mono bg-muted px-1.5 py-0.5 rounded">BOT_TOKEN</code> maydoniga ushbu kalitni joylashtiring.</li>
@@ -225,13 +225,13 @@ export const Docs: React.FC = () => {
                 </div>
 
                 <h2 className="text-xl font-bold text-foreground flex items-center gap-2.5 border-b border-border pb-3 pt-2">
-                  <span className="w-7 h-7 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center justify-center text-sm font-bold font-mono">3</span>
+                  <span className="w-7 h-7 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] flex items-center justify-center text-sm font-bold font-mono">3</span>
                   <span>Dashboard orqali yuklash va ishga tushirish (Deploy)</span>
                 </h2>
 
                 <div className="p-5 rounded-2xl saas-card space-y-3 text-sm text-muted-foreground">
                   <ol className="list-decimal list-inside space-y-2.5 text-xs sm:text-sm">
-                    <li><strong className="text-foreground">Boshqaruv (Dashboard)</strong> sahifasiga o'ting va <strong className="text-[#B45309] dark:text-[#FFD895]">"Yangi Bot"</strong> tugmasini bosing.</li>
+                    <li><strong className="text-foreground">Boshqaruv (Dashboard)</strong> sahifasiga o'ting va <strong className="text-[#1E263B] dark:text-[#DCE3EF]">"Yangi Bot"</strong> tugmasini bosing.</li>
                     <li><strong className="text-foreground">"ZIP arxiv yuklash"</strong> maydonchasiga tayyorlangan <code className="font-mono bg-muted px-1.5 py-0.5 rounded">.zip</code> faylni sudrab tashlang yoki tanlang.</li>
                     <li>Tizim fayllarni ajratib oladi va asosiy ishga tushirish faylini (Entry Point) avtomatik aniqlaydi.</li>
                     <li>Bot nomi va tavsifini kiritib, <strong className="text-foreground">"Botni yaratish va ishga tushirish"</strong> tugmasini bosing.</li>
@@ -257,7 +257,7 @@ export const Docs: React.FC = () => {
                   </div>
 
                   <div className="p-4 rounded-2xl saas-card">
-                    <h4 className="text-sm font-bold text-[#B45309] dark:text-[#FFD895] flex items-center gap-2">
+                    <h4 className="text-sm font-bold text-[#1E263B] dark:text-[#DCE3EF] flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4" />
                       <span>Xatolik: Cannot find module / ModuleNotFoundError</span>
                     </h4>
@@ -324,7 +324,7 @@ export const Docs: React.FC = () => {
                 </div>
 
                 <div className="saas-card-warm rounded-2xl p-5">
-                  <h3 className="text-xl font-bold text-[#B45309] dark:text-[#FFD895] mb-2">
+                  <h3 className="text-xl font-bold text-[#1E263B] dark:text-[#DCE3EF] mb-2">
                     Pro Obuna ($20 / 31 kun)
                   </h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
@@ -333,7 +333,7 @@ export const Docs: React.FC = () => {
                 </div>
 
                 <div className="saas-card-violet rounded-2xl p-5">
-                  <h3 className="text-xl font-bold text-[#5B3CC4] dark:text-[#D9C5FF] mb-2">
+                  <h3 className="text-xl font-bold text-[#303D59] dark:text-[#DCE3EF] mb-2">
                     VIP Obuna ($35 / 31 kun)
                   </h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
@@ -378,7 +378,7 @@ export const Docs: React.FC = () => {
               <div className="grid sm:grid-cols-2 gap-4 mt-6">
                 <div className="p-6 rounded-2xl saas-card-violet flex flex-col justify-between">
                   <div>
-                    <div className="flex items-center gap-2 text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold text-sm mb-2">
+                    <div className="flex items-center gap-2 text-[#303D59] dark:text-[#DCE3EF] font-semibold text-sm mb-2">
                       <Send className="w-5 h-5" />
                       <span>Telegram Administrator</span>
                     </div>
@@ -391,7 +391,7 @@ export const Docs: React.FC = () => {
                     href="https://t.me/I_Shohjahon"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold text-xs transition-colors shadow-sm"
+                    className="mt-6 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold text-xs transition-colors shadow-sm"
                   >
                     <span>Telegramda yozish</span>
                     <ExternalLink className="w-3.5 h-3.5" />

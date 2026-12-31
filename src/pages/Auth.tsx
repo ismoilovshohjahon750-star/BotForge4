@@ -357,13 +357,13 @@ export const Auth: React.FC = () => {
   return (
     <div className="relative min-h-[calc(100vh-4rem)] bg-background text-foreground flex flex-col justify-center items-center py-12 px-4 overflow-hidden">
       {/* Ambient Soft Violet & Warm Amber glow */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-[#B79AFF]/15 dark:bg-[#B79AFF]/10 blur-[120px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-[#FFB347]/15 dark:bg-[#FFB347]/10 blur-[120px] pointer-events-none" />
+      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-[#536684]/15 dark:bg-[#536684]/10 blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-[#98A9C4]/15 dark:bg-[#98A9C4]/10 blur-[120px] pointer-events-none" />
 
       <div className="w-full max-w-md relative z-10">
         {user && !verificationSent ? (
           <Card className="w-full saas-card text-center relative overflow-hidden rounded-3xl">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FFB347] to-[#B79AFF]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#536684] to-[#98A9C4]" />
             <CardHeader className="pt-8">
               <div className="mx-auto w-14 h-14 bg-emerald-500/12 rounded-2xl flex items-center justify-center mb-4 border border-emerald-500/25">
                 <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
@@ -374,7 +374,7 @@ export const Auth: React.FC = () => {
             <CardContent className="space-y-4 pb-8 px-6">
               <p className="text-xs text-muted-foreground font-mono">Sessiya ID: {user.uid.slice(0, 16)}...</p>
               <Button
-                className="w-full py-6 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold shadow-md cursor-pointer"
+                className="w-full py-6 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold shadow-md cursor-pointer"
                 onClick={() => window.location.href = '/dashboard'}
               >
                 Boshqaruv Paneliga O'tish <ArrowRight className="w-4 h-4 ml-2" />
@@ -383,27 +383,27 @@ export const Auth: React.FC = () => {
           </Card>
         ) : verificationSent ? (
           <Card className="w-full saas-card rounded-3xl overflow-hidden relative">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FFB347] via-[#C9AEFF] to-[#B79AFF]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#536684] via-[#98A9C4] to-[#98A9C4]" />
 
             <CardHeader className="text-center pb-2 pt-6">
-              <div className="mx-auto w-16 h-16 bg-[#F2ECFF] dark:bg-[#B79AFF]/15 border border-[#B79AFF]/30 rounded-2xl flex items-center justify-center mb-3 text-[#5B3CC4] dark:text-[#D9C5FF]">
+              <div className="mx-auto w-16 h-16 bg-[#DCE3EF] dark:bg-[#536684]/15 border border-[#536684]/30 rounded-2xl flex items-center justify-center mb-3 text-[#303D59] dark:text-[#DCE3EF]">
                 <Mail className="w-8 h-8" />
               </div>
               <CardTitle className="text-2xl font-extrabold text-foreground tracking-tight">Tasdiqlash Havolasi Yuborildi!</CardTitle>
               <CardDescription className="text-xs text-muted-foreground mt-1">
-                Siz kiritgan <span className="text-[#5B3CC4] dark:text-[#D9C5FF] font-mono break-all font-semibold">{sentEmailAddress}</span> manziliga faollashtirish havolasi yo'llandi.
+                Siz kiritgan <span className="text-[#303D59] dark:text-[#DCE3EF] font-mono break-all font-semibold">{sentEmailAddress}</span> manziliga faollashtirish havolasi yo'llandi.
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-5 px-6 pb-8">
               <div className="saas-card-violet rounded-2xl p-4 space-y-3 text-xs text-foreground/90">
                 <div className="font-bold text-foreground flex items-center gap-2 text-xs uppercase tracking-wide">
-                  <Sparkles className="w-4 h-4 text-[#B45309] dark:text-[#FFB347]" /> Hisobingizni faollashtirish uchun:
+                  <Sparkles className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF]" /> Hisobingizni faollashtirish uchun:
                 </div>
                 <ol className="space-y-2 text-muted-foreground text-xs list-decimal list-inside leading-relaxed">
                   <li><strong className="text-foreground">Email pochtangizni</strong> oching.</li>
                   <li><strong className="text-foreground">CloudBot</strong> tomonidan yuborilgan tasdiqlash xatini toping.</li>
-                  <li>Xat ichidagi <strong className="text-[#5B3CC4] dark:text-[#D9C5FF]">Tasdiqlash havolasini</strong> bosing.</li>
+                  <li>Xat ichidagi <strong className="text-[#303D59] dark:text-[#DCE3EF]">Tasdiqlash havolasini</strong> bosing.</li>
                   <li>Tasdiqlagandan so'ng pastdagi <strong className="text-foreground">"Tasdiqlandi, Kirish"</strong> tugmasini bosing yoki to'g'ridan-to'g'ri Dashboardga o'ting.</li>
                 </ol>
               </div>
@@ -413,7 +413,7 @@ export const Auth: React.FC = () => {
                   href={getEmailProviderUrl(sentEmailAddress)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#F2ECFF] hover:bg-[#E6D9FF] dark:bg-[#B79AFF]/15 dark:hover:bg-[#B79AFF]/25 border border-[#B79AFF]/40 text-[#5B3CC4] dark:text-[#D9C5FF] font-bold text-xs transition-all"
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-[#DCE3EF] hover:bg-[#DCE3EF] dark:bg-[#536684]/15 dark:hover:bg-[#536684]/25 border border-[#536684]/40 text-[#303D59] dark:text-[#DCE3EF] font-bold text-xs transition-all"
                 >
                   <ExternalLink className="w-4 h-4" />
                   <span>Pochtani ochish ({sentEmailAddress.split('@')[1] || 'Email'})</span>
@@ -421,7 +421,7 @@ export const Auth: React.FC = () => {
               )}
 
               <div className="p-3.5 saas-card-warm rounded-xl text-[11.5px] text-foreground/90 flex items-start gap-2.5 leading-relaxed">
-                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B45309] dark:text-[#FFB347]" />
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                 <div>
                   <strong className="block text-foreground mb-0.5">Xat kelmadimi?</strong>
                   Iltimos, pochtangizning <strong>Spam (Keraksiz xatlar)</strong> bo'limini tekshiring yoki to'g'ridan-to'g'ri quyidagi tugma orqali Dashboardga o'ting.
@@ -432,7 +432,7 @@ export const Auth: React.FC = () => {
                 <Button
                   type="button"
                   onClick={() => { window.location.href = '/dashboard'; }}
-                  className="w-full py-5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-extrabold text-xs shadow-md cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full py-5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-extrabold text-xs shadow-md cursor-pointer flex items-center justify-center gap-1.5"
                 >
                   <span>Boshqaruv Paneliga O'tish</span>
                   <ArrowRight className="w-4 h-4 ml-1" />
@@ -473,7 +473,7 @@ export const Auth: React.FC = () => {
           </Card>
         ) : (
           <Card className="w-full saas-card rounded-3xl overflow-hidden relative">
-            <div className="h-1.5 w-full bg-gradient-to-r from-[#FFB347] to-[#B79AFF]" />
+            <div className="h-1.5 w-full bg-gradient-to-r from-[#536684] to-[#98A9C4]" />
 
             <CardHeader className="text-center pb-4 pt-7">
               <div className="mx-auto mb-4 flex items-center justify-center">
@@ -567,7 +567,7 @@ export const Auth: React.FC = () => {
                         type="button"
                         onClick={handleForgotPassword}
                         disabled={loading}
-                        className="text-[11px] text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold transition-colors cursor-pointer hover:underline"
+                        className="text-[11px] text-[#303D59] dark:text-[#DCE3EF] font-semibold transition-colors cursor-pointer hover:underline"
                       >
                         {"Parolni unutdingizmi?"}
                       </button>
@@ -616,12 +616,12 @@ export const Auth: React.FC = () => {
 
                 {isSignUp && (
                   <div className="pt-1 text-left">
-                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-muted/60 border border-border hover:border-[#B79AFF] transition-all cursor-pointer select-none">
+                    <label className="flex items-start gap-2.5 p-3 rounded-xl bg-muted/60 border border-border hover:border-[#536684] transition-all cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={agreedToTerms}
                         onChange={(e) => setAgreedToTerms(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded border-input accent-[#FFB347] cursor-pointer shrink-0"
+                        className="mt-0.5 w-4 h-4 rounded border-input accent-[#536684] cursor-pointer shrink-0"
                       />
                       <div className="text-[11px] text-muted-foreground leading-snug">
                         <span>
@@ -630,7 +630,7 @@ export const Auth: React.FC = () => {
                             href="/terms"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[#5B3CC4] dark:text-[#D9C5FF] font-bold hover:underline"
+                            className="text-[#303D59] dark:text-[#DCE3EF] font-bold hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >
                             Foydalanish shartlari
@@ -640,14 +640,14 @@ export const Auth: React.FC = () => {
                             href="/privacy"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[#B45309] dark:text-[#FFD895] font-bold hover:underline"
+                            className="text-[#1E263B] dark:text-[#DCE3EF] font-bold hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >
                             Maxfiylik siyosati
                           </a>
                           ga to'liq roziman.
                         </span>
-                        <p className="text-[10.5px] text-[#B45309] dark:text-[#FFD895] font-medium mt-1">
+                        <p className="text-[10.5px] text-[#1E263B] dark:text-[#DCE3EF] font-medium mt-1">
                           ⚠️ Barcha to'lovlar qat'iy va qaytarib berilmasligini (No Refund) qabul qilaman.
                         </p>
                       </div>
@@ -658,10 +658,10 @@ export const Auth: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-6 mt-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-extrabold text-xs uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-6 mt-2 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-extrabold text-xs uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {loading ? (
-                    <span className="w-4 h-4 border-2 border-[#1A1523]/40 border-t-[#1A1523] rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-[#111522]/40 border-t-[#111522] rounded-full animate-spin" />
                   ) : (
                     <>
                       <span>{isSignUp ? "RO'YXATDAN O'TISH" : "TIZIMGA KIRISH"}</span>

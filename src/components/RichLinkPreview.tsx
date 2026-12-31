@@ -160,7 +160,7 @@ export const FormattedMessageText: React.FC<{ text: string; isMe?: boolean }> = 
               className={`underline font-medium break-all [overflow-wrap:anywhere] max-w-full transition-colors inline-flex items-center gap-1 ${
                 isMe
                   ? 'text-current decoration-current/60 hover:opacity-80'
-                  : 'text-[#5B3CC4] dark:text-[#D9C5FF] hover:opacity-80 decoration-[#B79AFF]/50'
+                  : 'text-[#303D59] dark:text-[#DCE3EF] hover:opacity-80 decoration-[#98A9C4]/50'
               }`}
             >
               <span className="break-all">{part}</span>
@@ -188,8 +188,8 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
       }}
       className={`mt-2.5 w-full max-w-full rounded-xl overflow-hidden border transition-all cursor-pointer group saas-card ${
         isMe
-          ? 'bg-card/95 border-[#FFB347]/45 hover:border-[#FFB347]'
-          : 'bg-card border-border hover:border-[#B79AFF]/55'
+          ? 'bg-card/95 border-[#536684]/45 hover:border-[#536684]'
+          : 'bg-card border-border hover:border-[#536684]/55'
       }`}
     >
       {/* Visual Thumbnail (if YouTube or Image) */}
@@ -220,7 +220,7 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
               {info.type === 'github' ? (
                 <Github className="w-3.5 h-3.5 text-foreground" />
               ) : info.type === 'telegram' ? (
-                <TelegramIcon className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                <TelegramIcon className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
               ) : (
                 <img
                   src={faviconUrl}
@@ -232,7 +232,7 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
                 />
               )}
             </div>
-            <span className="text-[11px] font-semibold tracking-wide text-[#5B3CC4] dark:text-[#D9C5FF] uppercase font-mono truncate">
+            <span className="text-[11px] font-semibold tracking-wide text-[#303D59] dark:text-[#DCE3EF] uppercase font-mono truncate">
               {info.domain}
             </span>
           </div>
@@ -244,7 +244,7 @@ export const RichLinkPreviewCard: React.FC<{ url: string; isMe?: boolean }> = ({
         </div>
 
         {/* Title */}
-        <h4 className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#5B3CC4] dark:group-hover:text-[#D9C5FF] transition-colors line-clamp-1 mb-0.5 break-words">
+        <h4 className="text-xs sm:text-sm font-bold text-foreground group-hover:text-[#303D59] dark:group-hover:text-[#DCE3EF] transition-colors line-clamp-1 mb-0.5 break-words">
           {info.title}
         </h4>
 

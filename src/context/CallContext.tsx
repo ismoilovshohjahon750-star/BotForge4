@@ -920,7 +920,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
           id="incoming-call-modal"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-2xl p-4 animate-in fade-in duration-300"
         >
-          <div className="relative w-full max-w-sm bg-gradient-to-b from-[#12172e] via-[#0d1020] to-[#080911] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_90px_rgba(6,182,212,0.25)] flex flex-col items-center justify-between min-h-[460px] text-center overflow-hidden animate-in zoom-in-95 duration-200">
+          <div className="relative w-full max-w-sm bg-gradient-to-b from-[#1E263B] via-[#111522] to-[#111522] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_90px_rgba(6,182,212,0.25)] flex flex-col items-center justify-between min-h-[460px] text-center overflow-hidden animate-in zoom-in-95 duration-200">
             
             {/* Header Badge */}
             <div className="flex items-center gap-2 text-xs font-bold text-cyan-400 bg-cyan-500/10 px-3.5 py-1.5 rounded-full border border-cyan-500/30 animate-pulse">
@@ -1002,7 +1002,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
           {isMinimized ? (
             <div 
               id="minimized-voice-call"
-              className="fixed bottom-20 right-6 z-50 flex items-center gap-3 bg-[#0d101c]/95 border border-cyan-500/50 p-3 rounded-2xl shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom-4 duration-200"
+              className="fixed bottom-20 right-6 z-50 flex items-center gap-3 bg-[#111522]/95 border border-cyan-500/50 p-3 rounded-2xl shadow-2xl backdrop-blur-2xl animate-in slide-in-from-bottom-4 duration-200"
             >
               <div className="relative">
                 {partnerInfo?.avatar ? (
@@ -1012,7 +1012,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     {partnerInfo?.name?.charAt(0).toUpperCase() || 'U'}
                   </div>
                 )}
-                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full ring-2 ring-[#0d101c] animate-pulse" />
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-500 rounded-full ring-2 ring-[#111522] animate-pulse" />
               </div>
 
               <div className="min-w-0 pr-2">
@@ -1046,7 +1046,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
               id="voice-call-overlay"
               className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-2xl p-4 animate-in fade-in duration-200"
             >
-              <div className="relative w-full max-w-sm bg-gradient-to-b from-[#101426] via-[#0c0e1a] to-[#07080f] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_90px_rgba(6,182,212,0.18)] flex flex-col items-center justify-between min-h-[490px] overflow-hidden">
+              <div className="relative w-full max-w-sm bg-gradient-to-b from-[#1E263B] via-[#111522] to-[#111522] border border-cyan-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_90px_rgba(6,182,212,0.18)] flex flex-col items-center justify-between min-h-[490px] overflow-hidden">
                 
                 {/* Top Header */}
                 <div className="w-full flex items-center justify-between text-zinc-400">
@@ -1171,7 +1171,7 @@ export const CallProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     onClick={toggleSpeaker}
                     className={`p-3.5 rounded-2xl transition-all cursor-pointer ${
                       !isSpeakerOn 
-                        ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40' 
+                        ? 'bg-[#98A9C4]/25 dark:bg-[#303D59] text-[#1E263B] dark:text-[#DCE3EF] border border-[#536684]/45' 
                         : 'bg-white/10 text-white hover:bg-white/20 border border-white/10'
                     }`}
                     title={isSpeakerOn ? "Karnayni o'chirish" : "Karnayni yoqish"}

@@ -83,22 +83,22 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ bot, user, onClose
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#1A1523]/55 dark:bg-[#0D0B14]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
-      <div className="bg-[#13101C] border border-[#B79AFF]/25 rounded-2xl w-full max-w-4xl h-[85vh] flex flex-col shadow-2xl overflow-hidden text-[#F7F5FC]">
+    <div className="fixed inset-0 z-50 bg-[#111522]/55 dark:bg-[#111522]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-200">
+      <div className="bg-[#111522] border border-[#536684]/25 rounded-2xl w-full max-w-4xl h-[85vh] flex flex-col shadow-2xl overflow-hidden text-[#DCE3EF]">
         {/* Header */}
-        <div className="px-4 py-3 bg-[#1C172B] border-b border-[#B79AFF]/20 flex items-center justify-between shrink-0">
+        <div className="px-4 py-3 bg-[#1E263B] border-b border-[#536684]/20 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#FFB347]/15 border border-[#FFB347]/35 flex items-center justify-center text-[#FFB347]">
+            <div className="w-8 h-8 rounded-lg bg-[#98A9C4]/15 border border-[#98A9C4]/35 flex items-center justify-center text-[#DCE3EF]">
               <Terminal className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-sm text-[#F7F5FC]">Access Terminal — {bot.name}</span>
-                <Badge variant="outline" className="text-[10px] bg-[#B79AFF]/15 text-[#D9C5FF] border-[#B79AFF]/30 uppercase">
+                <span className="font-bold text-sm text-[#DCE3EF]">Access Terminal — {bot.name}</span>
+                <Badge variant="outline" className="text-[10px] bg-[#536684]/15 text-[#DCE3EF] border-[#536684]/30 uppercase">
                   {bot.language}
                 </Badge>
               </div>
-              <p className="text-[11px] text-[#A9A2BE]">Interaktiv Linux qobiq va buyruqlar satri</p>
+              <p className="text-[11px] text-[#98A9C4]">Interaktiv Linux qobiq va buyruqlar satri</p>
             </div>
           </div>
 
@@ -107,7 +107,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ bot, user, onClose
               size="sm"
               variant="outline"
               onClick={() => setLogs([])}
-              className="h-8 text-xs border-[#B79AFF]/25 bg-[#13101C] text-[#D9C5FF] hover:bg-[#231E36]"
+              className="h-8 text-xs border-[#536684]/25 bg-[#111522] text-[#DCE3EF] hover:bg-[#303D59]"
             >
               Tozalash
             </Button>
@@ -115,7 +115,7 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ bot, user, onClose
               size="sm"
               variant="ghost"
               onClick={onClose}
-              className="h-8 w-8 p-0 text-[#A9A2BE] hover:text-[#F7F5FC] hover:bg-[#231E36]"
+              className="h-8 w-8 p-0 text-[#98A9C4] hover:text-[#DCE3EF] hover:bg-[#303D59]"
             >
               ✕
             </Button>
@@ -123,12 +123,12 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ bot, user, onClose
         </div>
 
         {/* Terminal Screen */}
-        <div className="flex-1 bg-[#13101C] p-4 font-mono text-xs overflow-y-auto space-y-2 selection:bg-[#FFB347] selection:text-[#1A1523]">
+        <div className="flex-1 bg-[#111522] p-4 font-mono text-xs overflow-y-auto space-y-2 selection:bg-[#98A9C4] selection:text-[#111522]">
           {logs.map((log, i) => (
             <div key={i} className={`whitespace-pre-wrap leading-relaxed ${
-              log.type === 'input' ? 'text-[#FFB347] font-semibold' :
+              log.type === 'input' ? 'text-[#98A9C4] font-semibold' :
               log.type === 'error' ? 'text-rose-400' :
-              log.type === 'system' ? 'text-[#C9AEFF]' : 'text-[#F7F5FC]'
+              log.type === 'system' ? 'text-[#98A9C4]' : 'text-[#DCE3EF]'
             }`}>
               {log.text}
             </div>
@@ -137,18 +137,18 @@ export const TerminalModal: React.FC<TerminalModalProps> = ({ bot, user, onClose
         </div>
 
         {/* Command Input Bar */}
-        <form onSubmit={handleSendCommand} className="p-3 bg-[#1C172B] border-t border-[#B79AFF]/20 flex items-center gap-2 shrink-0">
-          <span className="text-[#FFB347] font-mono font-bold pl-2">$</span>
+        <form onSubmit={handleSendCommand} className="p-3 bg-[#1E263B] border-t border-[#536684]/20 flex items-center gap-2 shrink-0">
+          <span className="text-[#98A9C4] font-mono font-bold pl-2">$</span>
           <input
             type="text"
             placeholder="Buyruqni kiriting (masalan: pip list, ls -la, python main.py)..."
             value={command}
             onChange={e => setCommand(e.target.value)}
             disabled={isExecuting}
-            className="flex-1 bg-transparent text-xs font-mono text-[#F7F5FC] focus:outline-none placeholder:text-[#A9A2BE]/60"
+            className="flex-1 bg-transparent text-xs font-mono text-[#DCE3EF] focus:outline-none placeholder:text-[#98A9C4]/60"
             autoFocus
           />
-          <Button type="submit" size="sm" disabled={isExecuting || !command.trim()} className="bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold text-xs h-8 px-3 gap-1">
+          <Button type="submit" size="sm" disabled={isExecuting || !command.trim()} className="bg-[#DCE3EF] hover:bg-[#98A9C4] text-[#111522] font-bold text-xs h-8 px-3 gap-1">
             <Send className="w-3.5 h-3.5" />
             <span>Yuborish</span>
           </Button>

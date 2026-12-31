@@ -18,16 +18,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
           <CircleCheckIcon className="size-4 text-emerald-500" />
         ),
         info: (
-          <InfoIcon className="size-4 text-[#7C5CFA] dark:text-[#B79AFF]" />
+          <InfoIcon className="size-4 text-[#303D59] dark:text-[#DCE3EF]" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4 text-[#D97706] dark:text-[#FFB347]" />
+          <TriangleAlertIcon className="size-4 text-[#303D59] dark:text-[#98A9C4]" />
         ),
         error: (
           <OctagonXIcon className="size-4 text-red-500" />
         ),
         loading: (
-          <Loader2Icon className="size-4 animate-spin text-[#FFB347]" />
+          <Loader2Icon className="size-4 animate-spin text-[#303D59] dark:text-[#98A9C4]" />
         ),
       }}
       style={

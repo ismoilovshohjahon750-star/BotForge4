@@ -13,14 +13,14 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 const STORAGE_KEY = 'cloudbot-theme';
 
 function getInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'light';
+  if (typeof window === 'undefined') return 'dark';
   try {
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') {
       return saved;
     }
   } catch (_) {}
-  return 'light';
+  return 'dark';
 }
 
 function applyThemeToDocument(theme: ThemeMode) {
@@ -33,7 +33,7 @@ function applyThemeToDocument(theme: ThemeMode) {
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute('content', isDark ? '#0D0B14' : '#FAF7FF');
+    themeMeta.setAttribute('content', isDark ? '#111522' : '#DCE3EF');
   }
 }
 

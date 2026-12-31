@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#FAF7FF" />
+    <meta name="theme-color" content="#111522" />
     <meta name="supported-color-schemes" content="light dark" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -34,7 +34,7 @@
       (function() {
         try {
           var savedTheme = window.localStorage.getItem('cloudbot-theme');
-          var isDark = savedTheme === 'dark';
+          var isDark = savedTheme !== 'light';
           var root = document.documentElement;
           if (isDark) {
             root.classList.add('dark');
@@ -44,7 +44,7 @@
             root.style.colorScheme = 'light';
           }
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', isDark ? '#0D0B14' : '#FAF7FF');
+          if (meta) meta.setAttribute('content', isDark ? '#111522' : '#DCE3EF');
         } catch (_) {}
       })();
 
@@ -115,14 +115,14 @@
       :root {
         --spacing: 4px;
         --tw-leading: 1.5;
-        --boot-bg: #FAF7FF;
-        --boot-fg: #1A1523;
-        --boot-muted: #5E5670;
+        --boot-bg: #DCE3EF;
+        --boot-fg: #111522;
+        --boot-muted: #303D59;
       }
       html.dark {
-        --boot-bg: #0D0B14;
-        --boot-fg: #F7F5FC;
-        --boot-muted: #A9A2BE;
+        --boot-bg: #111522;
+        --boot-fg: #DCE3EF;
+        --boot-muted: #98A9C4;
       }
       html, body {
         margin: 0;
@@ -169,15 +169,15 @@
       <div style="width: 68px; height: 68px; border-radius: 18px; overflow: hidden; margin-bottom: 18px; background: #FFFFFF; box-shadow: 0 10px 28px rgba(29, 99, 237, 0.22); border: 1px solid rgba(29, 99, 237, 0.16); display: flex; align-items: center; justify-content: center;">
         <img src="/favicon.svg" alt="CloudBot.uz" style="width: 100%; height: 100%; object-fit: contain;" />
       </div>
-      <div style="width: 36px; height: 36px; border: 3px solid rgba(183, 154, 255, 0.3); border-top-color: #FFB347; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px;"></div>
+      <div style="width: 36px; height: 36px; border: 3px solid rgba(152, 169, 196, 0.3); border-top-color: #536684; border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 16px;"></div>
       <style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>
       <h3 id="loader-title" style="font-size: 18px; font-weight: 700; margin: 0 0 8px 0; color: var(--boot-fg);">CloudBot yuklanmoqda...</h3>
       <p id="loader-desc" style="font-size: 13px; color: var(--boot-muted); max-width: 320px; margin: 0 auto 16px auto; line-height: 1.5;">
         Iltimos kuting, xizmatlar işga tuşirilmoqda...
       </p>
       <div id="loader-actions" style="display: none; margin-top: 14px; gap: 8px;">
-        <button onclick="refreshApp()" style="background: #FFB347; color: #1A1523; font-weight: 700; padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer; font-size: 13px; margin: 0 4px;">Qayta yuklaş</button>
-        <button onclick="clearAndReload()" style="background: rgba(183, 154, 255, 0.18); color: var(--boot-fg); font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(183, 154, 255, 0.4); cursor: pointer; font-size: 13px; margin: 0 4px;">Keşni tozalaş</button>
+        <button onclick="refreshApp()" style="background: #303D59; color: #DCE3EF; font-weight: 700; padding: 10px 20px; border-radius: 10px; border: none; cursor: pointer; font-size: 13px; margin: 0 4px;">Qayta yuklaş</button>
+        <button onclick="clearAndReload()" style="background: rgba(152, 169, 196, 0.18); color: var(--boot-fg); font-weight: 600; padding: 10px 16px; border-radius: 10px; border: 1px solid rgba(152, 169, 196, 0.4); cursor: pointer; font-size: 13px; margin: 0 4px;">Keşni tozalaş</button>
       </div>
     </div>
 

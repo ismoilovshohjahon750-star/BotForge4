@@ -69,7 +69,7 @@ export const Navbar: React.FC = () => {
               >
                 {item.label}
                 {active && (
-                  <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-gradient-to-r from-[#FFB347] to-[#B79AFF]" />
+                  <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-gradient-to-r from-[#303D59] to-[#98A9C4] dark:from-[#536684] dark:to-[#DCE3EF]" />
                 )}
               </Link>
             );
@@ -80,13 +80,13 @@ export const Navbar: React.FC = () => {
               onClick={closeMenu}
               className={`relative py-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
                 isActive('/admin')
-                  ? 'text-[#B45309] dark:text-[#FFB347] font-semibold'
-                  : 'text-muted-foreground hover:text-[#B45309] dark:hover:text-[#FFB347]'
+                  ? 'text-[#1E263B] dark:text-[#DCE3EF] font-semibold'
+                  : 'text-muted-foreground hover:text-[#1E263B] dark:hover:text-[#DCE3EF]'
               }`}
             >
               Admin
               {isActive('/admin') && (
-                <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[#FFB347]" />
+                <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[#303D59] dark:bg-[#98A9C4]" />
               )}
             </Link>
           )}
@@ -102,9 +102,9 @@ export const Navbar: React.FC = () => {
             className="h-10 w-10 rounded-xl border border-border bg-background/70 hover:bg-secondary text-foreground transition-colors cursor-pointer shrink-0"
           >
             {theme === 'dark' ? (
-              <Sun className="w-4 h-4 text-[#FFB347]" />
+              <Sun className="w-4 h-4 text-[#DCE3EF]" />
             ) : (
-              <Moon className="w-4 h-4 text-[#5B3CC4]" />
+              <Moon className="w-4 h-4 text-[#303D59]" />
             )}
           </button>
 
@@ -117,7 +117,7 @@ export const Navbar: React.FC = () => {
                 closeMenu();
                 navigate('/auth');
               }}
-              className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0"
             >
               <LogIn className="w-4 h-4" />
               <span>Kirish</span>
@@ -133,10 +133,10 @@ export const Navbar: React.FC = () => {
                 <img
                   src={user.photoURL}
                   alt={user.displayName || 'Profil'}
-                  className="w-7 h-7 rounded-lg object-cover border border-[#B79AFF]/50 shrink-0"
+                  className="w-7 h-7 rounded-lg object-cover border border-[#98A9C4]/50 shrink-0"
                 />
               ) : (
-                <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#FFB347] to-[#B79AFF] flex items-center justify-center text-[#1A1523] font-bold text-xs shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-gradient-to-tr from-[#303D59] to-[#536684] dark:from-[#536684] dark:to-[#98A9C4] flex items-center justify-center text-[#DCE3EF] dark:text-[#111522] font-bold text-xs shrink-0">
                   {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                 </div>
               )}
@@ -154,7 +154,7 @@ export const Navbar: React.FC = () => {
             aria-label="Menyu"
           >
             {isOpen ? (
-              <X className="w-5 h-5 text-[#B45309] dark:text-[#FFB347]" />
+              <X className="w-5 h-5 text-[#1E263B] dark:text-[#DCE3EF]" />
             ) : (
               <>
                 <Menu className="w-5 h-5" />
@@ -195,10 +195,10 @@ export const Navbar: React.FC = () => {
                               <img
                                 src={user.photoURL}
                                 alt={user.displayName || 'Profile'}
-                                className="w-10 h-10 rounded-xl object-cover border border-[#B79AFF]/60 shrink-0"
+                                className="w-10 h-10 rounded-xl object-cover border border-[#98A9C4]/60 shrink-0"
                               />
                             ) : (
-                              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FFB347] to-[#B79AFF] flex items-center justify-center text-[#1A1523] font-bold text-sm shrink-0">
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#303D59] to-[#536684] dark:from-[#536684] dark:to-[#98A9C4] flex items-center justify-center text-[#DCE3EF] dark:text-[#111522] font-bold text-sm shrink-0">
                                 {(user.displayName || user.email || 'U').charAt(0).toUpperCase()}
                               </div>
                             )}
@@ -232,11 +232,11 @@ export const Navbar: React.FC = () => {
                             onClick={closeMenu}
                             className={`flex items-center gap-3 py-2.5 px-3.5 rounded-xl text-sm font-medium transition-colors ${
                               active
-                                ? 'bg-[#FFF2D9] dark:bg-[#231E36] text-[#1A1523] dark:text-[#FFB347] font-semibold'
+                                ? 'bg-[#DCE3EF] dark:bg-[#303D59] text-[#111522] dark:text-[#DCE3EF] font-semibold'
                                 : 'text-foreground/80 hover:bg-secondary hover:text-foreground'
                             }`}
                           >
-                            <Icon className={`w-4 h-4 ${active ? 'text-[#D97706] dark:text-[#FFB347]' : 'text-[#7C5CFA] dark:text-[#B79AFF]'}`} />
+                            <Icon className={`w-4 h-4 ${active ? 'text-[#1E263B] dark:text-[#DCE3EF]' : 'text-[#536684] dark:text-[#98A9C4]'}`} />
                             <span>{item.label}</span>
                           </Link>
                         );
@@ -246,7 +246,7 @@ export const Navbar: React.FC = () => {
                         <Link
                           to="/admin"
                           onClick={closeMenu}
-                          className="flex items-center gap-3 py-2.5 px-3.5 rounded-xl hover:bg-[#FFF2D9]/60 dark:hover:bg-[#FFB347]/10 text-[#B45309] dark:text-[#FFB347] transition-colors text-sm font-semibold"
+                          className="flex items-center gap-3 py-2.5 px-3.5 rounded-xl hover:bg-[#DCE3EF]/70 dark:hover:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF] transition-colors text-sm font-semibold"
                         >
                           <ShieldCheck className="w-4 h-4" />
                           <span>Admin Panel</span>
@@ -260,7 +260,7 @@ export const Navbar: React.FC = () => {
                             closeMenu();
                             navigate('/auth');
                           }}
-                          className="flex items-center gap-2 py-3 px-4 rounded-xl bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] transition-all text-sm font-bold w-full justify-center cursor-pointer mt-2 shadow-sm"
+                          className="flex items-center gap-2 py-3 px-4 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] transition-all text-sm font-bold w-full justify-center cursor-pointer mt-2 shadow-sm"
                         >
                           <LogIn className="w-4 h-4" />
                           <span>Tizimga kirish</span>

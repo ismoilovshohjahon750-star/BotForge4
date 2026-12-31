@@ -139,13 +139,13 @@ const CodeBlock: React.FC<{ language?: string; code: string }> = ({ language, co
   };
 
   return (
-    <div className="my-2.5 rounded-xl overflow-hidden border border-border bg-[#120F1D] text-[#F4F1FA]">
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#1B162A] border-b border-white/10 text-[11px] font-mono text-[#C9AEFF]">
+    <div className="my-2.5 rounded-xl overflow-hidden border border-border bg-[#111522] text-[#DCE3EF]">
+      <div className="flex items-center justify-between px-3 py-1.5 bg-[#1E263B] border-b border-white/10 text-[11px] font-mono text-[#98A9C4]">
         <span>{language || 'code'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 text-[11px] text-[#E6D9FF]/80 hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1 text-[11px] text-[#DCE3EF]/80 hover:text-white cursor-pointer"
         >
           {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
           <span>{copied ? 'Nusxalandi' : 'Nusxalash'}</span>
@@ -181,12 +181,12 @@ const MessageContent: React.FC<{ content: string }> = ({ content }) => {
                 return <h3 key={lIdx} className="text-base font-bold text-foreground pt-2">{line.replace('## ', '')}</h3>;
               }
               if (line.startsWith('### ')) {
-                return <h4 key={lIdx} className="text-xs font-bold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF] pt-2">{line.replace('### ', '')}</h4>;
+                return <h4 key={lIdx} className="text-xs font-bold uppercase tracking-wider text-[#303D59] dark:text-[#DCE3EF] pt-2">{line.replace('### ', '')}</h4>;
               }
               if (line.startsWith('• ') || line.startsWith('* ') || line.startsWith('- ')) {
                 return (
                   <div key={lIdx} className="flex items-start gap-2 text-foreground/90 ml-1">
-                    <span className="text-[#B45309] dark:text-[#FFB347] py-0.5">•</span>
+                    <span className="text-[#1E263B] dark:text-[#DCE3EF] py-0.5">•</span>
                     <span>{renderInlineBold(line.substring(2))}</span>
                   </div>
                 );
@@ -195,7 +195,7 @@ const MessageContent: React.FC<{ content: string }> = ({ content }) => {
               if (stepMatch) {
                 return (
                   <div key={lIdx} className="flex items-start gap-2.5 text-foreground/90 ml-0.5 py-0.5">
-                    <span className="font-mono text-[#5B3CC4] dark:text-[#D9C5FF] font-bold bg-[#F2ECFF] dark:bg-[#B79AFF]/15 px-1.5 py-0.5 rounded text-xs shrink-0">{stepMatch[1]}</span>
+                    <span className="font-mono text-[#303D59] dark:text-[#DCE3EF] font-bold bg-[#DCE3EF] dark:bg-[#536684]/15 px-1.5 py-0.5 rounded text-xs shrink-0">{stepMatch[1]}</span>
                     <span>{renderInlineBold(stepMatch[2])}</span>
                   </div>
                 );
@@ -217,7 +217,7 @@ function renderInlineBold(text: string): React.ReactNode {
       return <strong key={idx} className="text-foreground font-semibold">{p.slice(2, -2)}</strong>;
     }
     if (p.startsWith('`') && p.endsWith('`')) {
-      return <code key={idx} className="px-1.5 py-0.5 rounded bg-muted text-[#5B3CC4] dark:text-[#D9C5FF] font-mono text-xs">{p.slice(1, -1)}</code>;
+      return <code key={idx} className="px-1.5 py-0.5 rounded bg-muted text-[#303D59] dark:text-[#DCE3EF] font-mono text-xs">{p.slice(1, -1)}</code>;
     }
     return p;
   });
@@ -650,8 +650,8 @@ export const BotlyAi: React.FC = () => {
     <div className="relative flex-1 bg-background text-foreground flex flex-col justify-between overflow-hidden">
       {/* Subtle radial glow */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[560px] h-[560px] bg-[#B79AFF]/14 dark:bg-[#B79AFF]/10 rounded-full blur-[140px]" />
-        <div className="absolute top-1/4 left-10 w-[300px] h-[300px] bg-[#FFB347]/14 dark:bg-[#FFB347]/8 rounded-full blur-[120px]" />
+        <div className="absolute -bottom-40 left-1/2 -translate-x-1/2 w-[560px] h-[560px] bg-[#536684]/14 dark:bg-[#536684]/10 rounded-full blur-[140px]" />
+        <div className="absolute top-1/4 left-10 w-[300px] h-[300px] bg-[#98A9C4]/14 dark:bg-[#98A9C4]/8 rounded-full blur-[120px]" />
       </div>
 
       {/* Top Bar / Header */}
@@ -664,7 +664,7 @@ export const BotlyAi: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground text-xs font-semibold transition-all shadow-xs cursor-pointer"
               title="Yangi suhbat boshlash"
             >
-              <Plus className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+              <Plus className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
               <span className="hidden sm:inline">Yangi</span>
             </button>
           )}
@@ -679,9 +679,9 @@ export const BotlyAi: React.FC = () => {
               className="flex items-center gap-2 px-4 sm:px-5 py-2 rounded-xl text-sm font-semibold bg-card hover:bg-secondary border border-border text-foreground transition-all cursor-pointer shadow-xs outline-none select-none"
             >
               {activePersona === 'Coding' ? (
-                <Code className="w-4 h-4 text-[#B45309] dark:text-[#FFB347]" />
+                <Code className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF]" />
               ) : (
-                <Sparkles className="w-4 h-4 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                <Sparkles className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
               )}
               <span>{activePersona}</span>
               <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform duration-200 ${showPersonaDropdown ? 'rotate-180' : ''}`} />
@@ -715,15 +715,15 @@ export const BotlyAi: React.FC = () => {
                       <div className="flex flex-col">
                         <span className="font-semibold text-sm flex items-center gap-1.5">
                           {item.id === 'Coding' ? (
-                            <Code className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFB347]" />
+                            <Code className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                           ) : (
-                            <Bot className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                            <Bot className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                           )}
                           <span>{item.id}</span>
                         </span>
                         <span className="text-[11px] text-muted-foreground mt-0.5">{item.desc}</span>
                       </div>
-                      {activePersona === item.id && <Check className="w-4 h-4 text-[#5B3CC4] dark:text-[#C9AEFF] shrink-0" />}
+                      {activePersona === item.id && <Check className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />}
                     </button>
                   ))}
                 </motion.div>
@@ -740,7 +740,7 @@ export const BotlyAi: React.FC = () => {
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-card hover:bg-secondary border border-border text-foreground transition-all cursor-pointer shadow-xs outline-none text-xs font-semibold"
             title="Moslashuv sozlamalari"
           >
-            <SlidersHorizontal className="w-4 h-4 text-[#B45309] dark:text-[#FFB347]" />
+            <SlidersHorizontal className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF]" />
             <span className="hidden sm:inline">Moslashuv</span>
           </button>
 
@@ -750,10 +750,10 @@ export const BotlyAi: React.FC = () => {
             className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-card hover:bg-secondary border border-border text-foreground transition-all cursor-pointer shadow-xs outline-none text-xs font-semibold"
             title="Chat tarixi"
           >
-            <History className="w-4 h-4 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+            <History className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
             <span className="hidden sm:inline">Tarix</span>
             {chatHistoryList.length > 0 && (
-              <span className="font-mono tabular-nums text-[11px] font-bold text-[#B45309] dark:text-[#FFD895]">
+              <span className="font-mono tabular-nums text-[11px] font-bold text-[#1E263B] dark:text-[#DCE3EF]">
                 {chatHistoryList.length}
               </span>
             )}
@@ -774,13 +774,13 @@ export const BotlyAi: React.FC = () => {
               className="flex-grow flex flex-col items-center justify-center text-center px-2 sm:px-4"
             >
               <div className="relative mb-5 mt-2 flex items-center justify-center">
-                <div className="absolute inset-0 bg-gradient-to-tr from-[#FFB347] to-[#B79AFF] rounded-full blur-2xl opacity-30 scale-125 pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-tr from-[#536684] to-[#98A9C4] rounded-full blur-2xl opacity-30 scale-125 pointer-events-none" />
                 <LogoIcon size={84} className="relative z-10 shadow-lg" />
               </div>
 
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-foreground max-w-lg mx-auto">
                 {"Botly AI dan bemalol so'rayvering,"}{' '}
-                <span className="text-[#5B3CC4] dark:text-[#FFD895] font-extrabold">
+                <span className="text-[#303D59] dark:text-[#DCE3EF] font-extrabold">
                   {userFirstName}!
                 </span>
               </h2>
@@ -802,9 +802,9 @@ export const BotlyAi: React.FC = () => {
                     key={i}
                     type="button"
                     onClick={() => sendMessage(item.prompt)}
-                    className="text-left p-3.5 rounded-2xl saas-card hover:border-[#B79AFF] transition-all cursor-pointer flex items-start gap-2.5 group whitespace-normal"
+                    className="text-left p-3.5 rounded-2xl saas-card hover:border-[#536684] transition-all cursor-pointer flex items-start gap-2.5 group whitespace-normal"
                   >
-                    <div className="p-1.5 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0 mt-0.5">
+                    <div className="p-1.5 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] shrink-0 mt-0.5">
                       {activePersona === 'Coding' ? (
                         i === 0 || i === 3 ? <Globe className="w-3.5 h-3.5" /> : <Terminal className="w-3.5 h-3.5" />
                       ) : (
@@ -812,7 +812,7 @@ export const BotlyAi: React.FC = () => {
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-foreground group-hover:text-[#5B3CC4] dark:group-hover:text-[#FFD895] transition-colors">
+                      <div className="text-xs font-bold text-foreground group-hover:text-[#303D59] dark:group-hover:text-[#DCE3EF] transition-colors">
                         {item.label}
                       </div>
                       <div className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5 leading-snug">
@@ -837,14 +837,14 @@ export const BotlyAi: React.FC = () => {
                   className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'} w-full items-start gap-3`}
                 >
                   {m.role === 'model' && (
-                    <div className="w-8 h-8 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 border border-[#B79AFF]/30 flex items-center justify-center flex-shrink-0 mt-1">
-                      <Sparkles className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                    <div className="w-8 h-8 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 border border-[#536684]/30 flex items-center justify-center flex-shrink-0 mt-1">
+                      <Sparkles className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
                     </div>
                   )}
 
                   <div className={`flex flex-col max-w-[88%] ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                     {m.role === 'model' && m.projectMeta?.label && (
-                      <div className="mb-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#FFF2D9] dark:bg-[#FFB347]/15 border border-[#FFB347]/40 text-[11px] font-bold text-[#B45309] dark:text-[#FFD895]">
+                      <div className="mb-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#98A9C4]/25 dark:bg-[#303D59]/60 border border-[#536684]/40 text-[11px] font-bold text-[#1E263B] dark:text-[#DCE3EF]">
                         {m.projectMeta.projectType?.includes('web') ? (
                           <Globe className="w-3 h-3" />
                         ) : (
@@ -859,7 +859,7 @@ export const BotlyAi: React.FC = () => {
 
                     <div className={`px-4 py-3 rounded-2xl text-sm leading-relaxed w-full ${
                       m.role === 'user'
-                        ? 'bg-[#FFF2D9] dark:bg-[#231E36] text-foreground rounded-tr-sm border border-[#FFB347]/40 dark:border-border shadow-xs'
+                        ? 'bg-[#DCE3EF] dark:bg-[#303D59] text-foreground rounded-tr-sm border border-[#536684]/40 dark:border-border shadow-xs'
                         : 'bg-card border border-border text-foreground shadow-xs'
                     }`}>
                       <MessageContent content={m.content} />
@@ -873,13 +873,13 @@ export const BotlyAi: React.FC = () => {
 
               {loading && (
                 <div className="flex justify-start w-full items-start gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 border border-[#B79AFF]/30 flex items-center justify-center flex-shrink-0 mt-1 animate-spin">
-                    <Sparkles className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                  <div className="w-8 h-8 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 border border-[#536684]/30 flex items-center justify-center flex-shrink-0 mt-1 animate-spin">
+                    <Sparkles className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
                   </div>
                   <div className="bg-card border border-border px-4 py-3 rounded-2xl flex items-center gap-2">
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#FFB347] animate-bounce [animation-delay:-0.3s]" />
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#B79AFF] animate-bounce [animation-delay:-0.15s]" />
-                    <div className="w-1.5 h-1.5 rounded-full bg-[#FFB347] animate-bounce" />
+                    <div className="w-1.5 h-1.5 rounded-full bg-[#536684] animate-bounce [animation-delay:-0.3s]" />
+                    <div className="w-1.5 h-1.5 rounded-full bg-[#536684] animate-bounce [animation-delay:-0.15s]" />
+                    <div className="w-1.5 h-1.5 rounded-full bg-[#536684] animate-bounce" />
                   </div>
                 </div>
               )}
@@ -914,7 +914,7 @@ export const BotlyAi: React.FC = () => {
             <button
               type="submit"
               disabled={!inputVal.trim() || loading}
-              className="px-4 sm:px-5 py-2.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold flex items-center gap-2 disabled:opacity-50 transition-all shadow-sm text-xs sm:text-sm flex-shrink-0 cursor-pointer"
+              className="px-4 sm:px-5 py-2.5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold flex items-center gap-2 disabled:opacity-50 transition-all shadow-sm text-xs sm:text-sm flex-shrink-0 cursor-pointer"
               title="Yuborish"
             >
               <span>Yuborish</span>
@@ -937,7 +937,7 @@ export const BotlyAi: React.FC = () => {
             >
               <div className="p-5 border-b border-border flex items-center justify-between bg-muted/40">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFB347]">
+                  <div className="p-2 rounded-xl bg-[#98A9C4]/25 dark:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF]">
                     <SlidersHorizontal className="w-4 h-4" />
                   </div>
                   <div>
@@ -1064,7 +1064,7 @@ export const BotlyAi: React.FC = () => {
                       type="button"
                       disabled={memorySaving}
                       onClick={() => savePersonalization(false)}
-                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-xs font-bold shadow-sm cursor-pointer disabled:opacity-60"
                     >
                       {memorySaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                       <span>Saqlash</span>
@@ -1098,7 +1098,7 @@ export const BotlyAi: React.FC = () => {
             >
               <div className="p-5 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div className="p-2 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
+                  <div className="p-2 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]">
                     <History className="w-4 h-4" />
                   </div>
                   <div>
@@ -1114,7 +1114,7 @@ export const BotlyAi: React.FC = () => {
                       handleRestart();
                       setShowHistory(false);
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] text-xs font-bold shadow-xs transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-xs font-bold shadow-xs transition-all cursor-pointer"
                     title="Yangi suhbat boshlash"
                   >
                     <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1169,7 +1169,7 @@ export const BotlyAi: React.FC = () => {
                           onClick={() => loadChatSession(item)}
                           className={`group flex flex-col gap-2.5 p-4 rounded-2xl border transition-all text-left cursor-pointer ${
                             isCurrent
-                              ? 'saas-card-violet border-[#B79AFF]'
+                              ? 'saas-card-violet border-[#536684]'
                               : item.pinned
                                 ? 'saas-card-warm'
                                 : 'bg-background border-border hover:bg-muted/60'
@@ -1178,12 +1178,12 @@ export const BotlyAi: React.FC = () => {
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
                               {normalized === 'Coding' ? (
-                                <Code className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFB347]" />
+                                <Code className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                               ) : (
-                                <Bot className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                                <Bot className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                               )}
                               <span className={`text-[11px] font-bold uppercase tracking-wider ${
-                                normalized === 'Coding' ? 'text-[#B45309] dark:text-[#FFD895]' : 'text-[#5B3CC4] dark:text-[#D9C5FF]'
+                                normalized === 'Coding' ? 'text-[#1E263B] dark:text-[#DCE3EF]' : 'text-[#303D59] dark:text-[#DCE3EF]'
                               }`}>
                                 {normalized}
                               </span>
@@ -1198,7 +1198,7 @@ export const BotlyAi: React.FC = () => {
                             <div className="flex items-center gap-1">
                               <button
                                 onClick={(e) => togglePin(e, item)}
-                                className={`p-1 rounded hover:bg-secondary ${item.pinned ? 'text-[#B45309] dark:text-[#FFB347]' : 'text-muted-foreground'}`}
+                                className={`p-1 rounded hover:bg-secondary ${item.pinned ? 'text-[#1E263B] dark:text-[#DCE3EF]' : 'text-muted-foreground'}`}
                                 title={item.pinned ? "Pinni olish" : "Pin qilish"}
                               >
                                 {item.pinned ? <PinOff className="w-3 h-3" /> : <Pin className="w-3 h-3" />}
@@ -1222,7 +1222,7 @@ export const BotlyAi: React.FC = () => {
 
                           <div className="flex items-center gap-3 pt-1 text-[11px] text-muted-foreground">
                             <span className="flex items-center gap-1 tabular-nums">
-                              <MessageSquare className="w-3 h-3 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                              <MessageSquare className="w-3 h-3 text-[#303D59] dark:text-[#DCE3EF]" />
                               <span>{msgCount} ta xabar</span>
                             </span>
 

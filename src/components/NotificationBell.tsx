@@ -230,9 +230,9 @@ export const NotificationBell: React.FC = () => {
               className="absolute right-0 mt-3 w-80 sm:w-96 rounded-2xl saas-card bg-card/98 backdrop-blur-xl shadow-2xl z-50 overflow-hidden"
             >
               {/* Header */}
-              <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/50 dark:bg-[#1C172B]/80">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-secondary/50 dark:bg-[#1E263B]/80">
                 <div className="flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-[#B45309] dark:text-[#FFD895]" />
+                  <Bell className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF]" />
                   <span className="font-bold text-sm text-foreground">Bildirishnomalar</span>
                   {unreadCount > 0 && (
                     <span className="text-xs bg-destructive/15 text-destructive px-2 py-0.5 rounded-full font-bold tabular-nums">
@@ -245,7 +245,7 @@ export const NotificationBell: React.FC = () => {
                   <div className="flex items-center gap-2.5">
                     <button
                       onClick={markAllRead}
-                      className="text-xs text-muted-foreground hover:text-[#5B3CC4] dark:hover:text-[#D9C5FF] flex items-center gap-1 transition-colors cursor-pointer"
+                      className="text-xs text-muted-foreground hover:text-[#111522] dark:hover:text-[#DCE3EF] flex items-center gap-1 transition-colors cursor-pointer"
                       title="Barchasini o'qilgan deb belgilash"
                     >
                       <Check className="w-3.5 h-3.5" />
@@ -265,13 +265,13 @@ export const NotificationBell: React.FC = () => {
 
               {/* Native Push Request Banner */}
               {nativePermStatus !== 'granted' && (
-                <div className="px-3.5 py-3 bg-[#F2ECFF] dark:bg-[#1C172B] border-b border-[#B79AFF]/30 flex flex-col gap-2">
+                <div className="px-3.5 py-3 bg-[#DCE3EF]/75 dark:bg-[#1E263B] border-b border-[#536684]/30 flex flex-col gap-2">
                   <span className="text-[12px] font-medium text-foreground leading-snug">
                     📱 Telefoningiz bildirishnoma panelida xabarlar chiqishi uchun ruxsat bering
                   </span>
                   <button
                     onClick={requestNativeNotificationPermission}
-                    className="self-end bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-xs cursor-pointer"
+                    className="self-end bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all shadow-xs cursor-pointer"
                   >
                     Yoqish
                   </button>
@@ -296,7 +296,7 @@ export const NotificationBell: React.FC = () => {
                         onClick={() => handleNotificationClick(n)}
                         className={`p-3.5 transition-colors flex gap-3 items-start relative cursor-pointer group ${
                           !n.read
-                            ? 'bg-[#FFF9ED] dark:bg-[#FFB347]/10 hover:bg-[#FFF2D9]/80 dark:hover:bg-[#FFB347]/15'
+                            ? 'bg-[#98A9C4]/20 dark:bg-[#303D59]/55 hover:bg-[#DCE3EF]/80 dark:hover:bg-[#98A9C4]/15'
                             : 'hover:bg-muted/50'
                         }`}
                       >
@@ -304,7 +304,7 @@ export const NotificationBell: React.FC = () => {
                         <div className={`p-2 rounded-xl shrink-0 ${
                           isSubExpired || isDueWarning
                             ? 'bg-destructive/10 text-destructive border border-destructive/25' 
-                            : 'bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895] border border-[#FFB347]/35'
+                            : 'bg-[#98A9C4]/15 text-[#1E263B] dark:text-[#DCE3EF] border border-[#536684]/35'
                         }`}>
                           {isSubExpired ? (
                             <ShieldAlert className="w-4 h-4" />
@@ -318,11 +318,11 @@ export const NotificationBell: React.FC = () => {
                         {/* Text Content */}
                         <div className="flex-1 min-w-0 pr-6">
                           <div className="flex items-center gap-1.5 mb-0.5">
-                            <span className="font-bold text-xs text-foreground truncate group-hover:text-[#5B3CC4] dark:group-hover:text-[#D9C5FF] transition-colors">
+                            <span className="font-bold text-xs text-foreground truncate group-hover:text-[#303D59] dark:group-hover:text-[#DCE3EF] transition-colors">
                               {n.title}
                             </span>
                             {!n.read && (
-                              <span className="w-2 h-2 rounded-full bg-[#FFB347] shrink-0 inline-block" />
+                              <span className="w-2 h-2 rounded-full bg-[#536684] shrink-0 inline-block" />
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground leading-snug whitespace-pre-wrap line-clamp-3">

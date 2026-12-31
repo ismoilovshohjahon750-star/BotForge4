@@ -201,7 +201,7 @@ export const Pricing: React.FC = () => {
       <div className="container mx-auto px-4 py-14 md:py-20 relative max-w-7xl">
         {/* Header Banner */}
         <div className="text-center mb-12 max-w-3xl mx-auto space-y-3">
-          <div className="inline-flex items-center gap-2 text-[#5B3CC4] dark:text-[#D9C5FF] text-xs font-bold uppercase tracking-wider">
+          <div className="inline-flex items-center gap-2 text-[#303D59] dark:text-[#DCE3EF] text-xs font-bold uppercase tracking-wider">
             <Zap className="w-3.5 h-3.5" />
             <span>{"Shaffof va moslashuvchan tariflar"}</span>
           </div>
@@ -225,14 +225,14 @@ export const Pricing: React.FC = () => {
                 key={plan.id}
                 className={`relative flex flex-col transition-all duration-200 rounded-2xl overflow-visible ${
                   plan.popular
-                    ? 'saas-card-warm border-2 border-[#FFB347] md:-translate-y-2 z-10'
+                    ? 'saas-card-warm border-2 border-[#536684] md:-translate-y-2 z-10'
                     : isVip
                       ? 'saas-card-violet'
                       : 'saas-card'
                 }`}
               >
                 {plan.popular && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 bg-[#FFB347] text-[#1A1523] text-xs font-bold rounded-lg shadow-md flex items-center gap-1.5 whitespace-nowrap z-30">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] text-xs font-bold rounded-lg shadow-md flex items-center gap-1.5 whitespace-nowrap z-30">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>{"ENG OMMABOP"}</span>
                   </div>
@@ -281,9 +281,9 @@ export const Pricing: React.FC = () => {
                           <Check
                             className={`w-4 h-4 shrink-0 mt-0.5 ${
                               plan.popular
-                                ? 'text-[#D97706] dark:text-[#FFB347]'
+                                ? 'text-[#303D59] dark:text-[#98A9C4]'
                                 : isVip
-                                  ? 'text-[#5B3CC4] dark:text-[#C9AEFF]'
+                                  ? 'text-[#303D59] dark:text-[#DCE3EF]'
                                   : 'text-emerald-600 dark:text-emerald-400'
                             }`}
                           />
@@ -311,8 +311,8 @@ export const Pricing: React.FC = () => {
                       onClick={() => handleSubscribeClick(plan)}
                       className={`w-full h-11 rounded-xl flex items-center justify-center gap-2 font-bold text-sm cursor-pointer transition-all ${
                         plan.popular
-                          ? 'bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] shadow-md shadow-[#FFB347]/20'
-                          : 'bg-[#B79AFF] hover:bg-[#A684FA] text-[#1A1523] shadow-md shadow-[#B79AFF]/20'
+                          ? 'bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] shadow-md shadow-[#536684]/20'
+                          : 'bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] shadow-md shadow-[#536684]/20'
                       }`}
                     >
                       <Send className="w-4 h-4" />
@@ -329,7 +329,7 @@ export const Pricing: React.FC = () => {
         {/* Trust & Guarantee Badges */}
         <div className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-5 max-w-4xl mx-auto">
           <div className="p-4 rounded-2xl saas-card flex items-center gap-3.5">
-            <div className="p-2.5 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
+            <div className="p-2.5 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]">
               <Clock className="w-5 h-5" />
             </div>
             <div>
@@ -349,7 +349,7 @@ export const Pricing: React.FC = () => {
           </div>
 
           <div className="p-4 rounded-2xl saas-card flex items-center gap-3.5">
-            <div className="p-2.5 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]">
+            <div className="p-2.5 rounded-xl bg-[#98A9C4]/25 dark:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF]">
               <Cpu className="w-5 h-5" />
             </div>
             <div>
@@ -377,10 +377,10 @@ export const Pricing: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveFaq(isOpen ? null : idx)}
-                    className="w-full p-4 text-left flex items-center justify-between gap-4 text-sm font-semibold text-foreground hover:text-[#5B3CC4] dark:hover:text-[#D9C5FF] cursor-pointer whitespace-normal"
+                    className="w-full p-4 text-left flex items-center justify-between gap-4 text-sm font-semibold text-foreground hover:text-[#111522] dark:hover:text-[#DCE3EF] cursor-pointer whitespace-normal"
                   >
                     <span className="flex items-center gap-2.5">
-                      <HelpCircle className="w-4 h-4 text-[#B45309] dark:text-[#FFB347] shrink-0" />
+                      <HelpCircle className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF] shrink-0" />
                       <span>{faq.q}</span>
                     </span>
                     <span className="text-muted-foreground text-lg font-light shrink-0">{isOpen ? '−' : '+'}</span>
@@ -414,7 +414,7 @@ export const Pricing: React.FC = () => {
               href="https://t.me/I_Shohjahon"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] text-xs font-bold transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-xs font-bold transition-colors shadow-sm"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{"@I_Shohjahon ga yozish"}</span>

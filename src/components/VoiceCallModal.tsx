@@ -206,13 +206,13 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
     return (
       <div 
         id="minimized-voice-call"
-        className="fixed bottom-20 right-6 z-50 flex items-center gap-3 saas-card bg-card/95 border border-[#B79AFF]/45 p-3 rounded-2xl shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom-4 duration-200"
+        className="fixed bottom-20 right-6 z-50 flex items-center gap-3 saas-card bg-card/95 border border-[#536684]/45 p-3 rounded-2xl shadow-2xl backdrop-blur-xl animate-in slide-in-from-bottom-4 duration-200"
       >
         <div className="relative">
           {partnerAvatar ? (
-            <img src={partnerAvatar} alt={partnerName} className="w-10 h-10 rounded-xl object-cover border border-[#B79AFF]/40" />
+            <img src={partnerAvatar} alt={partnerName} className="w-10 h-10 rounded-xl object-cover border border-[#536684]/40" />
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#FFB347] to-[#B79AFF] flex items-center justify-center font-bold text-[#1A1523] text-sm">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#303D59] to-[#536684] flex items-center justify-center font-bold text-[#DCE3EF] text-sm">
               {partnerName.charAt(0).toUpperCase()}
             </div>
           )}
@@ -221,7 +221,7 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
 
         <div className="min-w-0 pr-2">
           <p className="text-xs font-bold text-foreground truncate max-w-[120px]">{partnerName}</p>
-          <p className="text-[10px] font-mono tabular-nums text-[#5B3CC4] dark:text-[#D9C5FF]">
+          <p className="text-[10px] font-mono tabular-nums text-[#303D59] dark:text-[#DCE3EF]">
             {callState === 'connected' ? formatTime(duration) : 'Qo\'ng\'iroq...'}
           </p>
         </div>
@@ -251,13 +251,13 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
   return (
     <div 
       id="voice-call-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A1523]/60 dark:bg-[#0D0B14]/85 backdrop-blur-xl p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#111522]/60 dark:bg-[#111522]/85 backdrop-blur-xl p-4 animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-sm saas-card bg-card border border-[#B79AFF]/35 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center justify-between min-h-[460px] overflow-hidden">
+      <div className="relative w-full max-w-sm saas-card bg-card border border-[#536684]/35 rounded-3xl p-6 sm:p-8 shadow-2xl flex flex-col items-center justify-between min-h-[460px] overflow-hidden">
         
         {/* Top Header */}
         <div className="w-full flex items-center justify-between text-muted-foreground">
-          <div className="flex items-center gap-1.5 text-xs text-[#5B3CC4] dark:text-[#D9C5FF] bg-[#F2ECFF] dark:bg-[#B79AFF]/15 px-2.5 py-1 rounded-full border border-[#B79AFF]/35">
+          <div className="flex items-center gap-1.5 text-xs text-[#303D59] dark:text-[#DCE3EF] bg-[#DCE3EF] dark:bg-[#536684]/15 px-2.5 py-1 rounded-full border border-[#536684]/35">
             <Sparkles className="w-3.5 h-3.5 animate-spin" style={{ animationDuration: '4s' }} />
             <span className="font-semibold tracking-wide">HD Voice Link</span>
           </div>
@@ -278,17 +278,17 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
           <div className="relative mb-6">
             {callState === 'connected' ? (
               <div 
-                className="absolute inset-0 rounded-full bg-[#B79AFF]/25 animate-ping"
+                className="absolute inset-0 rounded-full bg-[#536684]/25 animate-ping"
                 style={{
                   transform: `scale(${1 + audioLevel / 150})`,
                   opacity: isMuted ? 0.1 : 0.4
                 }}
               />
             ) : (
-              <div className="absolute inset-0 rounded-full bg-[#FFB347]/25 animate-ping" />
+              <div className="absolute inset-0 rounded-full bg-[#98A9C4]/25 animate-ping" />
             )}
             
-            <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 bg-gradient-to-tr from-[#FFB347] via-[#C9AEFF] to-[#B79AFF] shadow-lg">
+            <div className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full p-1 bg-gradient-to-tr from-[#536684] via-[#98A9C4] to-[#98A9C4] shadow-lg">
               {partnerAvatar ? (
                 <img 
                   src={partnerAvatar} 
@@ -308,7 +308,7 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
             <h3 className="text-xl font-black text-foreground tracking-tight">{partnerName}</h3>
             {isSupport && (
               <span title="Rasmiy Support">
-                <ShieldAlert className="w-4 h-4 text-[#B45309] dark:text-[#FFD895]" />
+                <ShieldAlert className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF]" />
               </span>
             )}
           </div>
@@ -320,14 +320,14 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
           {/* Call Status Badge */}
           <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-muted/60 border border-border text-xs">
             {callState === 'calling' && (
-              <span className="text-[#B45309] dark:text-[#FFD895] font-medium animate-pulse flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#FFB347] animate-ping" />
+              <span className="text-[#1E263B] dark:text-[#DCE3EF] font-medium animate-pulse flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#536684] animate-ping" />
                 Qo'ng'iroq qilinmoqda...
               </span>
             )}
             {callState === 'ringing' && (
-              <span className="text-[#5B3CC4] dark:text-[#D9C5FF] font-medium animate-pulse flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#B79AFF] animate-ping" />
+              <span className="text-[#303D59] dark:text-[#DCE3EF] font-medium animate-pulse flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#536684] animate-ping" />
                 Gudok ketmoqda...
               </span>
             )}
@@ -352,7 +352,7 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
                 return (
                   <div
                     key={i}
-                    className="w-1 rounded-full bg-gradient-to-t from-[#FFB347] to-[#B79AFF] transition-all duration-75"
+                    className="w-1 rounded-full bg-gradient-to-t from-[#536684] to-[#98A9C4] transition-all duration-75"
                     style={{ height: `${heightPercent}%` }}
                   />
                 );
@@ -394,7 +394,7 @@ export const VoiceCallModal: React.FC<VoiceCallModalProps> = ({
             onClick={() => setIsSpeakerOn(prev => !prev)}
             className={`p-3.5 rounded-2xl transition-all cursor-pointer border ${
               !isSpeakerOn 
-                ? 'bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40' 
+                ? 'bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/40' 
                 : 'bg-muted text-foreground hover:bg-secondary border-border'
             }`}
             title={isSpeakerOn ? "Karnayni o'chirish" : "Karnayni yoqish"}

@@ -88,12 +88,12 @@ export const Landing: React.FC = () => {
       {/* Hero Section */}
       <section className="relative pt-12 pb-16 md:pt-20 md:pb-24 px-4 overflow-hidden">
         {/* Ambient Soft Violet & Warm Amber glow */}
-        <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] bg-[#B79AFF]/18 dark:bg-[#B79AFF]/12 blur-[120px] pointer-events-none rounded-full" />
-        <div className="absolute top-12 right-1/5 w-[380px] h-[380px] bg-[#FFB347]/20 dark:bg-[#FFB347]/10 blur-[120px] pointer-events-none rounded-full" />
+        <div className="absolute -top-24 left-1/4 w-[420px] h-[420px] bg-[#536684]/18 dark:bg-[#536684]/12 blur-[120px] pointer-events-none rounded-full" />
+        <div className="absolute top-12 right-1/5 w-[380px] h-[380px] bg-[#98A9C4]/20 dark:bg-[#98A9C4]/10 blur-[120px] pointer-events-none rounded-full" />
 
         <div className="relative z-10 container mx-auto max-w-4xl">
           <div className="flex flex-col items-center text-center">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#B45309] dark:text-[#FFD895] mb-5">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#1E263B] dark:text-[#DCE3EF] mb-5">
                 <Zap className="w-3.5 h-3.5 shrink-0" />
                 <span>{"Botlaringiz uchun 24/7 Cloud Hosting"}</span>
               </div>
@@ -114,7 +114,7 @@ export const Landing: React.FC = () => {
                   </AnimatePresence>
                 </span>
                 <span className="block">
-                  <span className="text-[#B45309] dark:text-[#FFB347] underline decoration-[#B79AFF] decoration-[3px] underline-offset-[5px]">
+                  <span className="text-[#1E263B] dark:text-[#DCE3EF] underline decoration-[#98A9C4] decoration-[3px] underline-offset-[5px]">
                     {"CloudBot"}
                   </span>
                   {heroSuffix ? ` ${heroSuffix}` : ''}
@@ -129,7 +129,7 @@ export const Landing: React.FC = () => {
                 <Button
                   size="lg"
                   onClick={handleStart}
-                  className="h-12 px-7 text-sm sm:text-base font-bold bg-[#FFB347] hover:bg-[#FFA424] active:bg-[#F59E0B] text-[#1A1523] rounded-xl shadow-md shadow-[#FFB347]/25 cursor-pointer transition-all"
+                  className="h-12 px-7 text-sm sm:text-base font-bold bg-[#1E263B] hover:bg-[#303D59] active:bg-[#111522] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:active:bg-[#DCE3EF] dark:text-[#111522] rounded-xl shadow-md shadow-[#536684]/25 cursor-pointer transition-all"
                 >
                   <span>{"Ishni Boshlash"}</span>
                   <ArrowRight className="w-4 h-4 ml-1.5" />
@@ -146,17 +146,17 @@ export const Landing: React.FC = () => {
 
               <div className="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground font-medium">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                   <span>Tezkor .zip deploy</span>
                 </span>
                 <span className="text-border">·</span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                   <span>Botly AI kod yordamchisi</span>
                 </span>
                 <span className="text-border">·</span>
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#C9AEFF]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                   <span>Real-time loglar</span>
                 </span>
               </div>
@@ -178,8 +178,8 @@ export const Landing: React.FC = () => {
                 <div
                   className={`p-3 rounded-xl inline-flex items-center justify-center ${
                     feature.tone === 'warm'
-                      ? 'bg-[#FFE4B3] text-[#1A1523] dark:bg-[#FFB347]/20 dark:text-[#FFD895]'
-                      : 'bg-[#E6D9FF] text-[#2A1F42] dark:bg-[#B79AFF]/20 dark:text-[#D9C5FF]'
+                      ? 'bg-[#DCE3EF] text-[#111522] dark:bg-[#98A9C4]/20 dark:text-[#DCE3EF]'
+                      : 'bg-[#DCE3EF] text-[#303D59] dark:bg-[#536684]/20 dark:text-[#DCE3EF]'
                   }`}
                 >
                   {feature.icon}
@@ -209,7 +209,7 @@ export const Landing: React.FC = () => {
             {languages.map((lang) => (
               <div
                 key={lang.name}
-                className="group p-5 rounded-2xl saas-card hover:border-[#B79AFF]/60 dark:hover:border-[#B79AFF]/50 transition-all duration-200 flex flex-col items-center justify-center text-center hover:-translate-y-1"
+                className="group p-5 rounded-2xl saas-card hover:border-[#536684]/60 dark:hover:border-[#536684]/50 transition-all duration-200 flex flex-col items-center justify-center text-center hover:-translate-y-1"
               >
                 <div className="w-13 h-13 rounded-2xl bg-secondary/70 dark:bg-secondary flex items-center justify-center mb-3 transition-transform duration-200 group-hover:scale-105">
                   {lang.icon}
@@ -237,10 +237,10 @@ export const Landing: React.FC = () => {
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-center opacity-25 dark:opacity-15 pointer-events-none select-none"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-card/95 via-card/85 to-[#E6D9FF]/45 dark:from-card/95 dark:via-card/88 dark:to-[#231E36]/75 pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-card/95 via-card/85 to-[#DCE3EF]/45 dark:from-card/95 dark:via-card/88 dark:to-[#303D59]/75 pointer-events-none" />
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 text-center md:text-left">
               <div className="space-y-2">
-                <div className="inline-flex items-center gap-2 text-[#5B3CC4] dark:text-[#D9C5FF] text-xs font-bold uppercase tracking-wider">
+                <div className="inline-flex items-center gap-2 text-[#303D59] dark:text-[#DCE3EF] text-xs font-bold uppercase tracking-wider">
                   <Send className="w-3.5 h-3.5" />
                   <span>{"24/7 Shaxsiy Telegram Yordam"}</span>
                 </div>
@@ -255,7 +255,7 @@ export const Landing: React.FC = () => {
                 href="https://t.me/I_Shohjahon"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold text-sm transition-all shadow-md shadow-[#FFB347]/20 shrink-0"
+                className="inline-flex items-center gap-2.5 px-6 py-3.5 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold text-sm transition-all shadow-md shadow-[#536684]/20 shrink-0"
               >
                 <Send className="w-4 h-4" />
                 <span>{"@I_Shohjahon ga yozish"}</span>

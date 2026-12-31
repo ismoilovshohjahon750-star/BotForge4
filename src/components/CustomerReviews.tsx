@@ -14,11 +14,11 @@ export interface FeedbackItem {
 }
 
 const AVATAR_GRADIENTS = [
-  'from-[#FFB347] to-[#D97706]',
-  'from-[#B79AFF] to-[#7C5CFA]',
+  'from-[#536684] to-[#303D59]',
+  'from-[#98A9C4] to-[#303D59]',
   'from-emerald-400 to-teal-600',
-  'from-amber-400 to-orange-500',
-  'from-violet-400 to-indigo-600',
+  'from-[#303D59] to-[#536684]',
+  'from-[#1E263B] to-[#303D59]',
   'from-sky-400 to-blue-600'
 ];
 
@@ -172,10 +172,10 @@ export const CustomerReviews: React.FC = () => {
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
             <div className="flex items-center gap-0.5">
               {[1, 2, 3, 4, 5].map((s) => (
-                <Star key={s} className="w-3.5 h-3.5 fill-[#FFB347] text-[#FFB347]" />
+                <Star key={s} className="w-3.5 h-3.5 fill-[#303D59] text-[#303D59] dark:fill-[#DCE3EF] dark:text-[#DCE3EF]" />
               ))}
             </div>
-            <span className="font-bold text-[#B45309] dark:text-[#FFD895] tabular-nums">{avgRating}/5.0</span>
+            <span className="font-bold text-[#1E263B] dark:text-[#DCE3EF] tabular-nums">{avgRating}/5.0</span>
             <span>·</span>
             <span>Mijozlar fikrlari</span>
           </div>
@@ -221,12 +221,12 @@ export const CustomerReviews: React.FC = () => {
                         key={star}
                         className={`w-3.5 h-3.5 ${
                           star <= item.rating
-                            ? 'fill-[#FFB347] text-[#FFB347]'
+                            ? 'fill-[#303D59] text-[#303D59] dark:fill-[#DCE3EF] dark:text-[#DCE3EF]'
                             : 'text-muted fill-muted'
                         }`}
                       />
                     ))}
-                    <span className="text-xs font-semibold text-[#B45309] dark:text-[#FFD895] ml-1 tabular-nums">
+                    <span className="text-xs font-semibold text-[#1E263B] dark:text-[#DCE3EF] ml-1 tabular-nums">
                       {item.rating}.0
                     </span>
                   </div>

@@ -25,7 +25,7 @@ import { Toaster } from './components/ui/sonner';
 
 const RouteLoadingFallback = () => (
   <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] p-8 text-muted-foreground">
-    <div className="w-8 h-8 border-2 border-[#B79AFF]/30 border-t-[#FFB347] rounded-full animate-spin mb-3" />
+    <div className="w-8 h-8 border-2 border-[#98A9C4]/30 border-t-[#303D59] dark:border-t-[#DCE3EF] rounded-full animate-spin mb-3" />
     <span className="text-xs text-muted-foreground font-medium">Sahifa yuklanmoqda...</span>
   </div>
 );
@@ -35,7 +35,7 @@ const ProtectedRoute = ({ children, adminOnly = false }: { children: React.React
   
   if (loading) return (
     <div className="h-[60vh] flex flex-col items-center justify-center text-muted-foreground">
-      <div className="w-8 h-8 border-2 border-[#B79AFF]/30 border-t-[#FFB347] rounded-full animate-spin mb-3" />
+      <div className="w-8 h-8 border-2 border-[#98A9C4]/30 border-t-[#303D59] dark:border-t-[#DCE3EF] rounded-full animate-spin mb-3" />
       <span className="text-xs">Profil tekshirilmoqda...</span>
     </div>
   );

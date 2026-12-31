@@ -544,15 +544,15 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
     <div id="bot-code-viewer" className="mt-4 w-full saas-card rounded-2xl overflow-hidden transition-all duration-300 relative group/viewer">
       
       {/* Top control bar */}
-      <div className="px-5 py-4 bg-secondary/50 dark:bg-[#1C172B]/70 border-b border-border flex flex-wrap items-center justify-between gap-3">
+      <div className="px-5 py-4 bg-secondary/50 dark:bg-[#1E263B]/70 border-b border-border flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895] border border-[#FFB347]/30">
+          <div className="p-2 rounded-lg bg-[#98A9C4]/15 text-[#1E263B] dark:text-[#DCE3EF] border border-[#536684]/30">
             <Terminal className="w-4.5 h-4.5" />
           </div>
           <div>
             <h4 className="text-xs font-semibold text-foreground tracking-wide flex items-center gap-1.5">
               <span>Mukammal Loyiha Kodlari</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] uppercase tracking-widest leading-none">
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] uppercase tracking-widest leading-none">
                 {detectBotMetadata().language}
               </span>
             </h4>
@@ -573,7 +573,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
             {downloading ? (
               <span className="w-3.5 h-3.5 border-2 border-muted-foreground border-t-foreground rounded-full animate-spin" />
             ) : (
-              <Download className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+              <Download className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
             )}
             <span>ZIP yuklash</span>
           </button>
@@ -582,9 +582,9 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
           <button
             type="button"
             onClick={() => setShowDeployModal(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-xs font-bold transition-all cursor-pointer shadow-md shadow-[#FFB347]/20 select-none"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-xs font-bold transition-all cursor-pointer shadow-md shadow-[#536684]/20 select-none"
           >
-            <Rocket className="w-4 h-4 text-[#1A1523]" />
+            <Rocket className="w-4 h-4 text-[#111522]" />
             <span>Hostingga Joylash</span>
           </button>
         </div>
@@ -614,7 +614,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
             onClick={() => setShowAddCustom(!showAddCustom)}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-card hover:bg-muted text-foreground text-[11px] font-medium transition-all cursor-pointer border border-border"
           >
-            <Plus className="w-3 h-3 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+            <Plus className="w-3 h-3 text-[#303D59] dark:text-[#DCE3EF]" />
             <span>O'zgaruvchi qo'shish</span>
           </button>
         </div>
@@ -627,14 +627,14 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
 
         {/* Inline Custom Variable Adder Form */}
         {showAddCustom && (
-          <form onSubmit={handleAddCustomSecret} className="mb-4 p-3.5 rounded-xl bg-card border border-[#B79AFF]/40 flex flex-wrap items-center gap-2.5 shadow-xs">
+          <form onSubmit={handleAddCustomSecret} className="mb-4 p-3.5 rounded-xl bg-card border border-[#536684]/40 flex flex-wrap items-center gap-2.5 shadow-xs">
             <div className="flex-1 min-w-[140px]">
               <input
                 type="text"
                 value={newKeyName}
                 onChange={e => setNewKeyName(e.target.value)}
                 placeholder="O'ZGARUVCHI_NOMI (masalan: CHANNEL_ID)"
-                className="w-full bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground uppercase font-mono focus:outline-none focus:border-[#B79AFF]"
+                className="w-full bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground uppercase font-mono focus:outline-none focus:border-[#536684]"
                 required
               />
             </div>
@@ -644,12 +644,12 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 value={newKeyVal}
                 onChange={e => setNewKeyVal(e.target.value)}
                 placeholder="Qiymati..."
-                className="w-full bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground font-mono focus:outline-none focus:border-[#B79AFF]"
+                className="w-full bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground font-mono focus:outline-none focus:border-[#536684]"
               />
             </div>
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-lg bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-xs font-bold transition-all cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-xs font-bold transition-all cursor-pointer"
             >
               Saqlash
             </button>
@@ -673,20 +673,20 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
             return (
               <div 
                 key={item.key} 
-                className="p-3.5 rounded-xl bg-card border border-border hover:border-[#B79AFF]/50 transition-all flex flex-col justify-between shadow-xs"
+                className="p-3.5 rounded-xl bg-card border border-border hover:border-[#536684]/50 transition-all flex flex-col justify-between shadow-xs"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <div className="flex items-center gap-1.5 truncate">
                       <span className="text-[11px] font-semibold text-foreground truncate">{item.label}</span>
-                      <span className="text-[9.5px] font-mono text-[#5B3CC4] dark:text-[#D9C5FF] px-1.5 py-0.5 rounded bg-[#B79AFF]/15 border border-[#B79AFF]/30 shrink-0">
+                      <span className="text-[9.5px] font-mono text-[#303D59] dark:text-[#DCE3EF] px-1.5 py-0.5 rounded bg-[#536684]/15 border border-[#536684]/30 shrink-0">
                         {item.key}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
                       {item.required ? (
-                        <span className="text-[9px] font-bold text-[#B45309] dark:text-[#FFD895] bg-[#FFB347]/15 border border-[#FFB347]/35 px-1.5 py-0.5 rounded">
+                        <span className="text-[9px] font-bold text-[#1E263B] dark:text-[#DCE3EF] bg-[#98A9C4]/15 border border-[#536684]/35 px-1.5 py-0.5 rounded">
                           Majburiy
                         </span>
                       ) : (
@@ -720,7 +720,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                     onChange={e => updateSecret(item.key, e.target.value)}
                     placeholder={item.placeholder}
                     className={`w-full bg-background border rounded-lg px-3 py-2 text-xs text-foreground focus:outline-none transition-all font-mono ${
-                      val ? 'border-emerald-500/50 focus:border-emerald-500' : 'border-border focus:border-[#B79AFF]'
+                      val ? 'border-emerald-500/50 focus:border-emerald-500' : 'border-border focus:border-[#536684]'
                     } ${item.isSecret ? 'pr-8' : ''}`}
                   />
                   
@@ -753,7 +753,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
       <div className="flex flex-col md:flex-row h-96">
         
         {/* Project directory-tree sidebar with sorting and visual indicators */}
-        <div className="w-full md:w-52 bg-muted/40 dark:bg-[#161322] border-b md:border-b-0 md:border-r border-border flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto p-2.5 gap-1.5 scrollbar-none shrink-0 select-none">
+        <div className="w-full md:w-52 bg-muted/40 dark:bg-[#1E263B] border-b md:border-b-0 md:border-r border-border flex flex-row md:flex-col overflow-x-auto md:overflow-y-auto p-2.5 gap-1.5 scrollbar-none shrink-0 select-none">
           <div className="hidden md:block px-2.5 py-1 text-[9px] font-bold text-muted-foreground uppercase tracking-widest mb-1">LOYIHA FAYLLARI</div>
           {localFiles.map((file, idx) => {
             const isEnv = file.filename.startsWith('.env');
@@ -766,16 +766,16 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 onClick={() => setActiveTab(idx)}
                 className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all select-none text-left shrink-0 md:w-full ${
                   activeTab === idx 
-                    ? 'bg-[#F2ECFF] dark:bg-[#231E36] text-foreground border border-[#B79AFF]/45 shadow-xs font-semibold' 
+                    ? 'bg-[#DCE3EF] dark:bg-[#303D59] text-foreground border border-[#536684]/45 shadow-xs font-semibold' 
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent'
                 }`}
               >
                 <div className="flex items-center gap-2 truncate">
                   <FileText className={`w-3.5 h-3.5 shrink-0 ${
                     activeTab === idx 
-                      ? 'text-[#5B3CC4] dark:text-[#D9C5FF]' 
+                      ? 'text-[#303D59] dark:text-[#DCE3EF]' 
                       : isEnv 
-                        ? 'text-[#D97706] dark:text-[#FFB347]' 
+                        ? 'text-[#303D59] dark:text-[#98A9C4]' 
                         : isEntry 
                           ? 'text-emerald-600 dark:text-emerald-400' 
                           : 'text-muted-foreground'
@@ -786,7 +786,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                   <span className="hidden md:inline-block text-[8px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded font-sans uppercase">Asosiy</span>
                 )}
                 {isEnv && (
-                  <span className="hidden md:inline-block text-[8px] font-semibold bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] px-1.5 py-0.5 rounded font-sans">Sirlar</span>
+                  <span className="hidden md:inline-block text-[8px] font-semibold bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] px-1.5 py-0.5 rounded font-sans">Sirlar</span>
                 )}
               </button>
             );
@@ -794,27 +794,27 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
         </div>
 
         {/* Code body editor window (Deep Plum terminal surface for crisp syntax legibility) */}
-        <div className="flex-grow flex flex-col bg-[#13101C] text-[#F7F5FC] overflow-hidden relative">
+        <div className="flex-grow flex flex-col bg-[#111522] text-[#DCE3EF] overflow-hidden relative">
           
           {/* Code head bar */}
-          <div className="px-4 py-2.5 bg-[#1C172B] border-b border-[#B79AFF]/20 flex items-center justify-between">
-            <span className="text-[10px] text-[#D9C5FF] font-mono tracking-wide flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FFB347]" />
+          <div className="px-4 py-2.5 bg-[#1E263B] border-b border-[#536684]/20 flex items-center justify-between">
+            <span className="text-[10px] text-[#DCE3EF] font-mono tracking-wide flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#536684]" />
               {activeFile.filename}
             </span>
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#231E36] hover:bg-[#2F2848] border border-[#B79AFF]/25 text-[10px] text-[#F7F5FC] transition-all cursor-pointer font-medium"
+              className="flex items-center gap-1 px-2.5 py-1 rounded bg-[#303D59] hover:bg-[#536684] border border-[#536684]/25 text-[10px] text-[#DCE3EF] transition-all cursor-pointer font-medium"
               title="Kodni nusxalash"
             >
-              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-[#C9AEFF]" />}
+              {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-[#98A9C4]" />}
               <span>{copied ? "Nusxalandi" : "Nusxalash"}</span>
             </button>
           </div>
 
           {/* Real code scroll area */}
-          <div className="flex-grow overflow-auto p-5 font-mono text-[11.5px] text-[#F7F5FC] leading-6 bg-[#13101C] select-text">
+          <div className="flex-grow overflow-auto p-5 font-mono text-[11.5px] text-[#DCE3EF] leading-6 bg-[#111522] select-text">
             <div className="min-w-full">
               {(() => {
                 // Ensure double-escaped artificial raw backslash endings are converted to real linebreaks
@@ -824,11 +824,11 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 const lines = cleanContent.split('\n');
                 
                 return lines.map((line, lIdx) => (
-                  <div key={lIdx} className="flex hover:bg-[#231E36]/60 px-2 -mx-2 rounded transition-all duration-150">
-                    <span className="w-9 inline-block text-[#A9A2BE]/60 text-right select-none pr-4 border-r border-[#B79AFF]/15 font-mono text-[10px] leading-6 shrink-0 tabular-nums">
+                  <div key={lIdx} className="flex hover:bg-[#303D59]/60 px-2 -mx-2 rounded transition-all duration-150">
+                    <span className="w-9 inline-block text-[#98A9C4]/60 text-right select-none pr-4 border-r border-[#536684]/15 font-mono text-[10px] leading-6 shrink-0 tabular-nums">
                       {lIdx + 1}
                     </span>
-                    <pre className="pl-4 whitespace-pre-wrap break-all min-w-0 flex-1 select-text font-mono text-[11.5px] leading-6 text-[#F7F5FC]">
+                    <pre className="pl-4 whitespace-pre-wrap break-all min-w-0 flex-1 select-text font-mono text-[11.5px] leading-6 text-[#DCE3EF]">
                       {line || ' '}
                     </pre>
                   </div>
@@ -843,11 +843,11 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
       {showDeployModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="flex min-h-full items-center justify-center p-4 text-center">
-            <div className="fixed inset-0 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-md" onClick={() => !isDeploying && setShowDeployModal(false)} />
+            <div className="fixed inset-0 bg-[#111522]/55 dark:bg-[#111522]/80 backdrop-blur-md" onClick={() => !isDeploying && setShowDeployModal(false)} />
             
             <div className="relative w-full max-w-lg saas-card bg-card border border-border text-card-foreground rounded-2xl overflow-hidden shadow-2xl p-6 text-left my-auto z-10 max-h-[88vh] overflow-y-auto">
             <div className="flex items-center gap-3 border-b border-border pb-4 mb-5">
-              <div className="p-2.5 rounded-xl bg-[#FFB347] text-[#1A1523] shadow-sm">
+              <div className="p-2.5 rounded-xl bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-sm">
                 <Rocket className="w-5 h-5" />
               </div>
               <div>
@@ -865,14 +865,14 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                     value={botName}
                     onChange={e => setBotName(e.target.value)}
                     placeholder="Mening kino yoki shop botim"
-                    className="w-full bg-background border border-border rounded-xl px-4 py-3 text-xs text-foreground focus:outline-none focus:border-[#B79AFF] focus:ring-2 focus:ring-[#B79AFF]/25 transition-all font-sans"
+                    className="w-full bg-background border border-border rounded-xl px-4 py-3 text-xs text-foreground focus:outline-none focus:border-[#536684] focus:ring-2 focus:ring-[#536684]/25 transition-all font-sans"
                   />
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#F2ECFF]/70 dark:bg-[#1C172B] border border-[#B79AFF]/30 text-xs text-foreground space-y-2">
+                <div className="p-4 rounded-xl bg-[#DCE3EF]/75 dark:bg-[#1E263B] border border-[#536684]/30 text-xs text-foreground space-y-2">
                   <div className="flex items-center justify-between font-bold text-foreground text-[11px] border-b border-border pb-2 uppercase tracking-wider">
                     <span>Deploy xususiyatlari:</span>
-                    <span className="text-[#5B3CC4] dark:text-[#D9C5FF]">Bepul (Host)</span>
+                    <span className="text-[#303D59] dark:text-[#DCE3EF]">Bepul (Host)</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tanlangan til:</span>
@@ -880,18 +880,18 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Asosiy ishga tushiruvchi fayl:</span>
-                    <span className="font-semibold text-[#5B3CC4] dark:text-[#D9C5FF] font-mono">{detectBotMetadata().entryPoint}</span>
+                    <span className="font-semibold text-[#303D59] dark:text-[#DCE3EF] font-mono">{detectBotMetadata().entryPoint}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Xavfsizlik (.env):</span>
-                    <span className={secretValues['BOT_TOKEN'] ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-[#B45309] dark:text-[#FFD895] font-semibold"}>
+                    <span className={secretValues['BOT_TOKEN'] ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-[#1E263B] dark:text-[#DCE3EF] font-semibold"}>
                       {secretValues['BOT_TOKEN'] ? "O'rnatildi ✅" : "Yo'q ❌ (Siz to'liq ishga tushirolmaysiz)"}
                     </span>
                   </div>
                 </div>
 
                 {!secretValues['BOT_TOKEN'] && (
-                  <div className="p-3.5 rounded-xl bg-[#FFF9ED] dark:bg-[#FFB347]/10 border border-[#FFB347]/40 text-[10.5px] text-[#B45309] dark:text-[#FFD895] flex items-start gap-2">
+                  <div className="p-3.5 rounded-xl bg-[#98A9C4]/20 dark:bg-[#303D59]/55 border border-[#536684]/40 text-[10.5px] text-[#1E263B] dark:text-[#DCE3EF] flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                     <span>Diqqat! Telegram <strong className="font-mono">BOT_TOKEN</strong> muhit siri bo'sh. Deploy qilishdan avval orqaga qaytib ushbu sirlarni to'ldirishingiz tavsiya etiladi.</span>
                   </div>
@@ -908,7 +908,7 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                   <button
                     type="button"
                     onClick={executeLivePublish}
-                    className="flex-1 px-4 py-3 bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-xs font-bold rounded-xl cursor-pointer text-center transition-all shadow-md shadow-[#FFB347]/20"
+                    className="flex-1 px-4 py-3 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-xs font-bold rounded-xl cursor-pointer text-center transition-all shadow-md shadow-[#536684]/20"
                   >
                     Deployni Boshlash
                   </button>
@@ -918,11 +918,11 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
               <div className="space-y-5 text-center py-6">
                 {/* Deployment Loading spinner */}
                 <div className="relative w-20 h-20 mx-auto">
-                  <div className="absolute inset-0 rounded-full border-4 border-[#FFB347]/20" />
-                  <div className="absolute inset-0 rounded-full border-4 border-t-[#FFB347] border-r-[#FFB347] animate-spin" />
-                  <div className="absolute inset-2 rounded-full border-4 border-[#B79AFF]/15" />
-                  <div className="absolute inset-2 rounded-full border-4 border-b-[#B79AFF] border-l-[#B79AFF] animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }} />
-                  <div className="absolute inset-0 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
+                  <div className="absolute inset-0 rounded-full border-4 border-[#536684]/20" />
+                  <div className="absolute inset-0 rounded-full border-4 border-t-[#98A9C4] border-r-[#98A9C4] animate-spin" />
+                  <div className="absolute inset-2 rounded-full border-4 border-[#536684]/15" />
+                  <div className="absolute inset-2 rounded-full border-4 border-b-[#98A9C4] border-l-[#98A9C4] animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.5s' }} />
+                  <div className="absolute inset-0 flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF]">
                     <Server className="w-6 h-6 animate-pulse" />
                   </div>
                 </div>
@@ -933,15 +933,15 @@ export const BotCodeViewer: React.FC<BotCodeViewerProps> = ({ files, secrets = [
                 </div>
 
                 {/* Simulated build log */}
-                <div className="mx-auto w-full max-w-sm rounded-xl bg-[#13101C] border border-[#B79AFF]/25 p-4 text-left font-mono text-[9.5px] text-[#F7F5FC] h-28 overflow-y-auto space-y-1.5">
+                <div className="mx-auto w-full max-w-sm rounded-xl bg-[#111522] border border-[#536684]/25 p-4 text-left font-mono text-[9.5px] text-[#DCE3EF] h-28 overflow-y-auto space-y-1.5">
                   {deploymentStepsStatus.map((stepMsg, stepIdx) => (
                     <div key={stepIdx} className="flex items-center gap-1.5">
                       <span className="text-emerald-400 font-bold">✔</span>
                       <span>{stepMsg}</span>
                     </div>
                   ))}
-                  <div className="flex items-center gap-2 animate-pulse text-[#FFB347]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#FFB347] animate-ping" />
+                  <div className="flex items-center gap-2 animate-pulse text-[#98A9C4]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#98A9C4] animate-ping" />
                     <span>Progressive loading...</span>
                   </div>
                 </div>

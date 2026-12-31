@@ -1437,7 +1437,7 @@ export const Dashboard: React.FC = () => {
       {user && !user.emailVerified && user.providerData?.some(p => p.providerId === 'password') && (
         <div className="mb-8 p-4 saas-card-warm rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#FFB347]/20 flex items-center justify-center text-[#B45309] dark:text-[#FFD895] shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#98A9C4]/20 flex items-center justify-center text-[#1E263B] dark:text-[#DCE3EF] shrink-0">
               <Mail className="w-4 h-4" />
             </div>
             <div>
@@ -1483,7 +1483,7 @@ export const Dashboard: React.FC = () => {
                   toast.error("Tekshirishda xatolik: " + err.message);
                 }
               }}
-              className="text-xs h-8 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold cursor-pointer"
+              className="text-xs h-8 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold cursor-pointer"
             >
               Tekshirish
             </Button>
@@ -1534,12 +1534,12 @@ export const Dashboard: React.FC = () => {
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-3xl font-extrabold tracking-tight text-foreground">{"Loyihalar"}</h1>
                 {userPlan === 'vip' ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#B79AFF] text-[#1A1523] shadow-xs">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#303D59] text-[#DCE3EF] dark:bg-[#536684] dark:text-[#DCE3EF] shadow-xs">
                     <Crown className="w-3.5 h-3.5" />
                     VIP ({effectiveMaxProjects} loyiha)
                   </span>
                 ) : userPlan === 'pro' ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#FFB347] text-[#1A1523] shadow-xs">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-xs">
                     <Zap className="w-3.5 h-3.5" />
                     PRO ({effectiveMaxProjects} loyiha)
                   </span>
@@ -1558,7 +1558,7 @@ export const Dashboard: React.FC = () => {
               type="button"
               onClick={() => setIsAddServiceOpen(true)}
               disabled={selectedProjectServicesCount >= maxServicesPerProject || totalServicesCount >= maxBotsAllowed}
-              className="gap-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              className="gap-2 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>
@@ -1576,7 +1576,7 @@ export const Dashboard: React.FC = () => {
                 setProjectFormError(null);
                 setIsCreateProjectOpen(true);
               }}
-              className="gap-2 rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
+              className="gap-2 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold shadow-sm whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>{"Yangi Loyiha"}</span>
@@ -1597,7 +1597,7 @@ export const Dashboard: React.FC = () => {
             </DialogHeader>
 
             {(selectedProjectServicesCount >= maxServicesPerProject || totalServicesCount >= maxBotsAllowed) && (
-              <div className="p-3 saas-card-warm text-[#B45309] dark:text-[#FFD895] text-xs rounded-xl flex items-center justify-between gap-2">
+              <div className="p-3 saas-card-warm text-[#1E263B] dark:text-[#DCE3EF] text-xs rounded-xl flex items-center justify-between gap-2">
                 <span>
                   {totalServicesCount >= maxBotsAllowed
                     ? userPlan === 'free'
@@ -1669,7 +1669,7 @@ export const Dashboard: React.FC = () => {
                       </p>
                     </div>
                   </div>
-                  <Button type="submit" className="w-full bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold" disabled={isUploading || totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}>
+                  <Button type="submit" className="w-full bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold" disabled={isUploading || totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}>
                     {totalServicesCount >= maxBotsAllowed
                       ? `Limitga yetdingiz (${totalServicesCount}/${maxBotsAllowed})`
                       : selectedProjectServicesCount >= maxServicesPerProject
@@ -1685,7 +1685,7 @@ export const Dashboard: React.FC = () => {
                   <div className="p-3.5 rounded-2xl bg-muted/60 border border-border space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <Github className="w-4 h-4 text-[#5B3CC4] dark:text-[#C9AEFF] shrink-0" />
+                        <Github className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />
                         <span className="text-xs font-semibold text-foreground">GitHub Token orqali import</span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1709,7 +1709,7 @@ export const Dashboard: React.FC = () => {
                           href="https://github.com/settings/tokens/new?scopes=repo,read:user&description=Botly+Platform"
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-semibold bg-[#F2ECFF] hover:bg-[#E6D9FF] dark:bg-[#B79AFF]/20 dark:hover:bg-[#B79AFF]/30 text-[#5B3CC4] dark:text-[#D9C5FF] border border-[#B79AFF]/40 transition-colors shrink-0"
+                          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-semibold bg-[#DCE3EF] hover:bg-[#DCE3EF] dark:bg-[#536684]/20 dark:hover:bg-[#536684]/30 text-[#303D59] dark:text-[#DCE3EF] border border-[#536684]/40 transition-colors shrink-0"
                         >
                           Token olish (1 klik)
                           <ExternalLink className="w-2.5 h-2.5 opacity-75" />
@@ -1744,7 +1744,7 @@ export const Dashboard: React.FC = () => {
                   {userRepos.length > 0 && (
                     <div className="p-3.5 rounded-2xl saas-card-violet space-y-2.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-xs font-semibold text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center gap-1.5">
+                        <label className="text-xs font-semibold text-[#303D59] dark:text-[#DCE3EF] flex items-center gap-1.5">
                           <span>Sizning Repozitoriyalaringiz ({userRepos.length} ta)</span>
                           <span className="text-[10px] text-muted-foreground font-normal">(Private & Public)</span>
                         </label>
@@ -1773,12 +1773,12 @@ export const Dashboard: React.FC = () => {
                                 }}
                                 className={`w-full text-left p-2 rounded-xl border transition-all text-xs flex items-center justify-between ${
                                   isSelected
-                                    ? 'bg-[#B79AFF]/20 border-[#B79AFF] text-foreground font-semibold'
+                                    ? 'bg-[#536684]/20 border-[#536684] text-foreground font-semibold'
                                     : 'bg-card border-border hover:bg-muted text-foreground/90'
                                 }`}
                               >
                                 <div className="flex items-center gap-2 truncate">
-                                  <span className={`text-[10px] font-semibold shrink-0 ${repo.private ? 'text-[#B45309] dark:text-[#FFD895]' : 'text-[#5B3CC4] dark:text-[#C9AEFF]'}`}>
+                                  <span className={`text-[10px] font-semibold shrink-0 ${repo.private ? 'text-[#1E263B] dark:text-[#DCE3EF]' : 'text-[#303D59] dark:text-[#DCE3EF]'}`}>
                                     {repo.private ? 'Private' : 'Public'}
                                   </span>
                                   <span className="truncate font-mono">{repo.fullName}</span>
@@ -1827,14 +1827,14 @@ export const Dashboard: React.FC = () => {
                       id="autoStartGithub"
                       checked={autoStartGithub}
                       onChange={e => setAutoStartGithub(e.target.checked)}
-                      className="rounded border-input accent-[#FFB347] h-4 w-4 cursor-pointer"
+                      className="rounded border-input accent-[#536684] h-4 w-4 cursor-pointer"
                     />
                     <label htmlFor="autoStartGithub" className="text-xs text-muted-foreground cursor-pointer select-none">
                       Import qilingandan so'ng avtomatik ishga tushirish (Auto Start)
                     </label>
                   </div>
 
-                  <Button type="submit" className="w-full gap-2 mt-2 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold" disabled={isImporting || totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}>
+                  <Button type="submit" className="w-full gap-2 mt-2 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold" disabled={isImporting || totalServicesCount >= maxBotsAllowed || selectedProjectServicesCount >= maxServicesPerProject}>
                     <Terminal className="w-4 h-4" />
                     {totalServicesCount >= maxBotsAllowed
                       ? `Limitga yetdingiz (${totalServicesCount}/${maxBotsAllowed})`
@@ -1867,7 +1867,7 @@ export const Dashboard: React.FC = () => {
                     {userPlan === 'free' ? 'Bepul tarifda 2 ta loyiha' : `Maksimal ${effectiveMaxProjects} ta loyiha`}
                   </p>
                 </div>
-                <div className="w-11 h-11 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 flex items-center justify-center text-[#B45309] dark:text-[#FFD895] shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-[#98A9C4]/25 dark:bg-[#303D59]/60 flex items-center justify-center text-[#1E263B] dark:text-[#DCE3EF] shrink-0">
                   <FolderOpen className="w-5 h-5" />
                 </div>
               </div>
@@ -1887,7 +1887,7 @@ export const Dashboard: React.FC = () => {
                       : `Har bir loyihaga ${maxServicesPerProject} tagacha servis`}
                   </p>
                 </div>
-                <div className="w-11 h-11 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                <div className="w-11 h-11 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF] shrink-0">
                   <Layers className="w-5 h-5" />
                 </div>
               </div>
@@ -1940,7 +1940,7 @@ export const Dashboard: React.FC = () => {
                 </div>
               ) : projects.length === 0 ? (
                 <div className="py-14 text-center flex flex-col items-center gap-3 max-w-sm mx-auto">
-                  <div className="w-12 h-12 rounded-2xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
+                  <div className="w-12 h-12 rounded-2xl bg-[#DCE3EF] dark:bg-[#536684]/15 flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF]">
                     <FolderOpen className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
@@ -1956,7 +1956,7 @@ export const Dashboard: React.FC = () => {
                       setProjectFormError(null);
                       setIsCreateProjectOpen(true);
                     }}
-                    className="gap-1.5 mt-1 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold"
+                    className="gap-1.5 mt-1 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold"
                   >
                     <Plus className="w-4 h-4" />
                     <span>{"Yangi Loyiha"}</span>
@@ -1972,7 +1972,7 @@ export const Dashboard: React.FC = () => {
                     return (
                       <div
                         key={project.id}
-                        className="group rounded-2xl border border-border bg-background/60 dark:bg-muted/20 hover:border-[#B79AFF]/60 transition-all p-4 flex flex-col justify-between gap-4 shadow-xs"
+                        className="group rounded-2xl border border-border bg-background/60 dark:bg-muted/20 hover:border-[#536684]/60 transition-all p-4 flex flex-col justify-between gap-4 shadow-xs"
                       >
                         <div className="space-y-3">
                           <div className="flex items-start justify-between gap-3">
@@ -1981,11 +1981,11 @@ export const Dashboard: React.FC = () => {
                               onClick={() => setSearchParams({ project: project.id })}
                               className="flex items-start gap-3 min-w-0 text-left flex-1 whitespace-normal cursor-pointer"
                             >
-                              <div className="w-10 h-10 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0 transition-colors">
+                              <div className="w-10 h-10 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF] shrink-0 transition-colors">
                                 <FolderOpen className="w-5 h-5" />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <h3 className="text-sm font-bold text-foreground truncate group-hover:text-[#5B3CC4] dark:group-hover:text-[#D9C5FF] transition-colors">
+                                <h3 className="text-sm font-bold text-foreground truncate group-hover:text-[#303D59] dark:group-hover:text-[#DCE3EF] transition-colors">
                                   {project.name}
                                 </h3>
                                 <p className="text-xs text-muted-foreground truncate mt-0.5">
@@ -2017,8 +2017,8 @@ export const Dashboard: React.FC = () => {
                               </span>
                             </div>
                             <div className="grid grid-cols-2 gap-1.5">
-                              <div className={`h-1.5 rounded-full ${svcCnt >= 1 ? 'bg-[#FFB347]' : 'bg-muted'}`} />
-                              <div className={`h-1.5 rounded-full ${svcCnt >= 2 ? 'bg-[#B79AFF]' : 'bg-muted'}`} />
+                              <div className={`h-1.5 rounded-full ${svcCnt >= 1 ? 'bg-[#536684]' : 'bg-muted'}`} />
+                              <div className={`h-1.5 rounded-full ${svcCnt >= 2 ? 'bg-[#536684]' : 'bg-muted'}`} />
                             </div>
                           </div>
                         </div>
@@ -2064,7 +2064,7 @@ export const Dashboard: React.FC = () => {
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1">Bot va web saytlar birga hisoblanadi</p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-[#F2ECFF] dark:bg-[#B79AFF]/15 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#DCE3EF] dark:bg-[#536684]/15 flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF] shrink-0">
                   <Layers className="w-5 h-5" />
                 </div>
               </div>
@@ -2096,7 +2096,7 @@ export const Dashboard: React.FC = () => {
                   </div>
                   <p className="text-[11px] text-muted-foreground mt-1">Statik va frontend loyihalar</p>
                 </div>
-                <div className="w-10 h-10 rounded-xl bg-[#FFF2D9] dark:bg-[#FFB347]/15 flex items-center justify-center text-[#B45309] dark:text-[#FFD895] shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#98A9C4]/25 dark:bg-[#303D59]/60 flex items-center justify-center text-[#1E263B] dark:text-[#DCE3EF] shrink-0">
                   <Globe className="w-5 h-5" />
                 </div>
               </div>
@@ -2180,7 +2180,7 @@ export const Dashboard: React.FC = () => {
                               variant="outline"
                               onClick={() => openEnvModal(bot)}
                               title={"Bot Token va Env Sozlamalari (.env)"}
-                              className="text-[#B45309] dark:text-[#FFB347] hover:bg-[#FFB347]/15"
+                              className="text-[#1E263B] dark:text-[#DCE3EF] hover:bg-[#98A9C4]/15"
                             >
                               <Key className="w-4 h-4" />
                             </Button>
@@ -2189,7 +2189,7 @@ export const Dashboard: React.FC = () => {
                               variant="outline"
                               onClick={() => restartBot(bot)}
                               title={"Qayta yuklash"}
-                              className="text-[#5B3CC4] dark:text-[#C9AEFF] hover:bg-[#B79AFF]/15"
+                              className="text-[#303D59] dark:text-[#DCE3EF] hover:bg-[#536684]/15"
                             >
                               <RefreshCcw className="w-4 h-4" />
                             </Button>
@@ -2282,7 +2282,7 @@ export const Dashboard: React.FC = () => {
               <Button
                 size="sm"
                 variant="outline"
-                className="text-xs gap-1.5 rounded-xl h-8 px-2.5 text-[#5B3CC4] dark:text-[#D9C5FF]"
+                className="text-xs gap-1.5 rounded-xl h-8 px-2.5 text-[#303D59] dark:text-[#DCE3EF]"
                 onClick={() => setIsTerminalOpen(true)}
                 title="Linux Access Terminal"
               >
@@ -2323,7 +2323,7 @@ export const Dashboard: React.FC = () => {
                 className={`rounded-xl h-8 text-xs font-bold gap-1.5 px-3 ${
                   currentBot.status === 'running'
                     ? 'bg-rose-600 hover:bg-rose-700 text-white'
-                    : 'bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523]'
+                    : 'bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522]'
                 }`}
                 onClick={async () => {
                   await toggleBot(currentBot);
@@ -2359,7 +2359,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
+              <div className="p-1.5 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]">
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -2371,7 +2371,7 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-[#F2ECFF] dark:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]">
+              <div className="p-1.5 rounded-lg bg-[#DCE3EF] dark:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]">
                 <Cpu className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -2383,12 +2383,12 @@ export const Dashboard: React.FC = () => {
             </div>
 
             <div className="saas-card rounded-xl p-2.5 flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-[#FFF2D9] dark:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]">
+              <div className="p-1.5 rounded-lg bg-[#98A9C4]/25 dark:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF]">
                 <FileText className="w-4 h-4" />
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] text-muted-foreground font-medium">Jami loglar</div>
-                <div className="text-xs font-bold text-[#B45309] dark:text-[#FFD895] font-mono tabular-nums truncate">
+                <div className="text-xs font-bold text-[#1E263B] dark:text-[#DCE3EF] font-mono tabular-nums truncate">
                   {botLogs.length} ta yozuv
                 </div>
               </div>
@@ -2434,13 +2434,13 @@ export const Dashboard: React.FC = () => {
               </button>
               <button
                 onClick={() => setLogCategory('deploy')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'deploy' ? 'bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF]' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'deploy' ? 'bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF]' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 DEPLOY ({botLogs.filter(l => l.type === 'deploy').length})
               </button>
               <button
                 onClick={() => setLogCategory('system')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'system' ? 'bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895]' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors shrink-0 ${logCategory === 'system' ? 'bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF]' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 SYSTEM ({botLogs.filter(l => l.type === 'system').length})
               </button>
@@ -2460,7 +2460,7 @@ export const Dashboard: React.FC = () => {
               size="sm"
               disabled={isFixingErrors}
               onClick={() => handleFixBotErrors(currentBot)}
-              className="h-8 px-3 text-[11px] gap-1.5 rounded-xl bg-[#B79AFF] hover:bg-[#A684FA] text-[#1A1523] font-bold shrink-0 shadow-xs"
+              className="h-8 px-3 text-[11px] gap-1.5 rounded-xl bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] font-bold shrink-0 shadow-xs"
               title="Bot kodi va loglaridagi xatoliklarni Botly AI orqali avtomatik tuzatish (30 token sarflanadi)"
             >
               <Sparkles className={`w-3.5 h-3.5 ${isFixingErrors ? 'animate-spin' : ''}`} />
@@ -2472,10 +2472,10 @@ export const Dashboard: React.FC = () => {
           </div>
 
           {/* Terminal Console View */}
-          <div className="flex-1 min-h-0 overflow-y-auto bg-[#13101C] text-slate-200 border border-border font-mono text-xs rounded-2xl p-3 sm:p-4 space-y-2 select-text">
+          <div className="flex-1 min-h-0 overflow-y-auto bg-[#111522] text-slate-200 border border-border font-mono text-xs rounded-2xl p-3 sm:p-4 space-y-2 select-text">
             {isLogsLoading ? (
               <div className="flex flex-col items-center justify-center h-full text-slate-400 gap-3">
-                <RefreshCcw className="w-5 h-5 animate-spin text-[#FFB347]" />
+                <RefreshCcw className="w-5 h-5 animate-spin text-[#303D59] dark:text-[#98A9C4]" />
                 <span className="text-xs">Loglar yuklanmoqda va real-vaqt bog'lanish o'rnatilmoqda...</span>
               </div>
             ) : filteredLogs.length === 0 ? (
@@ -2488,10 +2488,10 @@ export const Dashboard: React.FC = () => {
               </div>
             ) : (
               filteredLogs.map((log, idx) => {
-                let badgeColor = "text-amber-300 bg-amber-500/10 border border-amber-500/20";
+                let badgeColor = "text-[#1E263B] dark:text-[#DCE3EF] bg-[#98A9C4]/25 dark:bg-[#303D59]/60 border border-[#536684]/35";
                 let prefix = "SYSTEM";
                 if (log.type === "deploy") {
-                  badgeColor = "text-[#D9C5FF] bg-[#B79AFF]/15 border border-[#B79AFF]/25";
+                  badgeColor = "text-[#DCE3EF] bg-[#536684]/15 border border-[#536684]/25";
                   prefix = "DEPLOY";
                 } else if (log.type === "run") {
                   badgeColor = "text-emerald-300 bg-emerald-500/15 border border-emerald-500/25";
@@ -2607,7 +2607,7 @@ export const Dashboard: React.FC = () => {
           <DialogHeader className="p-5 border-b border-border bg-muted/40 shrink-0">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-[#FFF2D9] dark:bg-[#FFB347]/15 border border-[#FFB347]/30 rounded-xl text-[#B45309] dark:text-[#FFD895]">
+                <div className="p-2.5 bg-[#98A9C4]/25 dark:bg-[#303D59]/60 border border-[#536684]/30 rounded-xl text-[#1E263B] dark:text-[#DCE3EF]">
                   <Key className="w-5 h-5" />
                 </div>
                 <div>
@@ -2663,17 +2663,17 @@ export const Dashboard: React.FC = () => {
           <div className="p-5 space-y-5 overflow-y-auto flex-1">
             {isLoadingEnv ? (
               <div className="py-16 text-center text-sm text-muted-foreground flex flex-col items-center justify-center gap-3">
-                <div className="w-7 h-7 border-2 border-[#FFB347] border-t-transparent rounded-full animate-spin" />
+                <div className="w-7 h-7 border-2 border-[#536684] border-t-transparent rounded-full animate-spin" />
                 <span className="font-medium">Kod tahlil qilinmoqda va .env sozlamalari yuklanmoqda...</span>
               </div>
             ) : envModalTab === 'form' ? (
               <>
                 <div className="saas-card-warm rounded-xl p-3.5 text-xs flex items-start gap-3">
-                  <Shield className="w-4 h-4 text-[#B45309] dark:text-[#FFB347] shrink-0 mt-0.5" />
+                  <Shield className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF] shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <span className="font-bold block text-foreground">Qulay muhit sozlamalari</span>
                     <p className="text-muted-foreground leading-relaxed text-[11.5px]">
-                      Quyidagi maydonlarga kerakli qiymatlarni kiriting. Saqlaganingizda avtomatik <code className="font-mono text-[#B45309] dark:text-[#FFD895] bg-muted px-1 py-0.5 rounded">.env</code> fayli yangilanadi va botingiz ushbu sozlamalar bilan ishlaydi.
+                      Quyidagi maydonlarga kerakli qiymatlarni kiriting. Saqlaganingizda avtomatik <code className="font-mono text-[#1E263B] dark:text-[#DCE3EF] bg-muted px-1 py-0.5 rounded">.env</code> fayli yangilanadi va botingiz ushbu sozlamalar bilan ishlaydi.
                     </p>
                   </div>
                 </div>
@@ -2700,7 +2700,7 @@ export const Dashboard: React.FC = () => {
                         className={`text-[11px] font-mono px-2.5 py-1 rounded-lg border transition-all ${
                           envFormValues[chip.key] !== undefined
                             ? 'bg-muted text-muted-foreground border-border opacity-60 cursor-default'
-                            : 'bg-background text-foreground border-border hover:border-[#FFB347] hover:text-[#B45309] dark:hover:text-[#FFD895]'
+                            : 'bg-background text-foreground border-border hover:border-[#536684] hover:text-[#111522] dark:hover:text-[#DCE3EF]'
                         }`}
                       >
                         {chip.label}
@@ -2721,7 +2721,7 @@ export const Dashboard: React.FC = () => {
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-[#5B3CC4] dark:text-[#D9C5FF] text-xs font-bold">
+                            <span className="font-mono text-[#303D59] dark:text-[#DCE3EF] text-xs font-bold">
                               {item.key}
                             </span>
                             {item.label && item.label !== item.key && (
@@ -2786,7 +2786,7 @@ export const Dashboard: React.FC = () => {
 
                 <div className="pt-4 border-t border-border space-y-2.5">
                   <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Plus className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFB347]" />
+                    <Plus className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                     Maxsus O'zgaruvchi Qo'shish (Custom KEY=VALUE)
                   </label>
                   <div className="flex gap-2">
@@ -2843,7 +2843,7 @@ export const Dashboard: React.FC = () => {
                   </Button>
                 </div>
 
-                <div className="relative rounded-xl border border-border bg-[#13101C] overflow-hidden">
+                <div className="relative rounded-xl border border-border bg-[#111522] overflow-hidden">
                   <textarea
                     rows={14}
                     value={rawEnvText}
@@ -2886,7 +2886,7 @@ export const Dashboard: React.FC = () => {
               size="sm"
               disabled={isSavingEnv}
               onClick={() => saveBotEnv(true)}
-              className="text-xs rounded-xl bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold gap-1.5 shadow-sm"
+              className="text-xs rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold gap-1.5 shadow-sm"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
               {isSavingEnv ? "Saqlanmoqda..." : "Saqlash va Botni Qayta Ishga Tushirish"}
@@ -2917,7 +2917,7 @@ export const Dashboard: React.FC = () => {
         <DialogContent className="sm:max-w-md bg-card border-border text-foreground">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FolderOpen className="w-4 h-4 text-[#B45309] dark:text-[#FFB347] shrink-0" />
+              <FolderOpen className="w-4 h-4 text-[#1E263B] dark:text-[#DCE3EF] shrink-0" />
               <span>Yangi loyiha yaratish</span>
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -2927,7 +2927,7 @@ export const Dashboard: React.FC = () => {
 
           {projects.length >= effectiveMaxProjects ? (
             <div className="space-y-4 py-1">
-              <div className="rounded-xl saas-card-warm p-3 text-xs text-[#B45309] dark:text-[#FFD895] leading-relaxed">
+              <div className="rounded-xl saas-card-warm p-3 text-xs text-[#1E263B] dark:text-[#DCE3EF] leading-relaxed">
                 {userPlan === 'free'
                   ? "Bepul tarifda maksimal 2 ta loyiha yaratish mumkin. Ko'proq loyiha ochish uchun Pro yoki VIP tarifga o'ting."
                   : `Tarifingiz limitiga yetdingiz (${projects.length}/${effectiveMaxProjects} loyiha).`}
@@ -2964,7 +2964,7 @@ export const Dashboard: React.FC = () => {
                     toast.success(`${meta.name} ($${meta.priceUsd} / ${getFormattedPlanUzs(meta.priceUsd, usdToUzs)}) so'rovi Telegramga yuborildi`);
                   }}
                 >
-                  <Button type="button" className="bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold">Tarifni yangilash</Button>
+                  <Button type="button" className="bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold">Tarifni yangilash</Button>
                 </a>
               </DialogFooter>
             </div>
@@ -3013,7 +3013,7 @@ export const Dashboard: React.FC = () => {
                 >
                   Bekor qilish
                 </Button>
-                <Button type="submit" disabled={isCreatingProject || !newProjectName.trim()} className="gap-1.5 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold">
+                <Button type="submit" disabled={isCreatingProject || !newProjectName.trim()} className="gap-1.5 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold">
                   {isCreatingProject && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isCreatingProject ? 'Yaratilmoqda...' : 'Yaratish'}</span>
                 </Button>
@@ -3070,7 +3070,7 @@ export const Dashboard: React.FC = () => {
               >
                 Bekor qilish
               </Button>
-              <Button type="submit" disabled={isSavingProjectEdit || !editProjectName.trim()} className="gap-1.5 bg-[#FFB347] hover:bg-[#FFA424] text-[#1A1523] font-bold">
+              <Button type="submit" disabled={isSavingProjectEdit || !editProjectName.trim()} className="gap-1.5 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold">
                 {isSavingProjectEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Saqlash</span>
               </Button>

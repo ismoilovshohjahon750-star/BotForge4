@@ -8,9 +8,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[#FFB347] text-[#1A1523] hover:bg-[#FFC76B] active:bg-[#FFA424] shadow-sm",
+          "bg-[#1E263B] text-[#DCE3EF] hover:bg-[#303D59] active:bg-[#111522] dark:bg-[#DCE3EF] dark:text-[#111522] dark:hover:bg-[#98A9C4] dark:active:bg-[#DCE3EF] shadow-sm",
         violet:
-          "bg-[#B79AFF] text-[#1A1523] hover:bg-[#C9AEFF] active:bg-[#A682FF] shadow-sm",
+          "bg-[#303D59] text-[#DCE3EF] hover:bg-[#536684] active:bg-[#1E263B] dark:bg-[#536684] dark:text-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:hover:text-[#111522] dark:active:bg-[#303D59] shadow-sm",
         outline:
           "border border-border bg-card text-foreground hover:bg-secondary hover:text-secondary-foreground",
         secondary:
@@ -19,7 +19,7 @@ const buttonVariants = cva(
           "text-muted-foreground hover:bg-secondary hover:text-foreground",
         destructive:
           "bg-red-500/12 text-red-600 dark:text-red-400 border border-red-500/25 hover:bg-red-500/20",
-        link: "text-[#B45309] dark:text-[#FFD895] underline-offset-4 hover:underline",
+        link: "text-[#1E263B] dark:text-[#DCE3EF] underline-offset-4 hover:underline",
       },
       size: {
         default: "h-10 min-h-[40px] px-4 py-2.5 text-sm",

@@ -954,10 +954,10 @@ export const Admin: React.FC = () => {
 
   const getTelegramAvatarColor = (name: string) => {
     const colors = [
-      'from-blue-500 to-indigo-600',
+      'from-[#1E263B] to-[#536684]',
       'from-emerald-500 to-teal-600',
-      'from-purple-500 to-pink-600',
-      'from-amber-500 to-orange-600',
+      'from-[#303D59] to-[#536684]',
+      'from-[#111522] to-[#303D59]',
       'from-sky-500 to-blue-600',
       'from-rose-500 to-red-600'
     ];
@@ -1104,7 +1104,7 @@ export const Admin: React.FC = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex items-center gap-3.5">
-            <div className="p-3 rounded-2xl bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border border-[#FFB347]/40 shadow-xs">
+            <div className="p-3 rounded-2xl bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border border-[#536684]/40 shadow-xs">
               <Shield className="w-6 h-6" />
             </div>
             <div>
@@ -1115,7 +1115,7 @@ export const Admin: React.FC = () => {
             </div>
           </div>
         </div>
-        <div className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm rounded-xl font-semibold border border-[#FFB347]/40 text-[#B45309] dark:text-[#FFD895] bg-[#FFF2D9] dark:bg-[#FFB347]/15 self-start md:self-auto">
+        <div className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm rounded-xl font-semibold border border-[#536684]/40 text-[#1E263B] dark:text-[#DCE3EF] bg-[#98A9C4]/25 dark:bg-[#303D59]/60 self-start md:self-auto">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>Super Admin: {user?.email}</span>
         </div>
@@ -1148,21 +1148,21 @@ export const Admin: React.FC = () => {
 
         <Card className="saas-card-warm rounded-2xl">
           <CardHeader className="pb-2">
-            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#FFD895]">{"PRO Obunachilar"}</CardDescription>
-            <CardTitle className="text-3xl font-extrabold tabular-nums text-[#B45309] dark:text-[#FFB347]">{proUsersCount}</CardTitle>
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#1E263B] dark:text-[#DCE3EF]">{"PRO Obunachilar"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-[#1E263B] dark:text-[#DCE3EF]">{proUsersCount}</CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-[#B45309]/85 dark:text-[#FFD895]/80 font-medium">{"Max 10 ta servis • 31 kun"}</span>
+            <span className="text-xs text-[#1E263B]/85 dark:text-[#DCE3EF]/80 font-medium">{"Max 10 ta servis • 31 kun"}</span>
           </CardContent>
         </Card>
 
         <Card className="saas-card-violet rounded-2xl">
           <CardHeader className="pb-2">
-            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF]">{"VIP Obunachilar"}</CardDescription>
-            <CardTitle className="text-3xl font-extrabold tabular-nums text-[#5B3CC4] dark:text-[#B79AFF]">{vipUsersCount}</CardTitle>
+            <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#303D59] dark:text-[#DCE3EF]">{"VIP Obunachilar"}</CardDescription>
+            <CardTitle className="text-3xl font-extrabold tabular-nums text-[#303D59] dark:text-[#DCE3EF]">{vipUsersCount}</CardTitle>
           </CardHeader>
           <CardContent>
-            <span className="text-xs text-[#5B3CC4]/85 dark:text-[#D9C5FF]/80 font-medium">{"Max 30 ta servis • 31 kun"}</span>
+            <span className="text-xs text-[#303D59]/85 dark:text-[#DCE3EF]/80 font-medium">{"Max 30 ta servis • 31 kun"}</span>
           </CardContent>
         </Card>
 
@@ -1180,38 +1180,38 @@ export const Admin: React.FC = () => {
       {/* Tabs Section */}
       <Tabs defaultValue="users" orientation="horizontal" className="w-full flex flex-col">
         <TabsList className="mb-6 p-1.5 bg-card border border-border rounded-2xl flex items-center justify-start gap-1.5 h-auto w-full max-w-full overflow-x-auto no-scrollbar scrollbar-none shrink-0 content-start flex-nowrap sm:flex-wrap shadow-xs">
-          <TabsTrigger value="users" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#FFB347] data-[state=active]:text-[#1A1523]">
+          <TabsTrigger value="users" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#536684] data-[state=active]:text-[#111522]">
             <UserCheck className="w-4 h-4 shrink-0" />
             <span>{"Foydalanuvchilar va Obunalar"}</span>
             <span className="opacity-80 tabular-nums">({filteredProfiles.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="bots" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#FFB347] data-[state=active]:text-[#1A1523]">
+          <TabsTrigger value="bots" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#536684] data-[state=active]:text-[#111522]">
             <Bot className="w-4 h-4 shrink-0" />
             <span>{"Botlar"}</span>
             <span className="opacity-80 tabular-nums">({bots.length})</span>
           </TabsTrigger>
-          <TabsTrigger value="telegram-ai" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#B79AFF] data-[state=active]:text-[#1A1523]">
+          <TabsTrigger value="telegram-ai" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#536684] data-[state=active]:text-[#111522]">
             <Radio className="w-4 h-4 shrink-0" />
             <span>{"24/7 Telegram AI Yordamchi"}</span>
             {tgStatus?.isRunning && (
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="app-api" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#B79AFF] data-[state=active]:text-[#1A1523]">
+          <TabsTrigger value="app-api" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#536684] data-[state=active]:text-[#111522]">
             <Smartphone className="w-4 h-4 shrink-0" />
             <span>{"Ilova API (5s Real-Time)"}</span>
             <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 rounded-md border border-emerald-500/30 shrink-0">
               5s Live
             </span>
           </TabsTrigger>
-          <TabsTrigger value="external-runners" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#B79AFF] data-[state=active]:text-[#1A1523]">
+          <TabsTrigger value="external-runners" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#536684] data-[state=active]:text-[#111522]">
             <Network className="w-4 h-4 shrink-0" />
             <span>Load Balancer & Server Klasteri</span>
-            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-md border border-[#B79AFF]/35 shrink-0 tabular-nums">
+            <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] rounded-md border border-[#536684]/35 shrink-0 tabular-nums">
               {runners.filter(r => r.is_active).length || 1} Tugun
             </span>
           </TabsTrigger>
-          <TabsTrigger value="server-monitoring" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#FFB347] data-[state=active]:text-[#1A1523]">
+          <TabsTrigger value="server-monitoring" className="gap-2 rounded-xl font-semibold text-xs sm:text-sm h-9 px-3.5 shrink-0 data-[state=active]:bg-[#536684] data-[state=active]:text-[#111522]">
             <Activity className="w-4 h-4 shrink-0" />
             <span>Server Monitoring</span>
             <span className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 rounded-md border border-emerald-500/30 shrink-0">
@@ -1301,7 +1301,7 @@ export const Admin: React.FC = () => {
                                     <span className="text-foreground">{p.email || 'Email kiritilmagan'}</span>
                                   </span>
                                   {isSuperAdmin && (
-                                    <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40 text-[10px] px-1.5 py-0 rounded-md">
+                                    <Badge className="bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/40 text-[10px] px-1.5 py-0 rounded-md">
                                       Admin
                                     </Badge>
                                   )}
@@ -1353,12 +1353,12 @@ export const Admin: React.FC = () => {
 
                             <TableCell>
                               {currentPlan === 'vip' ? (
-                                <Badge className="bg-[#B79AFF] text-[#1A1523] font-bold px-3 py-1 gap-1 rounded-lg shadow-xs border-0">
+                                <Badge className="bg-[#303D59] text-[#DCE3EF] dark:bg-[#536684] dark:text-[#DCE3EF] font-bold px-3 py-1 gap-1 rounded-lg shadow-xs border-0">
                                   <Crown className="w-3.5 h-3.5" />
                                   VIP (30 servis)
                                 </Badge>
                               ) : currentPlan === 'pro' ? (
-                                <Badge className="bg-[#FFB347] text-[#1A1523] font-bold px-3 py-1 gap-1 rounded-lg shadow-xs border-0">
+                                <Badge className="bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] font-bold px-3 py-1 gap-1 rounded-lg shadow-xs border-0">
                                   <Zap className="w-3.5 h-3.5" />
                                   PRO (10 servis)
                                 </Badge>
@@ -1373,16 +1373,16 @@ export const Admin: React.FC = () => {
                             <TableCell>
                               <div className="flex flex-col text-xs gap-1">
                                 <div className="flex items-center gap-1.5 text-muted-foreground">
-                                  <Calendar className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF] shrink-0" />
+                                  <Calendar className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />
                                   <span>Berilgan: </span>
                                   <span className="font-semibold text-foreground tabular-nums">
                                     {(subInfo as any).assignedDateFormatted || ((subInfo as any).assignedAt ? new Date((subInfo as any).assignedAt).toLocaleDateString('uz-UZ') : '-')}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-1.5 text-muted-foreground">
-                                  <BellRing className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895] shrink-0" />
+                                  <BellRing className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF] shrink-0" />
                                   <span>To'lov kuni: </span>
-                                  <span className="font-semibold text-[#B45309] dark:text-[#FFD895] tabular-nums">
+                                  <span className="font-semibold text-[#1E263B] dark:text-[#DCE3EF] tabular-nums">
                                     {(subInfo as any).dueDateFormatted || ((subInfo as any).dueDateISO ? new Date((subInfo as any).dueDateISO).toLocaleDateString('uz-UZ') : '-')}
                                   </span>
                                 </div>
@@ -1410,8 +1410,8 @@ export const Admin: React.FC = () => {
                                   onClick={() => handleUpdateSubscription(p.id, 'pro')}
                                   className={`h-8 text-xs font-bold rounded-lg px-2.5 gap-1 ${
                                     currentPlan === 'pro' 
-                                      ? 'bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] border-[#FFB347]' 
-                                      : 'border-[#FFB347]/45 text-[#B45309] dark:text-[#FFD895] hover:bg-[#FFB347]/15'
+                                      ? 'bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] border-[#536684]' 
+                                      : 'border-[#536684]/45 text-[#1E263B] dark:text-[#DCE3EF] hover:bg-[#98A9C4]/15'
                                   }`}
                                 >
                                   <Zap className="w-3 h-3" />
@@ -1425,8 +1425,8 @@ export const Admin: React.FC = () => {
                                   onClick={() => handleUpdateSubscription(p.id, 'vip')}
                                   className={`h-8 text-xs font-bold rounded-lg px-2.5 gap-1 ${
                                     currentPlan === 'vip' 
-                                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] border-[#B79AFF]' 
-                                      : 'border-[#B79AFF]/45 text-[#5B3CC4] dark:text-[#D9C5FF] hover:bg-[#B79AFF]/15'
+                                      ? 'bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] border-[#536684]' 
+                                      : 'border-[#536684]/45 text-[#303D59] dark:text-[#DCE3EF] hover:bg-[#536684]/15'
                                   }`}
                                 >
                                   <Crown className="w-3 h-3" />
@@ -1502,7 +1502,7 @@ export const Admin: React.FC = () => {
                             {botName ? (
                               <span>{botName}</span>
                             ) : (
-                              <span className="text-[#B45309] dark:text-[#FFD895] italic text-xs font-normal bg-[#FFB347]/15 px-2 py-0.5 rounded-md border border-[#FFB347]/30">
+                              <span className="text-[#1E263B] dark:text-[#DCE3EF] italic text-xs font-normal bg-[#98A9C4]/15 px-2 py-0.5 rounded-md border border-[#536684]/30">
                                 Nom berilmagan
                               </span>
                             )}
@@ -1524,7 +1524,7 @@ export const Admin: React.FC = () => {
                               {ownerEmail ? (
                                 <span className="font-semibold text-foreground text-xs">{ownerEmail}</span>
                               ) : (
-                                <span className="text-[#B45309] dark:text-[#FFD895] text-xs italic">Email topilmadi</span>
+                                <span className="text-[#1E263B] dark:text-[#DCE3EF] text-xs italic">Email topilmadi</span>
                               )}
                               <div className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground">
                                 <span className="max-w-[120px] truncate" title={ownerId}>{ownerId || 'ID yo\'q'}</span>
@@ -1590,8 +1590,8 @@ export const Admin: React.FC = () => {
                       </>
                     ) : tgStatus?.hasToken ? (
                       <>
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FFB347]"></span>
-                        <span className="text-[#B45309] dark:text-[#FFD895]">Ulanmoqda...</span>
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#536684]"></span>
+                        <span className="text-[#1E263B] dark:text-[#DCE3EF]">Ulanmoqda...</span>
                       </>
                     ) : (
                       <>
@@ -1610,13 +1610,13 @@ export const Admin: React.FC = () => {
 
               <Card className="saas-card-violet rounded-2xl">
                 <CardHeader className="pb-2">
-                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF]">Murojaat Qilganlar</CardDescription>
-                  <CardTitle className="text-3xl font-extrabold tabular-nums text-[#5B3CC4] dark:text-[#B79AFF]">
+                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#303D59] dark:text-[#DCE3EF]">Murojaat Qilganlar</CardDescription>
+                  <CardTitle className="text-3xl font-extrabold tabular-nums text-[#303D59] dark:text-[#DCE3EF]">
                     {tgStatus?.stats?.totalUsers || 0}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <span className="text-xs text-[#5B3CC4]/85 dark:text-[#D9C5FF]/80 font-medium">Telegram foydalanuvchilari</span>
+                  <span className="text-xs text-[#303D59]/85 dark:text-[#DCE3EF]/80 font-medium">Telegram foydalanuvchilari</span>
                 </CardContent>
               </Card>
 
@@ -1634,16 +1634,16 @@ export const Admin: React.FC = () => {
 
               <Card className="saas-card-warm rounded-2xl">
                 <CardHeader className="pb-2">
-                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#FFD895] flex items-center gap-1.5">
+                  <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#1E263B] dark:text-[#DCE3EF] flex items-center gap-1.5">
                     <span>⭐️ Stars To'lovlari</span>
                   </CardDescription>
-                  <CardTitle className="text-3xl font-extrabold tabular-nums text-[#B45309] dark:text-[#FFB347] flex items-baseline gap-1.5">
+                  <CardTitle className="text-3xl font-extrabold tabular-nums text-[#1E263B] dark:text-[#DCE3EF] flex items-baseline gap-1.5">
                     <span>{tgStatus?.stats?.totalStars || 0}</span>
-                    <span className="text-xs font-bold text-[#B45309]/80 dark:text-[#FFD895]">XTR</span>
+                    <span className="text-xs font-bold text-[#1E263B]/80 dark:text-[#DCE3EF]">XTR</span>
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <span className="text-xs text-[#B45309]/85 dark:text-[#FFD895]/85 font-medium tabular-nums">Muvaffaqiyatli: {tgStatus?.stats?.totalStarsCount || 0} ta xarid</span>
+                  <span className="text-xs text-[#1E263B]/85 dark:text-[#DCE3EF]/85 font-medium tabular-nums">Muvaffaqiyatli: {tgStatus?.stats?.totalStarsCount || 0} ta xarid</span>
                 </CardContent>
               </Card>
             </div>
@@ -1651,18 +1651,18 @@ export const Admin: React.FC = () => {
             {/* TELEGRAM ACCOUNT & BUSINESS CONNECTION CARD */}
             <Card className="saas-card-violet rounded-2xl overflow-hidden relative">
               <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-                <Smartphone className="w-36 h-36 text-[#5B3CC4] dark:text-[#B79AFF]" />
+                <Smartphone className="w-36 h-36 text-[#303D59] dark:text-[#DCE3EF]" />
               </div>
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#B79AFF]/25 border border-[#B79AFF]/45 flex items-center justify-center text-[#5B3CC4] dark:text-[#D9C5FF]">
+                    <div className="w-10 h-10 rounded-xl bg-[#536684]/25 border border-[#536684]/45 flex items-center justify-center text-[#303D59] dark:text-[#DCE3EF]">
                       <Smartphone className="w-5 h-5" />
                     </div>
                     <div>
                       <CardTitle className="text-xl font-bold flex items-center gap-2 flex-wrap text-foreground">
                         <span>Telegram Akkauntga Ulanish</span>
-                        <Badge variant="outline" className="bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-[11px] font-semibold rounded-lg">
+                        <Badge variant="outline" className="bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40 text-[11px] font-semibold rounded-lg">
                           Telegram Biznes & Chatbot
                         </Badge>
                       </CardTitle>
@@ -1674,7 +1674,7 @@ export const Admin: React.FC = () => {
 
                   {tgStatus?.botInfo?.username && (
                     <Badge variant="secondary" className="px-3 py-1 text-xs font-mono font-bold bg-card border border-border flex items-center gap-1.5 rounded-lg">
-                      <Bot className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                      <Bot className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                       @{tgStatus.botInfo.username}
                     </Badge>
                   )}
@@ -1695,11 +1695,11 @@ export const Admin: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-xl bg-[#FFB347]/15 border border-[#FFB347]/35 text-xs space-y-2">
+                    <div className="p-3.5 rounded-xl bg-[#98A9C4]/15 border border-[#536684]/35 text-xs space-y-2">
                       <div className="flex items-start gap-2.5">
-                        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-[#B45309] dark:text-[#FFD895]" />
+                        <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-[#1E263B] dark:text-[#DCE3EF]" />
                         <div>
-                          <p className="font-semibold text-[#B45309] dark:text-[#FFD895]">Telegram Biznes ruxsatini 1 marta yoqish kerak</p>
+                          <p className="font-semibold text-[#1E263B] dark:text-[#DCE3EF]">Telegram Biznes ruxsatini 1 marta yoqish kerak</p>
                           <p className="text-muted-foreground mt-0.5 leading-relaxed">
                             Telegramda <i>"Bu bot hali Telegram Biznesni dastaklamaydi"</i> xatosi chiqmasligi uchun BotFather'da biznes funksiyasini yoqish talab qilinadi:
                           </p>
@@ -1724,7 +1724,7 @@ export const Admin: React.FC = () => {
                   >
                     <Button
                       type="button"
-                      className="gap-2 font-bold bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] rounded-xl shadow-sm px-5"
+                      className="gap-2 font-bold bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] rounded-xl shadow-sm px-5"
                     >
                       <Link2 className="w-4 h-4" />
                       Botni Akkauntimga Ulash
@@ -1741,7 +1741,7 @@ export const Admin: React.FC = () => {
                     <Button
                       type="button"
                       variant="outline"
-                      className="gap-2 font-semibold rounded-xl border-[#B79AFF]/45 hover:bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF]"
+                      className="gap-2 font-semibold rounded-xl border-[#536684]/45 hover:bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF]"
                     >
                       <MessageCircle className="w-4 h-4" />
                       Bot bilan Suhbatlashish
@@ -1786,7 +1786,7 @@ export const Admin: React.FC = () => {
             <Card className="saas-card rounded-2xl border-border">
               <CardHeader>
                 <CardTitle className="text-xl font-bold flex items-center gap-2 text-foreground">
-                  <Sparkles className="w-5 h-5 text-[#B45309] dark:text-[#FFD895]" />
+                  <Sparkles className="w-5 h-5 text-[#1E263B] dark:text-[#DCE3EF]" />
                   <span>Telegram AI Yordamchini Sozlash</span>
                 </CardTitle>
                 <CardDescription className="text-sm mt-1">
@@ -1849,7 +1849,7 @@ export const Admin: React.FC = () => {
                         id="tg-enabled-toggle"
                         checked={tgEnabled}
                         onChange={(e) => setTgEnabled(e.target.checked)}
-                        className="w-4 h-4 rounded border-border accent-[#FFB347] cursor-pointer"
+                        className="w-4 h-4 rounded border-border accent-[#536684] cursor-pointer"
                       />
                       <label htmlFor="tg-enabled-toggle" className="text-sm font-medium cursor-pointer text-foreground">
                         AI Yordamchi botni fonda 24/7 faol ushlab turish
@@ -1870,7 +1870,7 @@ export const Admin: React.FC = () => {
                       <Button
                         type="submit"
                         disabled={savingTg}
-                        className="rounded-xl gap-2 font-bold bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] text-sm"
+                        className="rounded-xl gap-2 font-bold bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-sm"
                       >
                         <Save className="w-4 h-4" />
                         {savingTg ? "Saqlanmoqda..." : "Saqlash va Ishga Tushirish"}
@@ -1886,7 +1886,7 @@ export const Admin: React.FC = () => {
               <CardHeader className="flex flex-row items-center justify-between pb-4">
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-                    <Activity className="w-5 h-5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                    <Activity className="w-5 h-5 text-[#303D59] dark:text-[#DCE3EF]" />
                     <span>So'nggi Murojaatlar va AI Javoblari Tarixi</span>
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
@@ -1909,7 +1909,7 @@ export const Admin: React.FC = () => {
                         key={log.id}
                         className={`p-3.5 rounded-xl border text-sm ${
                           log.role === 'user'
-                            ? 'bg-[#B79AFF]/10 border-[#B79AFF]/30 text-foreground'
+                            ? 'bg-[#536684]/10 border-[#536684]/30 text-foreground'
                             : 'bg-muted/50 border-border text-foreground/90'
                         }`}
                       >
@@ -1919,7 +1919,7 @@ export const Admin: React.FC = () => {
                               variant="outline"
                               className={`text-[10px] px-2 py-0.5 rounded-md uppercase font-bold ${
                                 log.role === 'user'
-                                  ? 'text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40'
+                                  ? 'text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40'
                                   : 'text-emerald-700 dark:text-emerald-400 border-emerald-500/35'
                               }`}
                             >
@@ -1946,14 +1946,14 @@ export const Admin: React.FC = () => {
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
                     <span className="text-xl">⭐️</span>
-                    <span className="text-[#B45309] dark:text-[#FFD895]">Telegram Stars (XTR) To'lovlari Tarixi</span>
+                    <span className="text-[#1E263B] dark:text-[#DCE3EF]">Telegram Stars (XTR) To'lovlari Tarixi</span>
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
                     Foydalanuvchilar tomonidan rasmiy Telegram bot orqali Stars bilan sotib olingan PRO va VIP obunalar
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-xs border-[#FFB347]/45 text-[#B45309] dark:text-[#FFD895] bg-[#FFB347]/15 rounded-lg tabular-nums">
+                  <Badge variant="outline" className="text-xs border-[#536684]/45 text-[#1E263B] dark:text-[#DCE3EF] bg-[#98A9C4]/15 rounded-lg tabular-nums">
                     Jami: {tgStatus?.stats?.totalStars || 0} Stars
                   </Badge>
                   <Button
@@ -1961,7 +1961,7 @@ export const Admin: React.FC = () => {
                     variant="outline"
                     size="sm"
                     onClick={fetchTgStatus}
-                    className="h-8 text-xs gap-1.5 rounded-lg border-[#FFB347]/40 hover:bg-[#FFB347]/15 text-[#B45309] dark:text-[#FFD895]"
+                    className="h-8 text-xs gap-1.5 rounded-lg border-[#536684]/40 hover:bg-[#98A9C4]/15 text-[#1E263B] dark:text-[#DCE3EF]"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Yangilash
@@ -1971,7 +1971,7 @@ export const Admin: React.FC = () => {
               <CardContent>
                 {(!tgStatus?.recentStarsPayments || tgStatus.recentStarsPayments.length === 0) ? (
                   <div className="text-center py-10 text-muted-foreground text-sm flex flex-col items-center gap-2">
-                    <div className="w-12 h-12 rounded-2xl bg-[#FFB347]/15 border border-[#FFB347]/30 flex items-center justify-center text-xl">
+                    <div className="w-12 h-12 rounded-2xl bg-[#98A9C4]/15 border border-[#536684]/30 flex items-center justify-center text-xl">
                       ⭐️
                     </div>
                     <span>Hozircha Telegram Stars orqali to'lovlar amalga oshirilmagan.</span>
@@ -1996,7 +1996,7 @@ export const Admin: React.FC = () => {
                       </TableHeader>
                       <TableBody>
                         {tgStatus.recentStarsPayments.map((pay: any) => (
-                          <TableRow key={pay.id} className="hover:bg-[#FFB347]/10">
+                          <TableRow key={pay.id} className="hover:bg-[#98A9C4]/10">
                             <TableCell className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
                               {formatDateTime(pay.created_at)}
                             </TableCell>
@@ -2004,7 +2004,7 @@ export const Admin: React.FC = () => {
                               <div className="flex flex-col">
                                 <span>{pay.telegram_first_name || 'Noma\'lum'}</span>
                                 {pay.telegram_username && (
-                                  <span className="text-[11px] text-[#5B3CC4] dark:text-[#D9C5FF]">@{pay.telegram_username}</span>
+                                  <span className="text-[11px] text-[#303D59] dark:text-[#DCE3EF]">@{pay.telegram_username}</span>
                                 )}
                               </div>
                             </TableCell>
@@ -2016,14 +2016,14 @@ export const Admin: React.FC = () => {
                                 variant="outline"
                                 className={`uppercase font-bold text-[10px] px-2 py-0.5 rounded-md ${
                                   pay.plan_id === 'vip' 
-                                    ? 'bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40' 
-                                    : 'bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40'
+                                    ? 'bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40' 
+                                    : 'bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/40'
                                 }`}
                               >
                                 {pay.plan_id}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-xs font-bold text-[#B45309] dark:text-[#FFD895] whitespace-nowrap tabular-nums">
+                            <TableCell className="text-xs font-bold text-[#1E263B] dark:text-[#DCE3EF] whitespace-nowrap tabular-nums">
                               ⭐️ {pay.stars_amount} XTR
                             </TableCell>
                             <TableCell className="text-xs">
@@ -2072,7 +2072,7 @@ export const Admin: React.FC = () => {
                     <Badge variant="outline" className={`text-xs px-2.5 py-0.5 rounded-lg font-bold uppercase ${
                       isLivePolling
                         ? 'text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/15'
-                        : 'text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/45 bg-[#FFB347]/15'
+                        : 'text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/45 bg-[#98A9C4]/15'
                     }`}>
                       {isLivePolling ? '5s Avto-Sinxronizatsiya Faol' : 'Pauzada'}
                     </Badge>
@@ -2086,15 +2086,15 @@ export const Admin: React.FC = () => {
               {/* Poller Controls & Stats */}
               <div className="flex items-center flex-wrap gap-2.5 bg-card p-2 rounded-xl border border-border">
                 <div className="flex items-center gap-1.5 px-3 py-1.5 bg-muted/60 rounded-lg text-xs font-mono">
-                  <Clock className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                  <Clock className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                   <span>Keyingi so'rov:</span>
                   <span className="font-bold text-emerald-700 dark:text-emerald-400 min-w-[20px] text-center tabular-nums">{isLivePolling ? `${pollCountdown}s` : '—'}</span>
                 </div>
 
                 {pollLatency !== null && (
                   <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-muted/60 rounded-lg text-xs font-mono">
-                    <Zap className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
-                    <span className="text-[#B45309] dark:text-[#FFD895] font-bold tabular-nums">{pollLatency} ms</span>
+                    <Zap className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
+                    <span className="text-[#1E263B] dark:text-[#DCE3EF] font-bold tabular-nums">{pollLatency} ms</span>
                   </div>
                 )}
 
@@ -2105,7 +2105,7 @@ export const Admin: React.FC = () => {
                   disabled={isSyncingLive}
                   className="h-8 gap-1.5 text-xs font-semibold rounded-lg"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLive ? 'animate-spin text-[#B45309] dark:text-[#FFD895]' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingLive ? 'animate-spin text-[#1E263B] dark:text-[#DCE3EF]' : ''}`} />
                   {isSyncingLive ? "Yangilanmoqda..." : "Hozir yangilash"}
                 </Button>
 
@@ -2141,11 +2141,11 @@ export const Admin: React.FC = () => {
 
             <Card className="saas-card-warm rounded-2xl">
               <CardHeader className="pb-2">
-                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309] dark:text-[#FFD895] flex items-center gap-1.5">
+                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#1E263B] dark:text-[#DCE3EF] flex items-center gap-1.5">
                   <Bot className="w-3.5 h-3.5" />
                   Botlar Sinxroni
                 </CardDescription>
-                <CardTitle className="text-2xl font-extrabold text-[#B45309] dark:text-[#FFB347] tabular-nums">
+                <CardTitle className="text-2xl font-extrabold text-[#1E263B] dark:text-[#DCE3EF] tabular-nums">
                   {liveSyncData?.stats?.totalBots ?? bots.length} ta
                 </CardTitle>
               </CardHeader>
@@ -2157,16 +2157,16 @@ export const Admin: React.FC = () => {
 
             <Card className="saas-card-violet rounded-2xl">
               <CardHeader className="pb-2">
-                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#5B3CC4] dark:text-[#D9C5FF] flex items-center gap-1.5">
+                <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-[#303D59] dark:text-[#DCE3EF] flex items-center gap-1.5">
                   <UserCheck className="w-3.5 h-3.5" />
                   Foydalanuvchilar
                 </CardDescription>
-                <CardTitle className="text-2xl font-extrabold text-[#5B3CC4] dark:text-[#B79AFF] tabular-nums">
+                <CardTitle className="text-2xl font-extrabold text-[#303D59] dark:text-[#DCE3EF] tabular-nums">
                   {liveSyncData?.stats?.totalUsers ?? filteredProfiles.length}
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-0.5">
-                <div className="tabular-nums">PRO: <span className="text-foreground font-bold">{liveSyncData?.stats?.proUsers ?? proUsersCount}</span> | VIP: <span className="text-[#B45309] dark:text-[#FFD895] font-bold">{liveSyncData?.stats?.vipUsers ?? vipUsersCount}</span></div>
+                <div className="tabular-nums">PRO: <span className="text-foreground font-bold">{liveSyncData?.stats?.proUsers ?? proUsersCount}</span> | VIP: <span className="text-[#1E263B] dark:text-[#DCE3EF] font-bold">{liveSyncData?.stats?.vipUsers ?? vipUsersCount}</span></div>
                 <div className="text-muted-foreground">Tizim: 100% Barqaror</div>
               </CardContent>
             </Card>
@@ -2174,7 +2174,7 @@ export const Admin: React.FC = () => {
             <Card className="saas-card rounded-2xl border-border">
               <CardHeader className="pb-2">
                 <CardDescription className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Wifi className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                  <Wifi className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                   Sinxron So'rovlar
                 </CardDescription>
                 <CardTitle className="text-2xl font-extrabold text-foreground tabular-nums">
@@ -2194,7 +2194,7 @@ export const Admin: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-                    <Key className="w-5 h-5 text-[#B45309] dark:text-[#FFD895]" />
+                    <Key className="w-5 h-5 text-[#1E263B] dark:text-[#DCE3EF]" />
                     Ilova API Kaliti (x-api-key)
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
@@ -2229,7 +2229,7 @@ export const Admin: React.FC = () => {
                     <Button
                       onClick={handleSaveCustomKey}
                       disabled={savingKey}
-                      className="rounded-xl text-xs gap-1.5 font-bold bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523]"
+                      className="rounded-xl text-xs gap-1.5 font-bold bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522]"
                     >
                       <Save className="w-3.5 h-3.5" />
                       {savingKey ? "Saqlanmoqda..." : "Saqlash"}
@@ -2279,7 +2279,7 @@ export const Admin: React.FC = () => {
                       variant="outline"
                       onClick={handleRegenerateAppKey}
                       disabled={savingKey}
-                      className="text-xs font-semibold rounded-xl text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/45 hover:bg-[#FFB347]/15 flex-1 sm:flex-none"
+                      className="text-xs font-semibold rounded-xl text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/45 hover:bg-[#98A9C4]/15 flex-1 sm:flex-none"
                     >
                       <RotateCw className={`w-3.5 h-3.5 mr-1 ${savingKey ? 'animate-spin' : ''}`} />
                       Yangi kalit
@@ -2292,11 +2292,11 @@ export const Admin: React.FC = () => {
               <div className="bg-muted/45 border border-border rounded-xl p-3.5 space-y-2">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                    <Globe className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                     <span>API So'rovlari Domeni (Server Manzili):</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground font-mono">
-                    Tanlangan: <span className="text-[#B45309] dark:text-[#FFD895] font-bold">{computedApiBase}</span>
+                    Tanlangan: <span className="text-[#1E263B] dark:text-[#DCE3EF] font-bold">{computedApiBase}</span>
                   </span>
                 </div>
 
@@ -2306,7 +2306,7 @@ export const Admin: React.FC = () => {
                     onClick={() => setSelectedApiHost('cloudbot')}
                     className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'cloudbot'
-                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        ? 'bg-[#98A9C4]/20 border-[#536684] text-[#111522] dark:text-[#DCE3EF] shadow-xs'
                         : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -2321,7 +2321,7 @@ export const Admin: React.FC = () => {
                     onClick={() => setSelectedApiHost('dev')}
                     className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'dev'
-                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        ? 'bg-[#98A9C4]/20 border-[#536684] text-[#111522] dark:text-[#DCE3EF] shadow-xs'
                         : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -2336,7 +2336,7 @@ export const Admin: React.FC = () => {
                     onClick={() => setSelectedApiHost('pre')}
                     className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'pre'
-                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        ? 'bg-[#98A9C4]/20 border-[#536684] text-[#111522] dark:text-[#DCE3EF] shadow-xs'
                         : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -2351,7 +2351,7 @@ export const Admin: React.FC = () => {
                     onClick={() => setSelectedApiHost('origin')}
                     className={`px-3 py-2 text-xs font-semibold rounded-xl border text-left flex flex-col gap-0.5 transition-all ${
                       selectedApiHost === 'origin'
-                        ? 'bg-[#FFB347]/20 border-[#FFB347] text-[#1A1523] dark:text-[#FFD895] shadow-xs'
+                        ? 'bg-[#98A9C4]/20 border-[#536684] text-[#111522] dark:text-[#DCE3EF] shadow-xs'
                         : 'bg-card border-border text-muted-foreground hover:text-foreground'
                     }`}
                   >
@@ -2371,7 +2371,7 @@ export const Admin: React.FC = () => {
                 <div className="space-y-2 text-xs font-mono">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/45 bg-[#536684]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/login</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Ilova Avtorizatsiyasi va Web-sayt profil sinxronizatsiyasi)</span>
                     </div>
@@ -2413,7 +2413,7 @@ export const Admin: React.FC = () => {
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/45 bg-[#536684]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/user-sync</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Foydalanuvchi ma'lumotlarini 2 tomonlama sinxronlash)</span>
                     </div>
@@ -2455,7 +2455,7 @@ export const Admin: React.FC = () => {
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/45 bg-[#536684]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/bot-action</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Botni start/stop/restart qilish)</span>
                     </div>
@@ -2476,7 +2476,7 @@ export const Admin: React.FC = () => {
 
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 bg-card rounded-xl border border-border">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant="outline" className="text-[10px] font-bold text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/45 bg-[#B79AFF]/15">POST</Badge>
+                      <Badge variant="outline" className="text-[10px] font-bold text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/45 bg-[#536684]/15">POST</Badge>
                       <span className="text-foreground font-semibold">{computedApiBase}/api/app/support-message</span>
                       <span className="text-muted-foreground font-sans text-[11px]">(Ilovadan veb-saytga murojaat yuborish)</span>
                     </div>
@@ -2526,7 +2526,7 @@ export const Admin: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-                    <Code2 className="w-5 h-5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                    <Code2 className="w-5 h-5 text-[#303D59] dark:text-[#DCE3EF]" />
                     Ilovani Ulash Kod Namunalari (5s Polling Code)
                   </CardTitle>
                   <CardDescription className="text-xs mt-1">
@@ -2538,7 +2538,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('kotlin')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'kotlin' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'kotlin' ? 'bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Kotlin (Android)
@@ -2546,7 +2546,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('java')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'java' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'java' ? 'bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Java
@@ -2554,7 +2554,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('curl')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'curl' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'curl' ? 'bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     cURL
@@ -2562,7 +2562,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('flutter')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'flutter' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'flutter' ? 'bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     Flutter
@@ -2570,7 +2570,7 @@ export const Admin: React.FC = () => {
                   <button
                     onClick={() => setActiveCodeSnippet('js')}
                     className={`px-2.5 py-1 text-xs font-semibold rounded-lg transition-all ${
-                      activeCodeSnippet === 'js' ? 'bg-[#FFB347] text-[#1A1523] shadow-xs' : 'text-muted-foreground hover:text-foreground'
+                      activeCodeSnippet === 'js' ? 'bg-[#1E263B] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:text-[#111522] shadow-xs' : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     JS / Node
@@ -2699,7 +2699,7 @@ fetchLiveSync();`;
                   Kodni nusxalash
                 </Button>
 
-                <div className="bg-[#13101C] text-[#F7F5FC] p-4 rounded-xl font-mono text-xs overflow-x-auto border border-[#B79AFF]/25 leading-relaxed">
+                <div className="bg-[#111522] text-[#DCE3EF] p-4 rounded-xl font-mono text-xs overflow-x-auto border border-[#536684]/25 leading-relaxed">
                   {activeCodeSnippet === 'kotlin' && (
                     <pre>{`// Kotlin (Android Coroutines 5-soniyali doimiy sinxronizatsiya)
 class BotSyncPoller(private val apiKey: String = "${appApiKey || 'cb_live_YOUR_KEY'}") {
@@ -2824,7 +2824,7 @@ fetchLiveSync();`}</pre>
           <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg font-bold flex items-center gap-2 text-foreground">
-                <Zap className="w-5 h-5 text-[#B45309] dark:text-[#FFD895]" />
+                <Zap className="w-5 h-5 text-[#1E263B] dark:text-[#DCE3EF]" />
                 API Orqali Botlarni Masofadan Sinov Boshqaruvi
               </CardTitle>
               <CardDescription className="text-xs">
@@ -2933,7 +2933,7 @@ fetchLiveSync();`}</pre>
               </div>
             </CardHeader>
             <CardContent>
-              <div className="bg-[#13101C] text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-x-auto max-h-[350px] border border-[#B79AFF]/25">
+              <div className="bg-[#111522] text-emerald-400 p-4 rounded-xl font-mono text-xs overflow-x-auto max-h-[350px] border border-[#536684]/25">
                 <pre>{liveSyncData ? JSON.stringify(liveSyncData, null, 2) : "// Ma'lumotlar yuklanmoqda..."}</pre>
               </div>
             </CardContent>
@@ -2976,7 +2976,7 @@ fetchLiveSync();`}</pre>
           <Card className="saas-card rounded-2xl border-border">
             <CardHeader className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4">
               <div className="flex items-center gap-3.5">
-                <div className="p-3 bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-xl border border-[#B79AFF]/35">
+                <div className="p-3 bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] rounded-xl border border-[#536684]/35">
                   <Network className="w-6 h-6" />
                 </div>
                 <div>
@@ -3009,7 +3009,7 @@ fetchLiveSync();`}</pre>
                   onClick={handleRunClusterHealthCheck}
                   disabled={isRunningHealthCheck}
                   variant="outline"
-                  className="gap-2 rounded-xl text-xs border-[#B79AFF]/45 text-[#5B3CC4] dark:text-[#D9C5FF] hover:bg-[#B79AFF]/15"
+                  className="gap-2 rounded-xl text-xs border-[#536684]/45 text-[#303D59] dark:text-[#DCE3EF] hover:bg-[#536684]/15"
                 >
                   <Activity className={`w-3.5 h-3.5 ${isRunningHealthCheck ? 'animate-spin' : ''}`} />
                   {isRunningHealthCheck ? "Tekshirilmoqda..." : "Jonli Health Check"}
@@ -3017,7 +3017,7 @@ fetchLiveSync();`}</pre>
                 <Button
                   size="sm"
                   onClick={() => setShowAddNodeModal(true)}
-                  className="gap-2 rounded-xl text-xs bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] shadow-sm font-bold"
+                  className="gap-2 rounded-xl text-xs bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] shadow-sm font-bold"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   + Yangi Tugun Qo'shish
@@ -3051,23 +3051,23 @@ fetchLiveSync();`}</pre>
 
             <Card className="saas-card-violet rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#5B3CC4] dark:text-[#D9C5FF] uppercase tracking-wider">O'rtacha Kechikish</span>
-                <Badge className="bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-[10px] font-bold rounded-md">Jonli Ping</Badge>
+                <span className="text-[11px] font-semibold text-[#303D59] dark:text-[#DCE3EF] uppercase tracking-wider">O'rtacha Kechikish</span>
+                <Badge className="bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40 text-[10px] font-bold rounded-md">Jonli Ping</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
-                <span className="text-2xl font-extrabold text-[#5B3CC4] dark:text-[#B79AFF] tabular-nums">{lbStats.avgLatencyMs || 253}</span>
+                <span className="text-2xl font-extrabold text-[#303D59] dark:text-[#DCE3EF] tabular-nums">{lbStats.avgLatencyMs || 253}</span>
                 <span className="text-xs text-muted-foreground">ms</span>
               </div>
               <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Clock className="w-3 h-3 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                <Clock className="w-3 h-3 text-[#303D59] dark:text-[#DCE3EF]" />
                 <span>Tezkor REST API ulanishi</span>
               </div>
             </Card>
 
             <Card className="saas-card-warm rounded-2xl p-4">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-[#B45309] dark:text-[#FFD895] uppercase tracking-wider">Taqsimlangan So'rovlar</span>
-                <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/40 text-[10px] font-bold rounded-md">Audit</Badge>
+                <span className="text-[11px] font-semibold text-[#1E263B] dark:text-[#DCE3EF] uppercase tracking-wider">Taqsimlangan So'rovlar</span>
+                <Badge className="bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/40 text-[10px] font-bold rounded-md">Audit</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-2xl font-extrabold text-foreground tabular-nums">{lbStats.totalRequests}</span>
@@ -3082,14 +3082,14 @@ fetchLiveSync();`}</pre>
             <Card className="saas-card rounded-2xl border-border p-4">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Faol Ulanishlar</span>
-                <Badge className="bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-[10px] font-bold rounded-md">Real-Time</Badge>
+                <Badge className="bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40 text-[10px] font-bold rounded-md">Real-Time</Badge>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
                 <span className="text-2xl font-extrabold text-foreground tabular-nums">{lbStats.totalActiveConnections}</span>
                 <span className="text-xs text-muted-foreground">ta bot jarayoni</span>
               </div>
               <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <Cpu className="w-3 h-3 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                <Cpu className="w-3 h-3 text-[#303D59] dark:text-[#DCE3EF]" />
                 <span>Klaster xotirasi me'yorda</span>
               </div>
             </Card>
@@ -3103,9 +3103,9 @@ fetchLiveSync();`}</pre>
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h4 className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
-                  <Sliders className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                  <Sliders className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
                   <span>Trafik Taqsimlash Algoritmi:</span>
-                  <Badge className="bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-xs font-bold uppercase tracking-wider rounded-lg">
+                  <Badge className="bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40 text-xs font-bold uppercase tracking-wider rounded-lg">
                     {lbConfig.algorithm === 'round_robin' ? 'Round-Robin' : lbConfig.algorithm === 'least_conn' ? 'Least Connections' : 'Lowest Latency'}
                   </Badge>
                 </h4>
@@ -3122,7 +3122,7 @@ fetchLiveSync();`}</pre>
                   disabled={isUpdatingLbConfig}
                   className={`h-8 text-xs rounded-lg font-semibold transition-all ${
                     lbConfig.algorithm === 'round_robin'
-                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-xs'
+                      ? 'bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -3135,7 +3135,7 @@ fetchLiveSync();`}</pre>
                   disabled={isUpdatingLbConfig}
                   className={`h-8 text-xs rounded-lg font-semibold transition-all ${
                     lbConfig.algorithm === 'least_conn'
-                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-xs'
+                      ? 'bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -3148,7 +3148,7 @@ fetchLiveSync();`}</pre>
                   disabled={isUpdatingLbConfig}
                   className={`h-8 text-xs rounded-lg font-semibold transition-all ${
                     lbConfig.algorithm === 'lowest_latency'
-                      ? 'bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-xs'
+                      ? 'bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -3182,17 +3182,17 @@ fetchLiveSync();`}</pre>
                   {/* Top Bar of Server Card */}
                   <div className="p-5 border-b border-border flex flex-col md:flex-row md:items-center justify-between gap-4 bg-muted/35">
                     <div className="flex items-start gap-4">
-                      <div className="p-3 bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-2xl border border-[#B79AFF]/40 shrink-0">
+                      <div className="p-3 bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] rounded-2xl border border-[#536684]/40 shrink-0">
                         <Cpu className="w-6 h-6" />
                       </div>
                       <div>
                         <div className="flex items-center gap-2.5 flex-wrap">
                           <h3 className="text-lg font-bold text-foreground tracking-tight">{runner.name}</h3>
-                          <Badge variant="outline" className="bg-[#B79AFF]/15 text-[#5B3CC4] dark:text-[#D9C5FF] border-[#B79AFF]/40 text-xs font-bold uppercase tracking-wider rounded-lg">
+                          <Badge variant="outline" className="bg-[#536684]/15 text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/40 text-xs font-bold uppercase tracking-wider rounded-lg">
                             {runner.technology || 'Node.js Express'}
                           </Badge>
                           {(runner.technology?.includes('2vCPU') || runner.weight > 1) && (
-                            <Badge className="bg-[#FFB347]/20 text-[#B45309] dark:text-[#FFD895] border-[#FFB347]/45 text-xs font-bold flex items-center gap-1 rounded-lg">
+                            <Badge className="bg-[#98A9C4]/20 text-[#1E263B] dark:text-[#DCE3EF] border-[#536684]/45 text-xs font-bold flex items-center gap-1 rounded-lg">
                               ⚡ 2 vCPU / 2 GB RAM (Yuqori Quvvat)
                             </Badge>
                           )}
@@ -3215,7 +3215,7 @@ fetchLiveSync();`}</pre>
                           <span>Egasi: Shohjahon Ismoilov</span>
                           <span>•</span>
                           <span className="flex items-center gap-1">
-                            <Globe className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                            <Globe className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                             {runner.region || 'us Oregon (US)'}
                           </span>
                         </div>
@@ -3252,7 +3252,7 @@ fetchLiveSync();`}</pre>
                     <div className="space-y-2">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                          <Terminal className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                          <Terminal className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                           Jonli REST API Endpoint (/run)
                         </label>
                         <span className="text-[11px] text-muted-foreground">
@@ -3264,7 +3264,7 @@ fetchLiveSync();`}</pre>
                           <Input
                             readOnly
                             value={runEndpoint}
-                            className="font-mono text-xs bg-muted/50 border-border pr-10 text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold select-all rounded-xl"
+                            className="font-mono text-xs bg-muted/50 border-border pr-10 text-[#303D59] dark:text-[#DCE3EF] font-semibold select-all rounded-xl"
                           />
                         </div>
                         <Button
@@ -3306,7 +3306,7 @@ fetchLiveSync();`}</pre>
                     <div className="space-y-2">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                          <Key className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                          <Key className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                           Xavfsiz Autentifikatsiya Kaliti (x-api-key)
                         </label>
                         <span className="text-[11px] text-muted-foreground">
@@ -3361,7 +3361,7 @@ fetchLiveSync();`}</pre>
                       <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
                         <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">Mintaqa (Region)</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Globe className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                          <Globe className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                           <span className="text-xs font-bold text-foreground truncate">{runner.region || 'us Oregon (US)'}</span>
                         </div>
                       </div>
@@ -3377,7 +3377,7 @@ fetchLiveSync();`}</pre>
                       <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
                         <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">So'nggi Jonli Ping</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Clock className="w-3.5 h-3.5 text-[#B45309] dark:text-[#FFD895]" />
+                          <Clock className="w-3.5 h-3.5 text-[#1E263B] dark:text-[#DCE3EF]" />
                           <span className="text-xs font-bold text-foreground truncate tabular-nums">
                             {runner.last_ping ? new Date(runner.last_ping).toLocaleTimeString() : 'Biroz avval'}
                           </span>
@@ -3387,7 +3387,7 @@ fetchLiveSync();`}</pre>
                       <div className="p-3.5 bg-muted/45 border border-border rounded-xl">
                         <span className="text-[10px] text-muted-foreground block font-semibold uppercase tracking-wider">Tezlik / Latency</span>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <Wifi className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                          <Wifi className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF]" />
                           <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                             {testResult?.latencyMs ? `${testResult.latencyMs} ms` : "266 ms"}
                           </span>
@@ -3400,7 +3400,7 @@ fetchLiveSync();`}</pre>
                       <Button
                         onClick={() => handleTestRunner(runner.id)}
                         disabled={isTestingRunner}
-                        className="gap-2 rounded-xl text-xs font-bold bg-[#B79AFF] hover:bg-[#C9AEFF] text-[#1A1523] shadow-sm py-5 flex-1"
+                        className="gap-2 rounded-xl text-xs font-bold bg-[#303D59] hover:bg-[#536684] text-[#DCE3EF] dark:bg-[#536684] dark:hover:bg-[#98A9C4] dark:text-[#DCE3EF] dark:hover:text-[#111522] shadow-sm py-5 flex-1"
                       >
                         <Play className={`w-4 h-4 fill-current ${isTestingRunner ? 'animate-spin' : ''}`} />
                         {isTestingRunner ? "Test so'rovi yuborilmoqda..." : "▶ Jonli Test So'rovi Yuborish"}
@@ -3411,7 +3411,7 @@ fetchLiveSync();`}</pre>
                     <div className="p-4 bg-muted/35 border border-border rounded-2xl space-y-4">
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <span className="text-xs font-bold text-foreground flex items-center gap-2">
-                          <Code2 className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                          <Code2 className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
                           Test So'rovi Parametrlari
                         </span>
                         <span className="text-[11px] text-muted-foreground">
@@ -3467,7 +3467,7 @@ fetchLiveSync();`}</pre>
                                 {testResult.status || 200} {testResult.statusText || 'OK'}
                               </Badge>
                               <span className="text-xs font-semibold text-foreground">
-                                Tezlik: <span className="text-[#5B3CC4] dark:text-[#D9C5FF] font-bold tabular-nums">{testResult.latencyMs} ms</span>
+                                Tezlik: <span className="text-[#303D59] dark:text-[#DCE3EF] font-bold tabular-nums">{testResult.latencyMs} ms</span>
                               </span>
                             </div>
                             <span className="text-[11px] text-muted-foreground">
@@ -3475,11 +3475,11 @@ fetchLiveSync();`}</pre>
                             </span>
                           </div>
 
-                          <div className="bg-[#13101C] rounded-xl p-3.5 border border-emerald-500/30 overflow-x-auto">
+                          <div className="bg-[#111522] rounded-xl p-3.5 border border-emerald-500/30 overflow-x-auto">
                             <div className="text-[11px] text-emerald-400 font-mono font-medium mb-1 flex items-center gap-1.5">
                               <span>●</span> Render Serveridan Qaytgan Jonli Javob:
                             </div>
-                            <pre className="text-[11px] font-mono text-[#F7F5FC] leading-relaxed">
+                            <pre className="text-[11px] font-mono text-[#DCE3EF] leading-relaxed">
                               {JSON.stringify(testResult.response, null, 2)}
                             </pre>
                           </div>
@@ -3497,7 +3497,7 @@ fetchLiveSync();`}</pre>
             <CardHeader className="pb-3 border-b border-border">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base font-bold flex items-center gap-2 text-foreground">
-                  <BarChart3 className="w-4 h-4 text-[#5B3CC4] dark:text-[#D9C5FF]" />
+                  <BarChart3 className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF]" />
                   <span>Klaster Trafik va So'rovlar Jurnali (Jonli Audit)</span>
                 </CardTitle>
                 <Badge variant="outline" className="text-xs text-muted-foreground rounded-lg">
@@ -3533,7 +3533,7 @@ fetchLiveSync();`}</pre>
                           <TableCell className="font-semibold text-foreground">
                             {log.bot_name || log.bot_id}
                           </TableCell>
-                          <TableCell className="text-[#5B3CC4] dark:text-[#D9C5FF] font-semibold">
+                          <TableCell className="text-[#303D59] dark:text-[#DCE3EF] font-semibold">
                             {log.runner_name || log.runner_id}
                           </TableCell>
                           <TableCell>
@@ -3583,11 +3583,11 @@ fetchLiveSync();`}</pre>
 
       {/* Yangi Server Tuguni Qo'shish Modali */}
       {showAddNodeModal && (
-        <div className="fixed inset-0 z-50 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-[#111522]/55 dark:bg-[#111522]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-card border border-border rounded-2xl max-w-lg w-full p-6 shadow-2xl flex flex-col gap-5">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-[#B79AFF]/20 text-[#5B3CC4] dark:text-[#D9C5FF] rounded-xl border border-[#B79AFF]/35">
+                <div className="p-2.5 bg-[#536684]/20 text-[#303D59] dark:text-[#DCE3EF] rounded-xl border border-[#536684]/35">
                   <Server className="w-5 h-5" />
                 </div>
                 <div>
@@ -3694,7 +3694,7 @@ fetchLiveSync();`}</pre>
                   type="submit"
                   size="sm"
                   disabled={isSavingNode}
-                  className="bg-[#FFB347] hover:bg-[#FFC76B] text-[#1A1523] font-bold rounded-xl"
+                  className="bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold rounded-xl"
                 >
                   {isSavingNode ? "Saqlanmoqda..." : "Klasterga Qo'shish"}
                 </Button>
@@ -3706,7 +3706,7 @@ fetchLiveSync();`}</pre>
 
       {/* Bot o'chirishni tasdiqlash modali */}
       {botToDelete && (
-        <div className="fixed inset-0 z-50 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 bg-[#111522]/55 dark:bg-[#111522]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
           <div className="bg-card border border-destructive/40 rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-5">
             <div className="flex items-center gap-3.5 text-destructive">
               <div className="p-3 bg-destructive/10 rounded-full border border-destructive/20">
@@ -3757,7 +3757,7 @@ fetchLiveSync();`}</pre>
 
       {/* ERROR / LOG DETAILS MODAL */}
       {selectedLogForDetails && (
-        <div className="fixed inset-0 z-50 bg-[#1A1523]/60 dark:bg-[#0D0B14]/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#111522]/60 dark:bg-[#111522]/85 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card border border-destructive/35 rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl animate-in fade-in-50 zoom-in-95 duration-200">
             <div className="flex items-center justify-between pb-3 border-b border-border">
               <div className="flex items-center gap-2.5">
@@ -3793,7 +3793,7 @@ fetchLiveSync();`}</pre>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/45 border border-border">
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Server Tuguni</span>
-                <span className="font-bold text-[#5B3CC4] dark:text-[#D9C5FF] truncate block mt-0.5">{selectedLogForDetails.runner_name || selectedLogForDetails.runner_id || 'N/A'}</span>
+                <span className="font-bold text-[#303D59] dark:text-[#DCE3EF] truncate block mt-0.5">{selectedLogForDetails.runner_name || selectedLogForDetails.runner_id || 'N/A'}</span>
               </div>
               <div className="p-2.5 rounded-xl bg-muted/45 border border-border">
                 <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Harakat</span>
@@ -3830,7 +3830,7 @@ fetchLiveSync();`}</pre>
                   </Button>
                 )}
               </div>
-              <div className="p-4 rounded-xl bg-[#13101C] border border-destructive/35 font-mono text-xs text-red-300 max-h-60 overflow-y-auto whitespace-pre-wrap break-all select-text shadow-inner">
+              <div className="p-4 rounded-xl bg-[#111522] border border-destructive/35 font-mono text-xs text-red-300 max-h-60 overflow-y-auto whitespace-pre-wrap break-all select-text shadow-inner">
                 {selectedLogForDetails.message || selectedLogForDetails.error || "Ushbu so'rov uchun qo'shimcha xato matni qaytarilmagan."}
               </div>
             </div>

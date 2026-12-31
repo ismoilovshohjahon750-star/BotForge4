@@ -100,7 +100,7 @@ export const FeedbackModal: React.FC = () => {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={closeFeedback}
-            className="fixed inset-0 bg-[#1A1523]/55 dark:bg-[#0D0B14]/80 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#111522]/55 dark:bg-[#111522]/80 backdrop-blur-sm"
           />
 
           {/* Modal Container */}
@@ -112,7 +112,7 @@ export const FeedbackModal: React.FC = () => {
             className="relative w-full max-w-[420px] rounded-2xl sm:rounded-3xl p-6 sm:p-7 saas-card bg-card text-card-foreground shadow-2xl z-10 overflow-hidden"
           >
             {/* Subtle top palette gradient */}
-            <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#FFB347] via-[#C9AEFF] to-[#B79AFF] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-[#536684] via-[#98A9C4] to-[#98A9C4] pointer-events-none" />
 
             {/* Close Button */}
             <button
@@ -172,8 +172,8 @@ export const FeedbackModal: React.FC = () => {
                         <Star
                           className={`w-8 h-8 sm:w-9 sm:h-9 transition-all duration-200 ${
                             isFilled
-                              ? 'text-[#FFB347] fill-[#FFB347] drop-shadow-[0_0_8px_rgba(255,179,71,0.5)]'
-                              : 'text-muted-foreground/35 fill-muted/40 hover:text-[#FFB347]/70'
+                              ? 'text-[#303D59] fill-[#303D59] dark:text-[#DCE3EF] dark:fill-[#DCE3EF] drop-shadow-[0_0_8px_rgba(152,169,196,0.5)]'
+                              : 'text-muted-foreground/35 fill-muted/40 hover:text-[#536684] dark:hover:text-[#98A9C4]'
                           }`}
                           strokeWidth={1.5}
                         />
@@ -200,7 +200,7 @@ export const FeedbackModal: React.FC = () => {
                           placeholder="Fikringizni batafsil yozing..."
                           rows={4}
                           autoFocus
-                          className="w-full bg-background text-foreground text-sm placeholder:text-muted-foreground rounded-xl p-3.5 border border-border focus:border-[#B79AFF] focus:outline-none focus:ring-2 focus:ring-[#B79AFF]/30 transition-all resize-none"
+                          className="w-full bg-background text-foreground text-sm placeholder:text-muted-foreground rounded-xl p-3.5 border border-border focus:border-[#536684] focus:outline-none focus:ring-2 focus:ring-[#536684]/30 transition-all resize-none"
                         />
                       </div>
 
@@ -209,11 +209,11 @@ export const FeedbackModal: React.FC = () => {
                         type="button"
                         onClick={() => handleSubmit()}
                         disabled={submitting}
-                        className="w-full py-3 px-4 rounded-xl text-[#1A1523] font-bold text-sm sm:text-base tracking-wide bg-[#FFB347] hover:bg-[#FFC76B] active:scale-[0.98] transition-all shadow-md shadow-[#FFB347]/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="w-full py-3 px-4 rounded-xl text-[#111522] font-bold text-sm sm:text-base tracking-wide bg-[#536684] hover:bg-[#98A9C4] active:scale-[0.98] transition-all shadow-md shadow-[#536684]/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                       >
                         {submitting ? (
                           <>
-                            <span className="inline-block w-4 h-4 border-2 border-[#1A1523] border-t-transparent rounded-full animate-spin" />
+                            <span className="inline-block w-4 h-4 border-2 border-[#111522] border-t-transparent rounded-full animate-spin" />
                             <span>Yuborilmoqda...</span>
                           </>
                         ) : (
@@ -242,14 +242,14 @@ export const FloatingFeedbackButton: React.FC = () => {
       onClick={() => openFeedback(0)}
       whileHover={{ scale: 1.05 }}
       whileTap={{ scale: 0.95 }}
-      className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card/95 hover:bg-secondary/90 border border-[#FFB347]/45 hover:border-[#FFB347] text-foreground shadow-lg backdrop-blur-md cursor-pointer transition-all group"
+      className="fixed bottom-5 right-5 z-40 flex items-center gap-2 px-3.5 py-2.5 rounded-full bg-card/95 hover:bg-secondary/90 border border-[#536684]/45 hover:border-[#536684] text-foreground shadow-lg backdrop-blur-md cursor-pointer transition-all group"
       title="Fikringizni qoldiring"
     >
-      <Star className="w-4 h-4 text-[#FFB347] fill-[#FFB347] group-hover:rotate-12 transition-transform duration-200" />
+      <Star className="w-4 h-4 text-[#303D59] fill-[#303D59] dark:text-[#DCE3EF] dark:fill-[#DCE3EF] group-hover:rotate-12 transition-transform duration-200" />
       <span className="text-xs font-semibold text-foreground transition-colors">
         Fikr bildirish
       </span>
-      <Sparkles className="w-3.5 h-3.5 text-[#5B3CC4] dark:text-[#D9C5FF] opacity-80 group-hover:opacity-100 transition-opacity" />
+      <Sparkles className="w-3.5 h-3.5 text-[#303D59] dark:text-[#DCE3EF] opacity-80 group-hover:opacity-100 transition-opacity" />
     </motion.button>
   );
 };

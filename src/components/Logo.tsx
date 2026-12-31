@@ -100,81 +100,151 @@ export const CloudBotSvg: React.FC<{ className?: string }> = ({ className = 'w-f
 
 /**
  * SAM Corp Official SVG Monogram
- * Geometric cyan-to-cobalt ribbon "SAM" emblem recreated as crisp scalable vector geometry.
+ * Geometric cyan-to-royal-blue ribbon "SAM" emblem built on a unified 30° slant grid
+ * with pure vector paths (no white mask overlays) so it renders cleanly on any surface.
  */
 export const SamCorpSvg: React.FC<{ className?: string }> = ({ className = 'w-full h-full' }) => {
   const uid = useId().replace(/:/g, '');
   const gradMain = `sam-grad-main-${uid}`;
-  const gradAccent = `sam-grad-accent-${uid}`;
-  const gradDeep = `sam-grad-deep-${uid}`;
+  const gradSBevel = `sam-grad-s-bevel-${uid}`;
+  const gradABevel = `sam-grad-a-bevel-${uid}`;
+  const gradMDeep = `sam-grad-m-deep-${uid}`;
+  const gradMTri = `sam-grad-m-tri-${uid}`;
+  const clipS = `sam-clip-s-${uid}`;
+  const clipA = `sam-clip-a-${uid}`;
+
+  const dS =
+    'M56 10 H162 L112 98 H5.8 L29.8 56 L40.9 75.6 L38.4 80 H100.1 L109.8 63 H48.6 L37.2 43 Z M67.7 28 L58 45 H120 L129.7 28 Z';
+  const dA =
+    'M175 10 L225 98 H203.5 L191.2 76.5 H158.8 L146.5 98 H125 Z M175 37 L162.8 59 H187.2 Z';
 
   return (
     <svg
-      viewBox="0 0 224 92"
+      viewBox="0 0 326 108"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       aria-label="SAM Corp"
     >
       <defs>
-        <linearGradient id={gradMain} x1="8" y1="14" x2="216" y2="78" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#00E5FF" />
-          <stop offset="32%" stopColor="#06B6D4" />
-          <stop offset="68%" stopColor="#1D63ED" />
-          <stop offset="100%" stopColor="#1E3A8A" />
+        <linearGradient id={gradMain} x1="6" y1="10" x2="162" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#00F0FF" />
+          <stop offset="48%" stopColor="#00B4F8" />
+          <stop offset="100%" stopColor="#0A5CE0" />
         </linearGradient>
-        <linearGradient id={gradAccent} x1="0" y1="12" x2="96" y2="82" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#22D3EE" />
-          <stop offset="60%" stopColor="#0284C7" />
-          <stop offset="100%" stopColor="#1D4ED8" />
+        <linearGradient id={gradSBevel} x1="18" y1="18" x2="148" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#5CF8FF" />
+          <stop offset="50%" stopColor="#0CD8FF" />
+          <stop offset="100%" stopColor="#0077EC" />
         </linearGradient>
-        <linearGradient id={gradDeep} x1="110" y1="12" x2="216" y2="80" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#06B6D4" />
-          <stop offset="45%" stopColor="#1D63ED" />
-          <stop offset="100%" stopColor="#1E3A8A" />
+        <linearGradient id={gradABevel} x1="138" y1="10" x2="218" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#2EEBFF" />
+          <stop offset="48%" stopColor="#0082E6" />
+          <stop offset="100%" stopColor="#003EB0" />
         </linearGradient>
+        <linearGradient id={gradMDeep} x1="208" y1="10" x2="319" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#00B8F5" />
+          <stop offset="42%" stopColor="#0962DC" />
+          <stop offset="100%" stopColor="#002A85" />
+        </linearGradient>
+        <linearGradient id={gradMTri} x1="253" y1="54" x2="294" y2="98" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0B62D6" />
+          <stop offset="100%" stopColor="#002A85" />
+        </linearGradient>
+        <clipPath id={clipS}>
+          <path d={dS} clipRule="evenodd" />
+        </clipPath>
+        <clipPath id={clipA}>
+          <path d={dA} clipRule="evenodd" />
+        </clipPath>
       </defs>
 
-      {/* Geometric Faceted "S" */}
-      <path
-        d="M34 12 H102 L93 26 H43 L34 40 H72 L86 55 L70 80 H6 L15 66 H63 L72 52 H34 L20 37 Z"
-        fill={`url(#${gradAccent})`}
-      />
-      <path
-        d="M40 19 H91 L87 25 H44 L37 36 H29 Z"
-        fill="#67E8F9"
-        fillOpacity="0.45"
-      />
-      <path
-        d="M27 59 H66 L61 67 H19 Z"
-        fill="#38BDF8"
-        fillOpacity="0.35"
-      />
+      {/* Letter "S" — pure evenodd geometric S with diagonal left bevel notch */}
+      <path d={dS} fill={`url(#${gradMain})`} fillRule="evenodd" />
+      <g clipPath={`url(#${clipS})`}>
+        {/* Outer-edge depth shadow matching the folded 3D ribbon look */}
+        <path
+          d="M56 10 H162 L112 98 H5.8"
+          fill="none"
+          stroke="#0044B8"
+          strokeWidth="6"
+          strokeOpacity="0.28"
+        />
+        {/* Crisp bright-cyan inner bevel ribbon framing both counters */}
+        <path
+          d="M64.2 23 H138 L122.4 50.5 H48.6 Z"
+          fill="none"
+          stroke={`url(#${gradSBevel})`}
+          strokeWidth="4.6"
+          strokeLinejoin="miter"
+        />
+        <path
+          d="M44.3 58 H118.2 L102.6 85.5 H28.7 Z"
+          fill="none"
+          stroke={`url(#${gradSBevel})`}
+          strokeWidth="4.4"
+          strokeLinejoin="miter"
+        />
+        {/* Bright diagonal ridge along left-top bevel */}
+        <path
+          d="M56 10 L37.2 43 L48.6 63"
+          fill="none"
+          stroke="#6AF9FF"
+          strokeWidth="3.2"
+          strokeOpacity="0.65"
+        />
+      </g>
 
-      {/* Geometric Slanted "A" */}
-      <path
-        d="M111 12 L145 80 H128 L120 63 H96 L87 80 H71 L104 12 Z M110 33 L101 51 H116 Z"
-        fill={`url(#${gradMain})`}
-        fillRule="evenodd"
-      />
-      <path
-        d="M108 18 L113 28 L97 59 H87 Z"
-        fill="#67E8F9"
-        fillOpacity="0.3"
-      />
+      {/* Letter "A" — sharp equilateral geometric A with uniform diagonal channels */}
+      <path d={dA} fill={`url(#${gradABevel})`} fillRule="evenodd" />
+      <g clipPath={`url(#${clipA})`}>
+        {/* Luminous cyan highlight along apex & left outer leg */}
+        <path
+          d="M175 10 L183 24 L147 88 L131 88 L170 19 Z"
+          fill="#4EF5FF"
+          fillOpacity="0.26"
+        />
+        {/* Deep royal-blue inner shadow along right leg */}
+        <path
+          d="M175 10 L225 98 H210 L175 36 Z"
+          fill="#002D8A"
+          fillOpacity="0.24"
+        />
+      </g>
 
-      {/* Interlocked Double-Chevron "M" */}
-      <polygon
-        points="146,12 166,47 186,12 218,80 202,80 185,43 166,76 146,41 139,54 131,39"
-        fill={`url(#${gradDeep})`}
+      {/* Letter "M" — interlocked double-chevron ribbon (3 crisp non-overlapping pieces) */}
+      {/* Piece 1: Continuous upper M wave */}
+      <path
+        d="M207.5 46 L228 10 L248.5 46 L269 10 L319.2 98 H303.7 L269 37 L248.5 73 L228 37 L215.5 59 Z"
+        fill={`url(#${gradMDeep})`}
       />
-      <polygon
-        points="135,59 144,44 162,80 146,80"
-        fill="#0284C7"
+      {/* Subtle cyan peak bevel sheen on upper M */}
+      <path
+        d="M207.5 46 L228 10 L236 24 L217 57 Z M248.5 46 L269 10 L277 24 L256.5 60 Z"
+        fill="#44F2FF"
+        fillOpacity="0.22"
       />
-      <polygon
-        points="174,72 184,54 197,80 179,80"
-        fill="#1E40AF"
+      {/* Piece 2: Lower-left parallel diagonal ribbon leg */}
+      <path
+        d="M219.8 67.5 L237.2 98 H253.2 L228 53.8 Z"
+        fill={`url(#${gradMDeep})`}
+      />
+      {/* Subtle top-edge highlight on Piece 2 */}
+      <path
+        d="M219.8 67.5 L228 53.8 L233.5 63.4 L225.3 77.1 Z"
+        fill="#2CD9FF"
+        fillOpacity="0.24"
+      />
+      {/* Piece 3: Bold solid royal-blue nested peak under Peak 2 */}
+      <path
+        d="M269 54 L294.1 98 H262.2 L253 82 Z"
+        fill={`url(#${gradMTri})`}
+      />
+      {/* Inner ridge highlight on nested triangle */}
+      <path
+        d="M269 54 L274.5 63.6 L259.6 89.6 L253 82 Z"
+        fill="#38A8FF"
+        fillOpacity="0.22"
       />
     </svg>
   );
@@ -216,7 +286,7 @@ export const LogoIcon: React.FC<LogoProps> = ({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.88 }}
             transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="flex flex-col items-center justify-center w-full h-full px-[10%]"
+            className="flex flex-col items-center justify-center w-full h-full px-[5%]"
           >
             <SamCorpSvg className="w-full h-auto" />
           </motion.span>
