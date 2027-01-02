@@ -21,6 +21,9 @@ import {
   ShieldCheck,
   Zap,
   Layers,
+  Link2,
+  CheckCircle2,
+  Clock,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import {
@@ -52,6 +55,16 @@ import {
   TableRow,
 } from './ui/table';
 
+interface DomainDnsInstructions {
+  targetHost: string;
+  isApex: boolean;
+  txtName: string;
+  txtHostShort: string;
+  txtValue: string;
+  cnameName: string;
+  cnameValue: string;
+}
+
 interface HostedSite {
   id: string;
   name: string;
@@ -64,6 +77,11 @@ interface HostedSite {
   updated_at?: string;
   url: string;
   liveUrl: string;
+  customDomain?: string | null;
+  domainStatus?: 'none' | 'pending' | 'verified' | string;
+  domainVerifyToken?: string | null;
+  domainVerifiedAt?: string | null;
+  domainDns?: DomainDnsInstructions | null;
 }
 
 interface WebHostingSectionProps {
@@ -270,6 +288,23 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
   // Delete confirmation dialog state
   const [siteToDelete, setSiteToDelete] = useState<HostedSite | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Custom Domain dialog state
+  const [domainSite, setDomainSite] = useState<HostedSite | null>(null);
+  const [domainInput, setDomainInput] = useState('');
+  const [domainSaving, setDomainSaving] = useState(false);
+  const [domainVerifying, setDomainVerifying] = useState(false);
+  const [domainRemoving, setDomainRemoving] = useState(false);
+  const [domainError, setDomainError] = useState<string | null>(null);
+  const [domainVerifyResult, setDomainVerifyResult] = useState<{
+    verified: boolean;
+    txtMatched: boolean;
+    cnameMatched: boolean;
+    foundA?: string[];
+    foundCname?: string[];
+    message: string;
+  } | null>(null);
+  const [copiedDnsKey, setCopiedDnsKey] = useState<string | null>(null);
 
   const hostPreview = useMemo(() => {
     if (typeof window !== 'undefined' && window.location?.host) {
@@ -510,6 +545,132 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
       toast.error(err?.message || "O'chirishda xatolik yuz berdi");
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const openDomainModal = (site: HostedSite) => {
+    setDomainSite(site);
+    setDomainInput(site.customDomain || '');
+    setDomainError(null);
+    setDomainVerifyResult(null);
+    setCopiedDnsKey(null);
+  };
+
+  const copyDnsText = async (value: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedDnsKey(key);
+      window.setTimeout(() => {
+        setCopiedDnsKey((cur) => (cur === key ? null : cur));
+      }, 1800);
+      toast.success("Nusxalandi");
+    } catch {
+      toast.error("Nusxalab bo'lmadi");
+    }
+  };
+
+  const handleSaveDomain = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!domainSite || !user) return;
+    setDomainError(null);
+    setDomainVerifyResult(null);
+    const cleaned = domainInput.trim();
+    if (!cleaned) {
+      setDomainError("Iltimos, domen nomini kiriting");
+      return;
+    }
+
+    setDomainSaving(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/web-hosting/sites/${domainSite.id}/domain`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ domain: cleaned }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Domenni saqlashda xatolik yuz berdi");
+      }
+      if (data.site) {
+        setDomainSite(data.site);
+        setDomainInput(data.site.customDomain || cleaned);
+        setSites((prev) => prev.map((s) => (s.id === data.site.id ? data.site : s)));
+      }
+      toast.success("Domen saqlandi! Endi DNS yozuvlarini qo'shib tasdiqlang.");
+    } catch (err: any) {
+      setDomainError(err?.message || "Domenni saqlashda xatolik yuz berdi");
+    } finally {
+      setDomainSaving(false);
+    }
+  };
+
+  const handleVerifyDomain = async () => {
+    if (!domainSite || !user) return;
+    setDomainError(null);
+    setDomainVerifying(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/web-hosting/sites/${domainSite.id}/domain/verify`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "DNS tekshirishda xatolik yuz berdi");
+      }
+      if (data.site) {
+        setDomainSite(data.site);
+        setSites((prev) => prev.map((s) => (s.id === data.site.id ? data.site : s)));
+      }
+      setDomainVerifyResult({
+        verified: Boolean(data.verified),
+        txtMatched: Boolean(data.txtMatched),
+        cnameMatched: Boolean(data.cnameMatched),
+        foundA: Array.isArray(data.foundA) ? data.foundA : [],
+        foundCname: Array.isArray(data.foundCname) ? data.foundCname : [],
+        message: data.message || '',
+      });
+      if (data.verified) {
+        toast.success("Domen muvaffaqiyatli tasdiqlandi!");
+      } else {
+        toast.info("TXT yozuvi hali DNS da topilmadi. Bir ozdan so'ng qayta tekshiring.");
+      }
+    } catch (err: any) {
+      setDomainError(err?.message || "DNS tekshirishda xatolik yuz berdi");
+    } finally {
+      setDomainVerifying(false);
+    }
+  };
+
+  const handleRemoveDomain = async () => {
+    if (!domainSite || !user) return;
+    setDomainError(null);
+    setDomainRemoving(true);
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/web-hosting/sites/${domainSite.id}/domain`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Domenni uzishda xatolik yuz berdi");
+      }
+      if (data.site) {
+        setDomainSite(data.site);
+        setSites((prev) => prev.map((s) => (s.id === data.site.id ? data.site : s)));
+      }
+      setDomainInput('');
+      setDomainVerifyResult(null);
+      toast.success("Domen saytdan uzildi");
+    } catch (err: any) {
+      setDomainError(err?.message || "Domenni uzishda xatolik yuz berdi");
+    } finally {
+      setDomainRemoving(false);
     }
   };
 
@@ -864,6 +1025,32 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
                                 >
                                   <span className="truncate">/sites/{site.subdomain}/</span>
                                 </a>
+                                {site.customDomain && (
+                                  <div className="mt-1 flex items-center gap-1.5 text-[11px] min-w-0">
+                                    {site.domainStatus === 'verified' ? (
+                                      <a
+                                        href={`https://${site.customDomain}/`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 font-mono text-emerald-600 dark:text-emerald-400 hover:underline truncate max-w-[240px]"
+                                        title="Tasdiqlangan custom domen"
+                                      >
+                                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                                        <span className="truncate">{site.customDomain}</span>
+                                      </a>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => openDomainModal(site)}
+                                        className="inline-flex items-center gap-1 font-mono text-[#536684] dark:text-[#98A9C4] hover:text-foreground transition-colors truncate max-w-[240px] cursor-pointer"
+                                        title="DNS tasdiqlash kutilmoqda"
+                                      >
+                                        <Clock className="w-3 h-3 shrink-0" />
+                                        <span className="truncate">{site.customDomain}</span>
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </TableCell>
@@ -885,6 +1072,24 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
 
                           <TableCell className="text-right">
                             <div className="flex justify-end gap-2">
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="outline"
+                                onClick={() => openDomainModal(site)}
+                                title="Custom domen ulash"
+                                aria-label={`${site.name} custom domenini sozlash`}
+                                className={`border-border ${
+                                  site.domainStatus === 'verified'
+                                    ? 'text-emerald-600 dark:text-emerald-400 border-emerald-500/40'
+                                    : site.customDomain
+                                    ? 'text-[#303D59] dark:text-[#DCE3EF] border-[#536684]/50'
+                                    : 'text-muted-foreground hover:text-foreground'
+                                }`}
+                              >
+                                <Link2 className="w-4 h-4" />
+                              </Button>
+
                               <Button
                                 type="button"
                                 size="icon"
@@ -1205,6 +1410,239 @@ export const WebHostingSection: React.FC<WebHostingSectionProps> = ({
               {isDeleting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{isDeleting ? "O'chirilmoqda..." : "O'chirish"}</span>
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* Custom Domain Dialog */}
+      <Dialog
+        open={Boolean(domainSite)}
+        onOpenChange={(open) => {
+          if (!open && !domainSaving && !domainVerifying && !domainRemoving) {
+            setDomainSite(null);
+            setDomainError(null);
+            setDomainVerifyResult(null);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg bg-card border-border text-card-foreground max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Link2 className="w-4 h-4 text-[#303D59] dark:text-[#DCE3EF] shrink-0" />
+              <span>Custom domen ulash</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs leading-relaxed">
+              <span className="font-medium text-foreground">"{domainSite?.name}"</span> saytini o&apos;zingizning domeningizga (masalan, <span className="font-mono">mysite.uz</span> yoki <span className="font-mono">app.mysite.uz</span>) ulang.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <form onSubmit={handleSaveDomain} className="space-y-2">
+              <label htmlFor="wh-custom-domain" className="text-xs font-medium text-foreground block">
+                Domen nomi
+              </label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="wh-custom-domain"
+                  type="text"
+                  placeholder="mysite.uz yoki app.mysite.uz"
+                  value={domainInput}
+                  onChange={(e) => {
+                    setDomainInput(e.target.value);
+                    setDomainError(null);
+                  }}
+                  className="bg-background border-border font-mono text-xs flex-1"
+                  required
+                />
+                <Button
+                  type="submit"
+                  disabled={domainSaving || !domainInput.trim()}
+                  className="gap-1.5 shrink-0 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold"
+                >
+                  {domainSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{domainSite?.customDomain ? 'Yangilash' : 'Saqlash'}</span>
+                </Button>
+              </div>
+              {domainError && (
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{domainError}</span>
+                </div>
+              )}
+            </form>
+
+            {domainSite?.customDomain && domainSite.domainDns && (
+              <div className="space-y-3 pt-1">
+                {/* Status Bar */}
+                <div
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs ${
+                    domainSite.domainStatus === 'verified'
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                      : 'border-[#536684]/40 bg-[#DCE3EF]/60 dark:bg-[#1E263B] text-foreground'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    {domainSite.domainStatus === 'verified' ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Clock className="w-4 h-4 shrink-0 text-[#536684] dark:text-[#98A9C4]" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">
+                        {domainSite.domainStatus === 'verified'
+                          ? 'Domen tasdiqlangan va faol'
+                          : 'DNS tasdiqlash kutilmoqda'}
+                      </p>
+                      <p className="font-mono text-[11px] opacity-80 truncate">{domainSite.customDomain}</p>
+                    </div>
+                  </div>
+                  {domainSite.domainStatus === 'verified' && (
+                    <a
+                      href={`https://${domainSite.customDomain}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold underline shrink-0"
+                    >
+                      Ochish
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+
+                {/* DNS Records Card */}
+                <div className="rounded-xl border border-border bg-background/60 p-3.5 space-y-3">
+                  <p className="text-xs font-semibold text-foreground">
+                    Domeningiz DNS paneliga quyidagi 2 ta yozuvni qo&apos;shing:
+                  </p>
+
+                  {/* 1. TXT Record */}
+                  <div className="rounded-lg border border-border bg-card p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#303D59] dark:text-[#DCE3EF]">
+                        1. Egalikni tasdiqlash (TXT)
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
+                        TXT
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded bg-muted/60 px-2 py-1 text-[11px] font-mono">
+                      <span className="text-muted-foreground shrink-0">Host:</span>
+                      <span className="truncate flex-1 text-foreground">{domainSite.domainDns.txtHostShort}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyDnsText(domainSite.domainDns!.txtHostShort, 'txt_host')}
+                        className="text-[#303D59] dark:text-[#98A9C4] hover:text-foreground cursor-pointer shrink-0"
+                        title="Nusxalash"
+                      >
+                        {copiedDnsKey === 'txt_host' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded bg-muted/60 px-2 py-1 text-[11px] font-mono">
+                      <span className="text-muted-foreground shrink-0">Qiymat:</span>
+                      <span className="truncate flex-1 text-foreground">{domainSite.domainDns.txtValue}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyDnsText(domainSite.domainDns!.txtValue, 'txt_val')}
+                        className="text-[#303D59] dark:text-[#98A9C4] hover:text-foreground cursor-pointer shrink-0"
+                        title="Nusxalash"
+                      >
+                        {copiedDnsKey === 'txt_val' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 2. CNAME / Routing Record */}
+                  <div className="rounded-lg border border-border bg-card p-2.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-[#303D59] dark:text-[#DCE3EF]">
+                        2. Saytni yo&apos;naltirish ({domainSite.domainDns.isApex ? 'CNAME / A' : 'CNAME'})
+                      </span>
+                      <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
+                        CNAME
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded bg-muted/60 px-2 py-1 text-[11px] font-mono">
+                      <span className="text-muted-foreground shrink-0">Host:</span>
+                      <span className="truncate flex-1 text-foreground">{domainSite.domainDns.cnameName}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyDnsText(domainSite.domainDns!.cnameName, 'cname_host')}
+                        className="text-[#303D59] dark:text-[#98A9C4] hover:text-foreground cursor-pointer shrink-0"
+                        title="Nusxalash"
+                      >
+                        {copiedDnsKey === 'cname_host' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 rounded bg-muted/60 px-2 py-1 text-[11px] font-mono">
+                      <span className="text-muted-foreground shrink-0">Manzil:</span>
+                      <span className="truncate flex-1 text-foreground">{domainSite.domainDns.cnameValue}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyDnsText(domainSite.domainDns!.cnameValue, 'cname_val')}
+                        className="text-[#303D59] dark:text-[#98A9C4] hover:text-foreground cursor-pointer shrink-0"
+                        title="Nusxalash"
+                      >
+                        {copiedDnsKey === 'cname_val' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                      HTTPS (SSL) avtomatik ishlashi uchun domen provayderingizda (masalan, Cloudflare proxy) yoki serveringiz reverse proxy sozlamalarida ushbu domenni <span className="font-mono text-foreground">{domainSite.domainDns.targetHost}</span> ga bog&apos;lang.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Live Verification Feedback */}
+                {domainVerifyResult && (
+                  <div
+                    className={`rounded-lg border px-3 py-2 text-xs space-y-1 ${
+                      domainVerifyResult.verified
+                        ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                        : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    <p className="font-medium leading-snug">{domainVerifyResult.message}</p>
+                    <p className="text-[11px] opacity-85">
+                      TXT: {domainVerifyResult.txtMatched ? 'Topildi ✓' : 'Topilmadi'} · CNAME: {domainVerifyResult.cnameMatched ? 'Mos ✓' : (domainVerifyResult.foundCname?.length ? domainVerifyResult.foundCname.join(', ') : 'Topilmadi')}
+                      {domainVerifyResult.foundA && domainVerifyResult.foundA.length > 0 ? ` · A: ${domainVerifyResult.foundA.join(', ')}` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="-mx-5 -mb-5 mt-2 flex-wrap gap-2">
+            {domainSite?.customDomain && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleRemoveDomain}
+                disabled={domainRemoving || domainVerifying || domainSaving}
+                className="border-destructive/40 text-destructive hover:bg-destructive/10 mr-auto gap-1.5"
+              >
+                {domainRemoving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Domenni uzish</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDomainSite(null)}
+              disabled={domainSaving || domainVerifying || domainRemoving}
+              className="border-border"
+            >
+              Yopish
+            </Button>
+            {domainSite?.customDomain && (
+              <Button
+                type="button"
+                onClick={handleVerifyDomain}
+                disabled={domainVerifying || domainSaving || domainRemoving}
+                className="gap-1.5 bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] font-bold"
+              >
+                {domainVerifying && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{domainVerifying ? 'Tekshirilmoqda...' : 'DNS ni tekshirish'}</span>
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -10,6 +10,7 @@ import { spawn, execSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import crypto from 'crypto';
+import dns from 'dns/promises';
 import { requireAuth, AuthRequest } from "./src/middleware/auth.ts";
 import { adminDb, adminAuth } from "./src/lib/firebase-admin.ts";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -307,6 +308,12 @@ function createOrRepairDatabase(dbPath: string) {
       )`);
       try { database.exec(`ALTER TABLE websites ADD COLUMN web_root TEXT DEFAULT '.'`); } catch (_) {}
       try { database.exec(`ALTER TABLE websites ADD COLUMN project_id TEXT`); } catch (_) {}
+      try { database.exec(`ALTER TABLE websites ADD COLUMN domain_status TEXT DEFAULT 'none'`); } catch (_) {}
+      try { database.exec(`ALTER TABLE websites ADD COLUMN domain_verify_token TEXT`); } catch (_) {}
+      try { database.exec(`ALTER TABLE websites ADD COLUMN domain_verified_at TEXT`); } catch (_) {}
+      try {
+        database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_websites_custom_domain ON websites(LOWER(custom_domain)) WHERE custom_domain IS NOT NULL AND custom_domain != ''`);
+      } catch (_) {}
 
       database.exec(`
         CREATE TABLE IF NOT EXISTS load_balancer_config (
@@ -2953,9 +2960,18 @@ async function sendTelegramMessage(
         body: JSON.stringify(payload)
       });
       if (!resp.ok && parseMode === 'HTML') {
+        const errBody = await resp.text().catch(() => '');
+        console.warn(`[Telegram HTML parse fallback]:`, errBody.slice(0, 300));
+        const plainFallback = chunk
+          .replace(/<br\s*\/?>/gi, '\n')
+          .replace(/<\/?(?:b|strong|i|em|u|ins|s|strike|del|span|tg-spoiler|a|code|pre|blockquote)\b[^>]*>/gi, '')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&amp;/g, '&');
         const fallbackPayload: any = {
           chat_id: chatId,
-          text: chunk
+          text: plainFallback
         };
         if (businessConnectionId) {
           fallbackPayload.business_connection_id = businessConnectionId;
@@ -3759,15 +3775,15 @@ async function sendTelegramVoice(botToken: string, chatId: number | string, text
 function formatTelegramTextToHtml(text: string): string {
   if (!text) return '';
 
-  // 1. Vaqtinchalik kod bloklarini saqlash
+  // 1. Vaqtinchalik kod bloklarini saqlash (underscore/asterisk bo'lmagan maxsus sentinel)
   const codeBlocks: string[] = [];
-  let processed = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-    const escapedCode = code
+  let processed = text.replace(/```([a-zA-Z0-9_-]*)\r?\n?([\s\S]*?)```/g, (_, lang, code) => {
+    const escapedCode = String(code)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-    const placeholder = `___CODEBLOCK_${codeBlocks.length}___`;
-    if (lang) {
+    const placeholder = `\uE000CB${codeBlocks.length}\uE001`;
+    if (lang && lang.trim()) {
       codeBlocks.push(`<pre><code class="language-${lang.trim()}">${escapedCode}</code></pre>`);
     } else {
       codeBlocks.push(`<pre>${escapedCode}</pre>`);
@@ -3775,39 +3791,38 @@ function formatTelegramTextToHtml(text: string): string {
     return placeholder;
   });
 
-  // 2. Inline kodlarni saqlash
+  // 2. Inline kodlarni saqlash (underscore/asterisk bo'lmagan maxsus sentinel)
   const inlineCodes: string[] = [];
   processed = processed.replace(/`([^`\n]+)`/g, (_, code) => {
-    const escapedCode = code
+    const escapedCode = String(code)
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-    const placeholder = `___INLINECODE_${inlineCodes.length}___`;
+    const placeholder = `\uE000IC${inlineCodes.length}\uE001`;
     inlineCodes.push(`<code>${escapedCode}</code>`);
     return placeholder;
   });
 
-  // 3. Matndagi HTML maxsus belgilarini xavfsiz qilish (agar allaqachon teg bo'lmasa)
-  // Telegram ruxsat bergan teglardan tashqari barcha < va > larni almashtirish
+  // 3. Matndagi HTML maxsus belgilarini xavfsiz qilish (Telegram ruxsat bergan teglardan tashqari)
   processed = processed
     .replace(/&(?!amp;|lt;|gt;|quot;|#\d+;)/g, '&amp;')
     .replace(/<(?!\/?(b|strong|i|em|u|ins|s|strike|del|span|tg-spoiler|a|code|pre|blockquote)\b[^>]*>)/gi, '&lt;');
 
   // 4. Markdown formatlashni HTML ga o'tkazish
   // **bold** yoki __bold__
-  processed = processed.replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-  processed = processed.replace(/__(.*?)__/g, '<b>$1</b>');
+  processed = processed.replace(/\*\*([^\n*]+?)\*\*/g, '<b>$1</b>');
+  processed = processed.replace(/(?<![\w\uE000\uE001])__([^\n_]+?)__(?![\w\uE000\uE001])/g, '<b>$1</b>');
 
-  // *italic* (agar so'z ichida bo'lmasa)
-  processed = processed.replace(/(?<!\w)\*(?!\s)(.*?)(?<!\s)\*(?!\w)/g, '<i>$1</i>');
-  processed = processed.replace(/(?<!\w)_(?!\s)(.*?)(?<!\s)_(?!\w)/g, '<i>$1</i>');
+  // *italic* yoki _italic_ (faqat alohida so'z/iboralarda)
+  processed = processed.replace(/(?<![\w*])\*(?!\s)([^\n*]+?)(?<!\s)\*(?![\w*])/g, '<i>$1</i>');
+  processed = processed.replace(/(?<![\w_\uE000\uE001])_(?!\s)([^\n_]+?)(?<!\s)_(?![\w_\uE000\uE001])/g, '<i>$1</i>');
 
-  // 5. Saqlangan kod bloklarini qaytarish
+  // 5. Saqlangan kod bloklarini xavfsiz qaytarish (callback bilan — $ belgilari buzilmasligi uchun)
   codeBlocks.forEach((block, idx) => {
-    processed = processed.replace(`___CODEBLOCK_${idx}___`, block);
+    processed = processed.replace(`\uE000CB${idx}\uE001`, () => block);
   });
   inlineCodes.forEach((code, idx) => {
-    processed = processed.replace(`___INLINECODE_${idx}___`, code);
+    processed = processed.replace(`\uE000IC${idx}\uE001`, () => code);
   });
 
   return processed.trim();
@@ -3975,6 +3990,7 @@ ${interlocutorSection}
 - Platforma: CloudBot.uz — Telegram va Discord botlari, statik web saytlar va full-stack backend xizmatlari uchun Cloud Hosting
 - Yaratuvchi kompaniya / Tashkilot: **SAM Corp** (CloudBot.uz va Botly AI aynan SAM Corp tomonidan yaratilgan! Agar kim yaratgan yoki qaysi kompaniya deb so'ralsa, "SAM Corp" deb faxr bilan aniq javob bering)
 - Asoschisi va dasturchi: Ismoilov Şohjahon (@I_Shohjahon, ismoilovshohjahon750@gmail.com)
+- Rasmiy to'lov (Payments / Telegram Stars) boti: @SamCorp_Payment_v4_bot
 - Ro'yxatdan o'tgan foydalanuvchilar: ${totalUsers} ta
 - Joylashtirilgan jami botlar: ${totalBots} ta (Ayni paytda faol ishlayotgani: ${runningBots} ta)
 - O'zbekiston joriy vaqti: ${uzbTime.timeStr} (Asia/Tashkent)
@@ -4003,7 +4019,7 @@ ${interlocutorSection}
    • Shaxsiy yordamchi va eng yuqori server resurslari
 
 ⭐️ TELEGRAM STARS (XTR) TO'LOVLARI:
-- Foydalanuvchilar botda to'g'ridan-to'g'ri /stars buyrug'i orqali PRO va VIP obunani 1 soniyada xarid qilishlari mumkin.
+- Rasmiy to'lov (Payments) boti: @SamCorp_Payment_v4_bot — foydalanuvchilar ushbu botda /stars buyrug'i orqali PRO va VIP obunani 1 soniyada xarid qilishlari mumkin.
 - Pro (31 kun): 1 550 ⭐️ Stars, Pro (3 oy): 4 200 ⭐️ Stars, Pro Sinov (7 kun): 350 ⭐️ Stars.
 - VIP (31 kun): 2 700 ⭐️ Stars, VIP (3 oy): 7 300 ⭐️ Stars.
 - Barcha to'lovlar qat'iy va qaytarilmaydi (No Refund Policy).
@@ -10001,6 +10017,116 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
   // WEB HOSTING API (ALL PLANS: COUNTS TOWARD SERVICE LIMIT)
   // ==========================================
 
+  // Custom Domain helpers & in-memory lookup cache (only verified domains are routed!)
+  const customDomainCache = new Map<string, { id: string; subdomain: string; name: string }>();
+
+  const rebuildCustomDomainCache = () => {
+    customDomainCache.clear();
+    try {
+      const rows = db.prepare(`
+        SELECT id, subdomain, name, custom_domain
+        FROM websites
+        WHERE custom_domain IS NOT NULL AND custom_domain != '' AND domain_status = 'verified'
+      `).all() as any[];
+      for (const r of rows) {
+        const d = String(r.custom_domain || '').toLowerCase().trim();
+        if (d) {
+          customDomainCache.set(d, { id: String(r.id), subdomain: String(r.subdomain), name: String(r.name) });
+        }
+      }
+    } catch (e) {
+      console.warn("[customDomainCache rebuild warning]:", e);
+    }
+  };
+  rebuildCustomDomainCache();
+
+  const RESERVED_PLATFORM_SUFFIXES = [
+    'cloudbot.uz',
+    'run.app',
+    'googleapis.com',
+    'firebaseapp.com',
+    'web.app',
+    'aistudio.google.com',
+    'localhost',
+    'local',
+  ];
+
+  const isReservedPlatformHost = (host: string): boolean => {
+    const clean = String(host || '').toLowerCase().replace(/:\d+$/, '').replace(/\.+$/, '').trim();
+    if (!clean) return true;
+    if (clean === 'localhost' || clean === '127.0.0.1' || clean === '::1') return true;
+    return RESERVED_PLATFORM_SUFFIXES.some((sfx) => clean === sfx || clean.endsWith(`.${sfx}`));
+  };
+
+  const normalizeAndValidateCustomDomain = (rawInput: unknown): { ok: true; domain: string } | { ok: false; error: string } => {
+    let val = String(rawInput ?? '').trim().toLowerCase();
+    if (!val) return { ok: false, error: "Iltimos, domen nomini kiriting (masalan: mysite.uz)" };
+
+    // Strip protocol, path, query, fragment, port, trailing dot
+    val = val.replace(/^https?:\/\//, '');
+    val = val.split(/[/?#]/)[0];
+    val = val.replace(/:\d+$/, '');
+    val = val.replace(/\.+$/, '');
+
+    // Reject IPv4/IPv6 literals
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(val) || val.includes(':')) {
+      return { ok: false, error: "IP manzil emas, haqiqiy domen nomini kiriting (masalan: mysite.uz)" };
+    }
+
+    // Strict RFC-style hostname check
+    const hostRegex = /^(?=.{4,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
+    if (!hostRegex.test(val)) {
+      return { ok: false, error: "Domen formati noto'g'ri. Misol: mysite.uz yoki app.mysite.uz" };
+    }
+
+    // Reject reserved platform domains
+    if (isReservedPlatformHost(val)) {
+      return { ok: false, error: "Bu domen tizim tomonidan band qilingan. O'zingizga tegishli domenni kiriting." };
+    }
+
+    return { ok: true, domain: val };
+  };
+
+  const getCustomDomainTargetHost = (req: express.Request): string => {
+    const envTarget = String(process.env.CUSTOM_DOMAIN_TARGET_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (envTarget) return envTarget;
+    const reqHost = String(req.get('host') || '').trim().toLowerCase().replace(/:\d+$/, '');
+    return reqHost || 'cloudbot.uz';
+  };
+
+  const buildDnsInstructions = (domain: string, token: string, req: express.Request) => {
+    const targetHost = getCustomDomainTargetHost(req);
+    const isApex = domain.split('.').length === 2;
+    return {
+      targetHost,
+      isApex,
+      txtName: `_cloudbot.${domain}`,
+      txtHostShort: '_cloudbot',
+      txtValue: `cloudbot-verify=${token}`,
+      cnameName: isApex ? '@' : domain.split('.')[0],
+      cnameValue: targetHost,
+    };
+  };
+
+  const serializeHostedSite = (s: any, req: express.Request) => {
+    const customDomain = s.custom_domain ? String(s.custom_domain).toLowerCase() : null;
+    const domainStatus = customDomain ? (String(s.domain_status || 'pending')) : 'none';
+    const verifyToken = s.domain_verify_token ? String(s.domain_verify_token) : null;
+    return {
+      ...s,
+      projectId: s.project_id || null,
+      customDomain,
+      domainStatus,
+      domainVerifyToken: verifyToken,
+      domainVerifiedAt: s.domain_verified_at || null,
+      domainDns: customDomain && verifyToken ? buildDnsInstructions(customDomain, verifyToken, req) : null,
+      url: `/sites/${s.subdomain}/`,
+      liveUrl: domainStatus === 'verified' && customDomain
+        ? `https://${customDomain}/`
+        : `https://${req.get('host')}/sites/${s.subdomain}/`
+    };
+  };
+
   // 1. Get user websites list
   app.get("/api/web-hosting/sites", requireAuth, async (req: AuthRequest, res) => {
     const userId = req.user?.uid;
@@ -10021,12 +10147,8 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
         success: true,
         userPlan: plan,
         isEligible,
-        sites: sites.map(s => ({
-          ...s,
-          projectId: s.project_id || null,
-          url: `/sites/${s.subdomain}/`,
-          liveUrl: `https://${req.get('host')}/sites/${s.subdomain}/`
-        }))
+        targetHost: getCustomDomainTargetHost(req),
+        sites: sites.map(s => serializeHostedSite(s, req))
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -10222,10 +10344,207 @@ Javobni FAQAT ushbu formatdagi JSON ko'rinishida bering:
       }
 
       db.prepare(`DELETE FROM websites WHERE id = ?`).run(siteId);
+      rebuildCustomDomainCache();
 
       res.json({ success: true, message: "Sayt muvaffaqiyatli o'chirildi" });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
+    }
+  });
+
+  // 4. Custom Domain: Attach / Update domain (starts in pending status until DNS TXT verified)
+  app.post("/api/web-hosting/sites/:id/domain", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    const siteId = String(req.params.id || '').trim();
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const site = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+      if (!site) return res.status(404).json({ error: "Sayt topilmadi" });
+
+      if (site.user_id !== userId && userEmail !== 'ismoilovshohjahon750@gmail.com') {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      const validation = normalizeAndValidateCustomDomain(req.body?.domain);
+      if (validation.ok === false) {
+        return res.status(400).json({ error: validation.error });
+      }
+      const domain = validation.domain;
+
+      const conflict = db.prepare(`SELECT id FROM websites WHERE LOWER(custom_domain) = ? AND id != ? LIMIT 1`).get(domain, siteId) as any;
+      if (conflict) {
+        return res.status(409).json({ error: "Ushbu domen boshqa saytga allaqachon ulangan." });
+      }
+
+      const sameDomain = String(site.custom_domain || '').toLowerCase() === domain;
+      const verifyToken = sameDomain && site.domain_verify_token
+        ? String(site.domain_verify_token)
+        : crypto.randomBytes(16).toString('hex');
+      const nextStatus = sameDomain && site.domain_status === 'verified' ? 'verified' : 'pending';
+      const nextVerifiedAt = nextStatus === 'verified' ? (site.domain_verified_at || null) : null;
+      const now = new Date().toISOString();
+
+      db.prepare(`
+        UPDATE websites
+        SET custom_domain = ?,
+            domain_status = ?,
+            domain_verify_token = ?,
+            domain_verified_at = ?,
+            updated_at = ?
+        WHERE id = ?
+      `).run(domain, nextStatus, verifyToken, nextVerifiedAt, now, siteId);
+
+      rebuildCustomDomainCache();
+      const updated = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+
+      res.json({
+        success: true,
+        site: serializeHostedSite(updated, req),
+        dns: buildDnsInstructions(domain, verifyToken, req)
+      });
+    } catch (e: any) {
+      if (String(e?.message || '').includes('UNIQUE')) {
+        return res.status(409).json({ error: "Ushbu domen boshqa saytga allaqachon ulangan." });
+      }
+      console.error("POST /api/web-hosting/sites/:id/domain error:", e);
+      res.status(500).json({ error: "Domenni saqlashda xatolik yuz berdi" });
+    }
+  });
+
+  // 4b. Custom Domain: Real DNS verification (TXT ownership + CNAME/A diagnostics)
+  app.post("/api/web-hosting/sites/:id/domain/verify", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    const siteId = String(req.params.id || '').trim();
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const site = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+      if (!site) return res.status(404).json({ error: "Sayt topilmadi" });
+
+      if (site.user_id !== userId && userEmail !== 'ismoilovshohjahon750@gmail.com') {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      const domain = String(site.custom_domain || '').toLowerCase().trim();
+      const token = String(site.domain_verify_token || '').trim();
+      if (!domain || !token) {
+        return res.status(400).json({ error: "Avval domenni ulang" });
+      }
+
+      const expectedTxt = `cloudbot-verify=${token}`;
+      const targetHost = getCustomDomainTargetHost(req);
+      const foundTxt: string[] = [];
+      let foundCname: string[] = [];
+      let foundA: string[] = [];
+
+      // Check TXT on _cloudbot.<domain> and fallback to root <domain>
+      try {
+        const subTxt = await dns.resolveTxt(`_cloudbot.${domain}`);
+        for (const chunks of subTxt) foundTxt.push(chunks.join('').trim());
+      } catch (_) {}
+      try {
+        const rootTxt = await dns.resolveTxt(domain);
+        for (const chunks of rootTxt) foundTxt.push(chunks.join('').trim());
+      } catch (_) {}
+
+      try {
+        foundCname = (await dns.resolveCname(domain)).map(c => c.toLowerCase().replace(/\.+$/, ''));
+      } catch (_) {}
+
+      try {
+        foundA = await dns.resolve4(domain);
+      } catch (_) {}
+
+      const txtMatched = foundTxt.some((entry) => entry === expectedTxt);
+      const cnameMatched = foundCname.some((entry) => entry === targetHost);
+
+      if (!txtMatched) {
+        return res.json({
+          success: true,
+          verified: false,
+          txtMatched: false,
+          cnameMatched,
+          foundTxt: foundTxt.slice(0, 5),
+          foundCname: foundCname.slice(0, 5),
+          foundA: foundA.slice(0, 5),
+          message: `TXT tasdiqlash yozuvi (_cloudbot.${domain}) hali DNS da topilmadi. DNS yangilanishi odatda 1–15 daqiqa (ba'zan 24 soat) oladi.`,
+          site: serializeHostedSite(site, req),
+          dns: buildDnsInstructions(domain, token, req)
+        });
+      }
+
+      const now = new Date().toISOString();
+      db.prepare(`
+        UPDATE websites
+        SET domain_status = 'verified',
+            domain_verified_at = ?,
+            updated_at = ?
+        WHERE id = ?
+      `).run(now, now, siteId);
+
+      rebuildCustomDomainCache();
+      const updated = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+
+      res.json({
+        success: true,
+        verified: true,
+        txtMatched: true,
+        cnameMatched,
+        foundTxt: foundTxt.slice(0, 5),
+        foundCname: foundCname.slice(0, 5),
+        foundA: foundA.slice(0, 5),
+        message: cnameMatched || foundA.length > 0
+          ? `Domen tasdiqlandi! ${domain} saytingizga muvaffaqiyatli ulandi.`
+          : `Egalik tasdiqlandi! Endi domen ishlashi uchun CNAME/A yozuvini ${targetHost} ga yo'naltiring.`,
+        site: serializeHostedSite(updated, req),
+        dns: buildDnsInstructions(domain, token, req)
+      });
+    } catch (e: any) {
+      console.error("POST /api/web-hosting/sites/:id/domain/verify error:", e);
+      res.status(500).json({ error: "DNS tekshirishda xatolik yuz berdi" });
+    }
+  });
+
+  // 4c. Custom Domain: Remove attached domain
+  app.delete("/api/web-hosting/sites/:id/domain", requireAuth, async (req: AuthRequest, res) => {
+    const userId = req.user?.uid;
+    const userEmail = req.user?.email || '';
+    const siteId = String(req.params.id || '').trim();
+    if (!userId) return res.status(401).json({ error: "Avtorizatsiyadan o'tilmagan" });
+
+    try {
+      const site = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+      if (!site) return res.status(404).json({ error: "Sayt topilmadi" });
+
+      if (site.user_id !== userId && userEmail !== 'ismoilovshohjahon750@gmail.com') {
+        return res.status(403).json({ error: "Ruxsat etilmagan" });
+      }
+
+      const now = new Date().toISOString();
+      db.prepare(`
+        UPDATE websites
+        SET custom_domain = NULL,
+            domain_status = 'none',
+            domain_verify_token = NULL,
+            domain_verified_at = NULL,
+            updated_at = ?
+        WHERE id = ?
+      `).run(now, siteId);
+
+      rebuildCustomDomainCache();
+      const updated = db.prepare(`SELECT * FROM websites WHERE id = ?`).get(siteId) as any;
+
+      res.json({
+        success: true,
+        message: "Domen saytdan uzildi",
+        site: serializeHostedSite(updated, req)
+      });
+    } catch (e: any) {
+      console.error("DELETE /api/web-hosting/sites/:id/domain error:", e);
+      res.status(500).json({ error: "Domenni uzishda xatolik yuz berdi" });
     }
   });
 
@@ -11548,6 +11867,120 @@ AGENT REJIMIDA QANDAY İŞLAYSAN:
       console.error("ZIP yaratishda xato:", err);
       res.status(500).json({ error: "ZIP fayl yaratib bo'lmadi" });
     }
+  });
+
+  // Host-based Custom Domain routing (ONLY verified domains!)
+  app.use((req, res, next) => {
+    const reqHost = String(req.hostname || req.get('host') || '').toLowerCase().replace(/:\d+$/, '').replace(/\.+$/, '');
+    if (!reqHost || isReservedPlatformHost(reqHost)) return next();
+
+    // Never shadow platform API endpoints or explicit /sites/:subdomain previews
+    if (req.path.startsWith('/api/') || req.path.startsWith('/sites/')) return next();
+
+    let match = customDomainCache.get(reqHost);
+    if (!match && reqHost.startsWith('www.')) {
+      match = customDomainCache.get(reqHost.slice(4));
+    }
+    if (!match) return next();
+
+    const sub = match.subdomain;
+    const siteDir = path.join(websitesBaseDir, sub);
+    if (!fs.existsSync(siteDir)) return next();
+
+    const { webRoot } = getSiteWebRoot(siteDir);
+    const cleanPath = (req.path || '').toLowerCase();
+
+    if (
+      cleanPath === '/__site_favicon__' ||
+      cleanPath === '/favicon.ico' ||
+      cleanPath === '/favicon.png' ||
+      cleanPath === '/favicon.svg' ||
+      cleanPath === '/favicon.webp' ||
+      cleanPath === '/icon.png' ||
+      cleanPath === '/icon.svg' ||
+      cleanPath === '/logo.png' ||
+      cleanPath === '/apple-touch-icon.png' ||
+      cleanPath === '/apple-touch-icon-precomposed.png'
+    ) {
+      return serveSiteFavicon(siteDir, sub, res);
+    }
+
+    const sendCustomDomainHtml = (filePath: string) => {
+      try {
+        let html = fs.readFileSync(filePath, 'utf8');
+        const siteMtime = fs.existsSync(siteDir) ? Math.floor(fs.statSync(siteDir).mtimeMs) : Date.now();
+        const baseTag = `<base href="/" />`;
+        const faviconTag = `
+    ${baseTag}
+    <link rel="icon" type="image/x-icon" href="/__site_favicon__?v=${siteMtime}" />
+    <link rel="icon" type="image/png" href="/__site_favicon__?v=${siteMtime}" />
+    <link rel="shortcut icon" href="/__site_favicon__?v=${siteMtime}" />
+    <link rel="apple-touch-icon" href="/__site_favicon__?v=${siteMtime}" />`;
+
+        if (/<base[^>]*>/i.test(html)) {
+          html = html.replace(/<base[^>]*>/i, baseTag);
+        }
+        if (/<link[^>]+(?:icon|apple-touch)[^>]*>/i.test(html)) {
+          html = html.replace(/<link[^>]+(?:icon|apple-touch)[^>]*>/gi, '');
+        }
+        if (html.includes('</head>')) {
+          html = html.replace('</head>', `${faviconTag}\n</head>`);
+        } else if (html.includes('<head>')) {
+          html = html.replace('<head>', `<head>\n${faviconTag}`);
+        } else {
+          html = `${faviconTag}\n${html}`;
+        }
+
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        return res.send(html);
+      } catch (err: any) {
+        return res.status(500).send("HTML faylini o'qishda xatolik");
+      }
+    };
+
+    const isSafeInside = (baseDir: string, targetPath: string) => {
+      const resolvedBase = path.resolve(baseDir);
+      const resolvedTarget = path.resolve(targetPath);
+      return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path.sep);
+    };
+
+    if (
+      cleanPath === '/' ||
+      cleanPath === '' ||
+      cleanPath === '/index.html' ||
+      cleanPath === '/index.htm' ||
+      cleanPath.endsWith('.html') ||
+      cleanPath.endsWith('.htm')
+    ) {
+      const relPath = (cleanPath === '/' || cleanPath === '') ? 'index.html' : req.path.replace(/^\/+/, '');
+      const candidate = path.join(webRoot, relPath);
+      if (isSafeInside(webRoot, candidate) && fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+        return sendCustomDomainHtml(candidate);
+      }
+      const rootCandidate = path.join(siteDir, relPath);
+      if (isSafeInside(siteDir, rootCandidate) && fs.existsSync(rootCandidate) && fs.statSync(rootCandidate).isFile()) {
+        return sendCustomDomainHtml(rootCandidate);
+      }
+    }
+
+    express.static(webRoot, { index: ['index.html', 'index.htm'] })(req, res, () => {
+      express.static(siteDir, { index: ['index.html', 'index.htm'] })(req, res, () => {
+        const hasExt = path.extname(req.path);
+        if (!hasExt || req.accepts('html')) {
+          for (const idx of [path.join(webRoot, 'index.html'), path.join(siteDir, 'index.html')]) {
+            if (fs.existsSync(idx)) return sendCustomDomainHtml(idx);
+          }
+        }
+        const safePath = escapeTelegramHtml(req.path);
+        return res.status(404).send(`
+          <!DOCTYPE html>
+          <html><head><title>404 — Sahifa topilmadi</title><meta charset="utf-8">
+          <style>body{background:#111522;color:#DCE3EF;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center;}h1{color:#98A9C4;}a{color:#DCE3EF;}</style>
+          </head><body><div><h1>404 — Sahifa topilmadi</h1><p>${safePath}</p><a href="/">Bosh sahifaga qaytish</a></div></body></html>
+        `);
+      });
+    });
   });
 
   // Serve hosted user websites at /sites/:subdomain/
