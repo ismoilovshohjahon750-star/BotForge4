@@ -22,6 +22,15 @@ export const Navbar: React.FC = () => {
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
   const closeMenu = () => setIsOpen(false);
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  };
+  const handleNavClick = () => {
+    closeMenu();
+    scrollToTop();
+  };
 
   const handleLogout = async () => {
     closeMenu();
@@ -46,7 +55,7 @@ export const Navbar: React.FC = () => {
         {/* Zone 1: Single-line Brand Wordmark */}
         <Link
           to="/"
-          onClick={closeMenu}
+          onClick={handleNavClick}
           className="flex items-center shrink-0 whitespace-nowrap hover:opacity-90 transition-opacity"
         >
           <LogoFull size={28} showSub={false} />
@@ -60,7 +69,7 @@ export const Navbar: React.FC = () => {
               <Link
                 key={item.to}
                 to={item.to}
-                onClick={closeMenu}
+                onClick={handleNavClick}
                 className={`relative py-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
                   active
                     ? 'text-foreground font-semibold'
@@ -77,7 +86,7 @@ export const Navbar: React.FC = () => {
           {user && isAdmin && (
             <Link
               to="/admin"
-              onClick={closeMenu}
+              onClick={handleNavClick}
               className={`relative py-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
                 isActive('/admin')
                   ? 'text-[#1E263B] dark:text-[#DCE3EF] font-semibold'
@@ -114,7 +123,7 @@ export const Navbar: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                closeMenu();
+                handleNavClick();
                 navigate('/auth');
               }}
               className="hidden sm:inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] text-sm font-bold shadow-sm transition-all cursor-pointer whitespace-nowrap shrink-0"
@@ -229,7 +238,7 @@ export const Navbar: React.FC = () => {
                           <Link
                             key={item.to}
                             to={item.to}
-                            onClick={closeMenu}
+                            onClick={handleNavClick}
                             className={`flex items-center gap-3 py-2.5 px-3.5 rounded-xl text-sm font-medium transition-colors ${
                               active
                                 ? 'bg-[#DCE3EF] dark:bg-[#303D59] text-[#111522] dark:text-[#DCE3EF] font-semibold'
@@ -245,7 +254,7 @@ export const Navbar: React.FC = () => {
                       {user && isAdmin && (
                         <Link
                           to="/admin"
-                          onClick={closeMenu}
+                          onClick={handleNavClick}
                           className="flex items-center gap-3 py-2.5 px-3.5 rounded-xl hover:bg-[#DCE3EF]/70 dark:hover:bg-[#303D59]/60 text-[#1E263B] dark:text-[#DCE3EF] transition-colors text-sm font-semibold"
                         >
                           <ShieldCheck className="w-4 h-4" />
@@ -257,7 +266,7 @@ export const Navbar: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => {
-                            closeMenu();
+                            handleNavClick();
                             navigate('/auth');
                           }}
                           className="flex items-center gap-2 py-3 px-4 rounded-xl bg-[#1E263B] hover:bg-[#303D59] text-[#DCE3EF] dark:bg-[#DCE3EF] dark:hover:bg-[#98A9C4] dark:text-[#111522] transition-all text-sm font-bold w-full justify-center cursor-pointer mt-2 shadow-sm"
