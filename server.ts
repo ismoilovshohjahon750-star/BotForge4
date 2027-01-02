@@ -9,6 +9,7 @@ import Database from 'better-sqlite3';
 import { spawn, execSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
+import crypto from 'crypto';
 import { requireAuth, AuthRequest } from "./src/middleware/auth.ts";
 import { adminDb, adminAuth } from "./src/lib/firebase-admin.ts";
 import { GoogleGenAI, Type } from "@google/genai";
@@ -243,6 +244,32 @@ function createOrRepairDatabase(dbPath: string) {
           user_id TEXT,
           created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )`);
+
+      database.exec(`CREATE TABLE IF NOT EXISTS telegram_link_verifications (
+          chat_id INTEGER PRIMARY KEY,
+          email TEXT NOT NULL,
+          user_id TEXT,
+          code_hash TEXT NOT NULL,
+          attempts INTEGER DEFAULT 0,
+          expires_at INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+      )`);
+
+      database.exec(`CREATE TABLE IF NOT EXISTS telegram_business_connections (
+          connection_id TEXT PRIMARY KEY,
+          user_id INTEGER,
+          can_reply INTEGER DEFAULT 0,
+          is_enabled INTEGER DEFAULT 1,
+          updated_at INTEGER NOT NULL
+      )`);
+
+      try {
+        database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_stars_charge_id ON telegram_stars_payments(charge_id) WHERE charge_id IS NOT NULL AND charge_id != ''`);
+      } catch (_) {}
+
+      try {
+        database.exec(`ALTER TABLE notifications ADD COLUMN meta TEXT`);
+      } catch (_) {}
 
       database.exec(`CREATE TABLE IF NOT EXISTS external_runners (
           id TEXT PRIMARY KEY,
@@ -2948,6 +2975,111 @@ async function sendTelegramMessage(
   }
 }
 
+function buildStarsInvoicePayload(planKey: string, chatId: number | string): string {
+  // Keep strictly under Telegram's 128-byte payload limit
+  return JSON.stringify({
+    key: String(planKey),
+    chatId: String(chatId),
+    ts: Date.now()
+  });
+}
+
+function getBusinessConnectionOwnerId(connectionId?: string): string | null {
+  if (!connectionId) return null;
+  try {
+    const row = db.prepare("SELECT user_id FROM telegram_business_connections WHERE connection_id = ? LIMIT 1").get(connectionId) as any;
+    if (row && row.user_id !== null && row.user_id !== undefined) {
+      return String(row.user_id);
+    }
+  } catch (_) {}
+  return null;
+}
+
+function upsertBusinessConnection(conn: { id?: string; user_id?: number; can_reply?: boolean; is_enabled?: boolean }) {
+  if (!conn?.id) return;
+  try {
+    db.prepare(`
+      INSERT INTO telegram_business_connections (connection_id, user_id, can_reply, is_enabled, updated_at)
+      VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(connection_id) DO UPDATE SET
+        user_id = COALESCE(excluded.user_id, telegram_business_connections.user_id),
+        can_reply = excluded.can_reply,
+        is_enabled = excluded.is_enabled,
+        updated_at = excluded.updated_at
+    `).run(
+      String(conn.id),
+      conn.user_id !== undefined ? Number(conn.user_id) : null,
+      conn.can_reply ? 1 : 0,
+      conn.is_enabled === false ? 0 : 1,
+      Date.now()
+    );
+  } catch (e) {
+    console.warn("[upsertBusinessConnection error]:", e);
+  }
+}
+
+async function createTelegramInvoiceLink(botToken: string, options: {
+  title: string;
+  description: string;
+  payload: string;
+  stars: number;
+  businessConnectionId?: string;
+}): Promise<{ ok: boolean; link?: string; usedBusinessConnection?: boolean; error?: string }> {
+  if (!botToken) return { ok: false, error: "Bot token mavjud emas" };
+  const url = `https://api.telegram.org/bot${botToken}/createInvoiceLink`;
+
+  const callCreate = async (withBiz: boolean) => {
+    const body: any = {
+      title: options.title,
+      description: options.description,
+      payload: options.payload,
+      currency: "XTR",
+      prices: [{ label: options.title, amount: options.stars }]
+    };
+    if (withBiz && options.businessConnectionId) {
+      body.business_connection_id = options.businessConnectionId;
+    }
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000)
+    });
+    return res.json();
+  };
+
+  try {
+    if (options.businessConnectionId) {
+      const bizData = await callCreate(true);
+      if (bizData?.ok && typeof bizData.result === 'string' && bizData.result.startsWith('https://')) {
+        return { ok: true, link: bizData.result, usedBusinessConnection: true };
+      }
+      console.warn("[createInvoiceLink business mode warning]:", bizData?.description || bizData);
+
+      // Fallback without business_connection_id so the payment button still works immediately
+      const fallbackData = await callCreate(false);
+      if (fallbackData?.ok && typeof fallbackData.result === 'string' && fallbackData.result.startsWith('https://')) {
+        return {
+          ok: true,
+          link: fallbackData.result,
+          usedBusinessConnection: false,
+          error: bizData?.description
+        };
+      }
+      return { ok: false, error: bizData?.description || fallbackData?.description || "Invoys havolasi yaratilmadi" };
+    }
+
+    const data = await callCreate(false);
+    if (data?.ok && typeof data.result === 'string' && data.result.startsWith('https://')) {
+      return { ok: true, link: data.result, usedBusinessConnection: false };
+    }
+    return { ok: false, error: data?.description || "Invoys havolasi yaratilmadi" };
+  } catch (e: any) {
+    console.error("[createTelegramInvoiceLink error]:", e);
+    return { ok: false, error: e?.message || "Tarmoq xatoligi" };
+  }
+}
+
 async function sendTelegramInvoice(botToken: string, chatId: number | string, options: {
   title: string;
   description: string;
@@ -2973,7 +3105,8 @@ async function sendTelegramInvoice(botToken: string, chatId: number | string, op
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000)
     });
     const data = await res.json();
     return data;
@@ -2984,7 +3117,7 @@ async function sendTelegramInvoice(botToken: string, chatId: number | string, op
 }
 
 async function answerPreCheckoutQuery(botToken: string, preCheckoutQueryId: string, ok: boolean = true, errorMessage?: string) {
-  if (!botToken || !preCheckoutQueryId) return;
+  if (!botToken || !preCheckoutQueryId) return null;
   try {
     const url = `https://api.telegram.org/bot${botToken}/answerPreCheckoutQuery`;
     const payload: any = {
@@ -2994,13 +3127,20 @@ async function answerPreCheckoutQuery(botToken: string, preCheckoutQueryId: stri
     if (!ok && errorMessage) {
       payload.error_message = errorMessage;
     }
-    await fetch(url, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000)
     });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || (data && !data.ok)) {
+      console.warn("[answerPreCheckoutQuery warning]:", res.status, data?.description || data);
+    }
+    return data;
   } catch (e) {
     console.error("[answerPreCheckoutQuery error]:", e);
+    return null;
   }
 }
 
@@ -3036,35 +3176,35 @@ const TELEGRAM_STARS_PLANS: Record<string, {
     name: "CloudBot PRO (31 kun)",
     plan: 'pro',
     days: 31,
-    stars: 150,
+    stars: 1550,
     desc: "10 ta servis (bot yoki web sayt), 5 ta loyiha, 145 Botly AI tokeni/kuniga, 06:30–22:35 ish vaqti."
   },
   'pro_90d': {
     name: "CloudBot PRO (3 oy - Tejovchi)",
     plan: 'pro',
     days: 90,
-    stars: 400,
+    stars: 4200,
     desc: "10 ta servis (bot yoki web sayt), 5 ta loyiha, 3 oylik barqaror hosting, 145 Botly AI tokeni/kuniga."
   },
   'vip_30d': {
     name: "CloudBot VIP (31 kun)",
     plan: 'vip',
     days: 31,
-    stars: 350,
+    stars: 2700,
     desc: "30 ta servis (bot yoki web sayt), 15 ta loyiha, 500 Botly AI tokeni/kuniga, 04:00–00:00 ish vaqti."
   },
   'vip_90d': {
     name: "CloudBot VIP (3 oy - Elita)",
     plan: 'vip',
     days: 90,
-    stars: 950,
+    stars: 7300,
     desc: "30 ta servis (bot yoki web sayt), 15 ta loyiha, 3 oylik VIP boshqaruv, 500 Botly AI tokeni/kuniga."
   },
   'trial_7d': {
     name: "CloudBot PRO Sinov (7 kun)",
     plan: 'pro',
     days: 7,
-    stars: 50,
+    stars: 350,
     desc: "7 kunlik to'liq PRO imkoniyatlari: 10 ta servis (bot yoki web sayt), 5 ta loyiha va yuqori tezlik."
   }
 };
@@ -3078,9 +3218,10 @@ function formatDateTimeStars(dateObj: Date): string {
   return `${day}.${month}.${year} ${hours}:${minutes}`;
 }
 
-async function sendTelegramMainMenu(botToken: string, chatId: number | string, firstName: string = '') {
+async function sendTelegramMainMenu(botToken: string, chatId: number | string, firstName: string = '', businessConnectionId?: string) {
+  const safeName = escapeTelegramHtml(firstName || 'hurmatli foydalanuvchi');
   const text = `
-Assalomu alaykum, <b>${firstName || 'hurmatli foydalanuvchi'}</b>! 👋
+Assalomu alaykum, <b>${safeName}</b>! 👋
 
 🤖 <b>CloudBot.uz</b> — Telegram va Discord botlaringizni 24/7 uzluksiz ishlatish uchun mo'ljallangan zamonaviy bulutli hosting platformasining rasmiy botidasiz.
 
@@ -3109,63 +3250,257 @@ Bu yerda siz:
     ]
   };
 
-  await sendTelegramMessage(botToken, chatId, text, 'HTML', undefined, keyboard);
+  await sendTelegramMessage(botToken, chatId, text, 'HTML', businessConnectionId, keyboard);
 }
 
-async function sendTelegramStarsMenu(botToken: string, chatId: number | string) {
+function parseTelegramStarsCommand(text: string): { isCommand: boolean; planKey: string | null } {
+  const normalized = String(text || '').trim().toLowerCase();
+  if (!normalized.startsWith('/')) return { isCommand: false, planKey: null };
+
+  const parts = normalized.split(/\s+/);
+  const rawCmd = parts[0].split('@')[0];
+  const validCmds = new Set(['/stars', '/pay', '/buy', '/obuna', '/yulduz', '/tolov', "/to'lov", "/to\u2019lov", '/invoice', '/invoys']);
+  if (!validCmds.has(rawCmd)) return { isCommand: false, planKey: null };
+
+  const arg = (parts[1] || '').replace(/[^a-z0-9_]/g, '');
+  if (!arg) return { isCommand: true, planKey: null };
+
+  const aliasMap: Record<string, string> = {
+    pro: 'pro_30d',
+    pro1: 'pro_30d',
+    pro30: 'pro_30d',
+    pro31: 'pro_30d',
+    pro_30d: 'pro_30d',
+    '1550': 'pro_30d',
+    pro3: 'pro_90d',
+    pro90: 'pro_90d',
+    pro_90d: 'pro_90d',
+    '4200': 'pro_90d',
+    vip: 'vip_30d',
+    vip1: 'vip_30d',
+    vip30: 'vip_30d',
+    vip31: 'vip_30d',
+    vip_30d: 'vip_30d',
+    '2700': 'vip_30d',
+    vip3: 'vip_90d',
+    vip90: 'vip_90d',
+    vip_90d: 'vip_90d',
+    '7300': 'vip_90d',
+    trial: 'trial_7d',
+    sinov: 'trial_7d',
+    pro7: 'trial_7d',
+    '7': 'trial_7d',
+    trial_7d: 'trial_7d',
+    '350': 'trial_7d'
+  };
+
+  return { isCommand: true, planKey: aliasMap[arg] || null };
+}
+
+function detectBusinessPaymentIntent(text: string): { wantsPayment: boolean; planKey: string | null } {
+  const lower = String(text || '').toLowerCase();
+  const hasPayWord = /(stars|yulduz|to['’‘`]?lov|tolov|sotib ol|xarid|invoys|invoice|obuna bo['’‘`]?l|olmoqchi|tulov|pay\b)/i.test(lower);
+  const isActionable = /(to['’‘`]?la|tolov|to['’‘`]?lov|yubor|tugma|havola|link|sotib ol|xarid|olmoqchi|invoys|invoice|ochmoqchi|kerak|bering|bersangiz|qilmoqchi|uzat)/i.test(lower);
+  if (!hasPayWord || !isActionable) return { wantsPayment: false, planKey: null };
+
+  if (/\bvip\b/i.test(lower) && /(3\s*oy|90\s*kun|7300|7\s*300)/i.test(lower)) return { wantsPayment: true, planKey: 'vip_90d' };
+  if (/\bvip\b/i.test(lower)) return { wantsPayment: true, planKey: 'vip_30d' };
+  if (/(sinov|trial|7\s*kun|350\s*star)/i.test(lower)) return { wantsPayment: true, planKey: 'trial_7d' };
+  if (/\bpro\b/i.test(lower) && /(3\s*oy|90\s*kun|4200|4\s*200)/i.test(lower)) return { wantsPayment: true, planKey: 'pro_90d' };
+  if (/\bpro\b/i.test(lower)) return { wantsPayment: true, planKey: 'pro_30d' };
+  return { wantsPayment: true, planKey: null };
+}
+
+async function sendTelegramBusinessInvoiceCard(
+  botToken: string,
+  chatId: number | string,
+  planKey: string,
+  businessConnectionId: string,
+  triggeredByOwner: boolean = false
+) {
+  const planConfig = TELEGRAM_STARS_PLANS[planKey];
+  if (!planConfig) {
+    await sendTelegramMessage(
+      botToken,
+      chatId,
+      "Tanlangan tarif topilmadi. Iltimos, /stars orqali mavjud paketlarni ko'ring.",
+      'HTML',
+      businessConnectionId
+    );
+    return;
+  }
+
+  const invRes = await createTelegramInvoiceLink(botToken, {
+    title: planConfig.name,
+    description: planConfig.desc,
+    payload: buildStarsInvoicePayload(planKey, chatId),
+    stars: planConfig.stars,
+    businessConnectionId
+  });
+
+  if (!invRes.ok || !invRes.link) {
+    console.warn("[sendTelegramBusinessInvoiceCard failed]:", invRes.error);
+    await sendTelegramMessage(
+      botToken,
+      chatId,
+      `⚠️ To'lov tugmasini yaratishda xatolik yuz berdi${invRes.error ? `: <i>${escapeTelegramHtml(invRes.error)}</i>` : ''}.\nIltimos, @I_Shohjahon ga murojaat qiling.`,
+      'HTML',
+      businessConnectionId
+    );
+    return;
+  }
+
+  const text = `
+⭐️ <b>${escapeTelegramHtml(planConfig.name)}</b>
+
+${escapeTelegramHtml(planConfig.desc)}
+
+💰 <b>Narxi:</b> <b>${planConfig.stars} ⭐️ Stars (XTR)</b>
+📅 <b>Muddat:</b> ${planConfig.days} kun
+
+<i>Quyidagi tugmani bosib Telegram Stars orqali bir zumda to'lov qilishingiz mumkin. To'lovdan so'ng obuna darhol faollashadi.</i>
+<i>Qat'iy qoida: To'lovlar qaytarilmaydi (No Refund Policy).</i>
+`.trim();
+
+  const keyboard = {
+    inline_keyboard: [
+      [
+        { text: `⭐️ To'lash — ${planConfig.stars} Stars`, url: invRes.link }
+      ],
+      [
+        { text: "📦 Barcha Stars paketlari", callback_data: "menu_stars" }
+      ]
+    ]
+  };
+
+  await sendTelegramMessage(botToken, chatId, text, 'HTML', businessConnectionId, keyboard);
+
+  // If the business account connection lacked permission for Stars links, gently notify owner privately (not in customer chat!)
+  if (triggeredByOwner && invRes.usedBusinessConnection === false && invRes.error) {
+    const ownerId = getBusinessConnectionOwnerId(businessConnectionId);
+    if (ownerId) {
+      await sendTelegramMessage(
+        botToken,
+        ownerId,
+        `ℹ️ <b>Eslatma:</b> Mijozga (<code>${chatId}</code>) to'lov tugmasi yuborildi, lekin Telegram Business ruxsati sababli (<i>${escapeTelegramHtml(invRes.error)}</i>) havola bot nomidan yaratildi.\nBiznes hisobingiz balansiga tushishi uchun: <b>Telegram Sozlamalar → Business → Chatbotlar</b> bo'limidan botga to'liq ruxsat bering.`,
+        'HTML'
+      );
+    }
+  }
+}
+
+async function sendTelegramStarsMenu(
+  botToken: string,
+  chatId: number | string,
+  businessConnectionId?: string,
+  triggeredByOwner: boolean = false
+) {
+  let isLinked = false;
+  let linkedEmail = '';
+  try {
+    const lr = db.prepare("SELECT email FROM telegram_user_links WHERE chat_id = ?").get(chatId) as any;
+    if (lr?.email) {
+      isLinked = true;
+      linkedEmail = lr.email;
+    }
+  } catch (_) {}
+
+  const linkNotice = isLinked
+    ? `✅ <b>Ulangan sayt akkaunti:</b> <code>${escapeTelegramHtml(linkedEmail)}</code>\n<i>To'lov amalga oshgach obuna darhol shu hisobda faollashadi.</i>`
+    : `⚠️ <b>Sayt akkauntingiz hali ulanmagan!</b>\n<i>Obuna to'g'ridan-to'g'ri profilingizga tushishi uchun avval <code>/link emailingiz@gmail.com</code> buyrug'ini yuboring (2 bosqichli kod sayt bildirishnoma panelida chiqadi).</i>`;
+
   const text = `
 ⭐️ <b>Telegram Stars (Yulduzlar) orqali to'lash</b>
 
 CloudBot.uz platformasida obunalarni xavfsiz va bir zumda Telegram Stars orqali faollashtiring.
 To'lov to'g'ridan-to'g'ri Telegram hisobingizdan yechiladi va obunangiz darhol ochiladi!
 
+${linkNotice}
+
 📦 <b>Mavjud Stars paketlari:</b>
 
-🔹 <b>PRO (31 kun)</b> — <b>150 ⭐️ Stars</b>
+🔹 <b>PRO (31 kun)</b> — <b>1 550 ⭐️ Stars</b>
    • 10 ta servis (bot yoki web sayt), 5 ta loyiha, 145 Botly AI tokeni/kuniga
 
-🔹 <b>PRO (3 oy)</b> — <b>400 ⭐️ Stars</b> <i>(50 Stars tejaladi!)</i>
+🔹 <b>PRO (3 oy)</b> — <b>4 200 ⭐️ Stars</b> <i>(450 Stars tejaladi!)</i>
    • 10 ta servis (bot yoki web sayt), 5 ta loyiha, 3 oylik hosting
 
-👑 <b>VIP (31 kun)</b> — <b>350 ⭐️ Stars</b>
+👑 <b>VIP (31 kun)</b> — <b>2 700 ⭐️ Stars</b>
    • 30 ta servis (bot yoki web sayt), 15 ta loyiha, 500 Botly AI tokeni/kuniga
 
-👑 <b>VIP (3 oy)</b> — <b>950 ⭐️ Stars</b> <i>(100 Stars tejaladi!)</i>
+👑 <b>VIP (3 oy)</b> — <b>7 300 ⭐️ Stars</b> <i>(800 Stars tejaladi!)</i>
    • 30 ta servis (bot yoki web sayt), 15 ta loyiha, VIP ustuvorlik
 
-⚡️ <b>PRO Sinov (7 kun)</b> — <b>50 ⭐️ Stars</b>
+⚡️ <b>PRO Sinov (7 kun)</b> — <b>350 ⭐️ Stars</b>
    • 7 kunlik PRO imkoniyatlari bilan sinab ko'rish
 
+<i>Qat'iy qoida: To'lovlar qaytarilmaydi (No Refund Policy).</i>
 <i>Kerakli tarifni tanlab, tugmani bosing:</i>
 `.trim();
 
+  const planEntries: Array<{ key: string; label: string }> = [
+    { key: 'pro_30d', label: "⭐️ PRO (1 oy) — 1 550 Stars" },
+    { key: 'pro_90d', label: "⭐️ PRO (3 oy) — 4 200 Stars" },
+    { key: 'vip_30d', label: "👑 VIP (1 oy) — 2 700 Stars" },
+    { key: 'vip_90d', label: "👑 VIP (3 oy) — 7 300 Stars" },
+    { key: 'trial_7d', label: "⚡️ PRO Sinov (7 kun) — 350 Stars" }
+  ];
+
+  let planRows: Array<Array<{ text: string; url?: string; callback_data?: string }>>;
+  let bizWarningError: string | undefined;
+
+  if (businessConnectionId) {
+    // Generate direct 1-tap Telegram Stars payment URL buttons on behalf of the Business account!
+    const results = await Promise.all(
+      planEntries.map(async (entry) => {
+        const cfg = TELEGRAM_STARS_PLANS[entry.key];
+        const inv = await createTelegramInvoiceLink(botToken, {
+          title: cfg.name,
+          description: cfg.desc,
+          payload: buildStarsInvoicePayload(entry.key, chatId),
+          stars: cfg.stars,
+          businessConnectionId
+        });
+        if (inv.ok && inv.link) {
+          if (inv.usedBusinessConnection === false && inv.error && !bizWarningError) {
+            bizWarningError = inv.error;
+          }
+          return [{ text: entry.label, url: inv.link }];
+        }
+        return [{ text: entry.label, callback_data: `buy_${entry.key}` }];
+      })
+    );
+    planRows = results;
+  } else {
+    planRows = planEntries.map((entry) => [{ text: entry.label, callback_data: `buy_${entry.key}` }]);
+  }
+
   const keyboard = {
     inline_keyboard: [
-      [
-        { text: "⭐️ PRO (1 oy) — 150 Stars", callback_data: "buy_pro_30d" }
-      ],
-      [
-        { text: "⭐️ PRO (3 oy) — 400 Stars", callback_data: "buy_pro_90d" }
-      ],
-      [
-        { text: "👑 VIP (1 oy) — 350 Stars", callback_data: "buy_vip_30d" }
-      ],
-      [
-        { text: "👑 VIP (3 oy) — 950 Stars", callback_data: "buy_vip_90d" }
-      ],
-      [
-        { text: "⚡️ PRO Sinov (7 kun) — 50 Stars", callback_data: "buy_trial_7d" }
-      ],
+      ...planRows,
+      ...(isLinked ? [] : [[{ text: "🔗 Avval sayt hisobini ulash", callback_data: "menu_link" }]]),
       [
         { text: "🔙 Asosiy menyu", callback_data: "menu_main" }
       ]
     ]
   };
 
-  await sendTelegramMessage(botToken, chatId, text, 'HTML', undefined, keyboard);
+  await sendTelegramMessage(botToken, chatId, text, 'HTML', businessConnectionId, keyboard);
+
+  if (triggeredByOwner && businessConnectionId && bizWarningError) {
+    const ownerId = getBusinessConnectionOwnerId(businessConnectionId);
+    if (ownerId) {
+      await sendTelegramMessage(
+        botToken,
+        ownerId,
+        `ℹ️ <b>Eslatma:</b> Mijozga (<code>${chatId}</code>) to'lov menyusi yuborildi, lekin Telegram Business ruxsati sababli (<i>${escapeTelegramHtml(bizWarningError)}</i>) havolalar bot nomidan yaratildi.\nBiznes hisobingiz balansiga tushishi uchun: <b>Telegram Sozlamalar → Business → Chatbotlar</b> bo'limidan botga to'liq ruxsat bering.`,
+        'HTML'
+      );
+    }
+  }
 }
 
-async function sendTelegramTariffsInfo(botToken: string, chatId: number | string) {
+async function sendTelegramTariffsInfo(botToken: string, chatId: number | string, businessConnectionId?: string) {
   const text = `
 📋 <b>CloudBot.uz Platformasi Tariflari</b>
 
@@ -3176,14 +3511,14 @@ async function sendTelegramTariffsInfo(botToken: string, chatId: number | string
 • Server ishlash vaqti: 07:25 – 21:00 (O'zbekiston vaqti)
 • 45 ta Botly AI tokeni/kuniga
 
-2️⃣ <b>PRO ($20/31 kun yoki 150 Stars)</b>
+2️⃣ <b>PRO ($20/31 kun yoki 1 550 Stars)</b>
 • Servislar soni: 10 tagacha servis (5 ta loyiha, har birida 2 ta servis)
 • Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
 • Server ishlash vaqti: 06:30 – 22:35 (O'zbekiston vaqti)
 • 145 ta Botly AI tokeni/kuniga
 • Web Hosting, GitHub import va .env muhit sirlari
 
-3️⃣ <b>VIP ($35/31 kun yoki 350 Stars)</b>
+3️⃣ <b>VIP ($35/31 kun yoki 2 700 Stars)</b>
 • Servislar soni: 30 tagacha servis (15 ta loyiha, har birida 2 ta servis)
 • Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
 • Server ishlash vaqti: 04:00 – 00:00 (yarim kecha)
@@ -3205,10 +3540,10 @@ async function sendTelegramTariffsInfo(botToken: string, chatId: number | string
     ]
   };
 
-  await sendTelegramMessage(botToken, chatId, text, 'HTML', undefined, keyboard);
+  await sendTelegramMessage(botToken, chatId, text, 'HTML', businessConnectionId, keyboard);
 }
 
-async function sendTelegramUserProfile(botToken: string, chatId: number | string, fromUser: any = {}) {
+async function sendTelegramUserProfile(botToken: string, chatId: number | string, fromUser: any = {}, businessConnectionId?: string) {
   const firstName = fromUser.first_name || '';
   const username = fromUser.username ? `@${fromUser.username}` : 'mavjud emas';
 
@@ -3325,7 +3660,7 @@ ${hasActivePaidSub ? `✅ <i>Obunangiz to'liq faol! Botlaringiz belgilangan VIP/
     ]
   };
 
-  await sendTelegramMessage(botToken, chatId, text, 'HTML', undefined, keyboard);
+  await sendTelegramMessage(botToken, chatId, text, 'HTML', businessConnectionId, keyboard);
 }
 
 async function sendTelegramChatAction(botToken: string, chatId: number | string, action: string = 'typing', businessConnectionId?: string) {
@@ -3624,7 +3959,11 @@ Siz faqat va faqat HAQIQIY, BAZADA MAVJUD REAL FAKTLAR asosida javob berasiz.
 ⚠️ QAT'IY TALAB: YOLG'ON VA UYDIRMALAR TAQIQLANADI!
 ==============================================
 1. HECH QACHON bo'lmagan soxta xususiyatlarni to'qimang!
-   ❌ "Saytdan tasdiqlash kodi keladi", "Kodni tasdiqlang", "Emailga kod bordi" deb yolg'on gapirmang! CloudBot.uz da Telegram hisobni bog'lash uchun shunchaki botga "/link emailingiz@gmail.com" buyrug'i yoziladi va u BAZADA DARHOL BOG'LANADI — hech qanday tasdiqlash kodi yoki tasdiqlash xabari kutilmaydi!
+   ✅ CloudBot.uz da Telegram hisobni bog'lash IKKI BOSQICHLI TASDIQLASH (2FA) orqali ishlaydi:
+      1) Foydalanuvchi botga "/link emailingiz@gmail.com" buyrug'ini yuboradi.
+      2) Saytdagi Bildirishnomalar paneliga (🔔) 6 xonali tasdiqlash kodi yuboriladi (5 daqiqa amal qiladi).
+      3) Foydalanuvchi o'sha 6 xonali kodni botga yuboradi va hisob xavfsiz bog'lanadi!
+   ❌ "Emailga kod bordi" deb aytmang — kod SAYTDAGI BILDIRISHNOMALAR PANELIDA (qo'ng'iroqcha 🔔) chiqadi!
    ❌ Uydirma shaxsiy ma'lumotlar, soxta sanalar va to'qima cheklovlar mutlaqo man etiladi.
 2. Foydalanuvchi o'zining botlari, hisobi yoki tarifi haqida so'rasa, pastda keltirilgan BAZADAGI HAQIQIY MA'LUMOTLAR asosida aniq javob bering.
    - Agar foydalanuvchi hisobi saytga ulanmagan bo'lsa: "Sizning profilingiz hali botimizga ulanmagan. Iltimos, /link emailingiz@gmail.com buyrug'i orqali saytdagi hisobingizni ulang. Shunda botlaringiz va tarifingizni aniq ko'rsatib bera olaman! 😊" deb ayting.
@@ -3649,14 +3988,14 @@ ${interlocutorSection}
    • Botly AI: 45 token/kuniga
 
 2. PRO:
-   • Narxi: $20/31 kun yoki 150 ⭐️ Stars
+   • Narxi: $20/31 kun yoki 1 550 ⭐️ Stars
    • 10 tagacha servis (5 ta loyiha, har birida 2 tagacha servis — bot yoki web sayt)
    • Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
    • Ish vaqti: 06:30 dan 22:35 gacha (O'zbekiston vaqti)
    • Botly AI: 145 token/kuniga
 
 3. VIP:
-   • Narxi: $35/31 kun yoki 350 ⭐️ Stars
+   • Narxi: $35/31 kun yoki 2 700 ⭐️ Stars
    • 30 tagacha servis (15 ta loyiha, har birida 2 tagacha servis — bot yoki web sayt)
    • Amal qilish muddati: 31 kun (tugagach avtomatik Bepulga o'tadi)
    • Ish vaqti: 04:00 dan 00:00 (yarim kecha) gacha
@@ -3665,7 +4004,8 @@ ${interlocutorSection}
 
 ⭐️ TELEGRAM STARS (XTR) TO'LOVLARI:
 - Foydalanuvchilar botda to'g'ridan-to'g'ri /stars buyrug'i orqali PRO va VIP obunani 1 soniyada xarid qilishlari mumkin.
-- Pro: 150 ⭐️ Stars. VIP: 350 ⭐️ Stars.
+- Pro (31 kun): 1 550 ⭐️ Stars, Pro (3 oy): 4 200 ⭐️ Stars, Pro Sinov (7 kun): 350 ⭐️ Stars.
+- VIP (31 kun): 2 700 ⭐️ Stars, VIP (3 oy): 7 300 ⭐️ Stars.
 - Barcha to'lovlar qat'iy va qaytarilmaydi (No Refund Policy).
 
 MULOQOT USLUBI VA KO'P TILLILIK:
@@ -3676,19 +4016,263 @@ MULOQOT USLUBI VA KO'P TILLILIK:
 `.trim();
 }
 
-async function handleTelegramPreCheckout(botToken: string, preCheckout: any) {
+function escapeTelegramHtml(input: unknown): string {
+  return String(input ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+const EPHEMERAL_TELEGRAM_LINK_SECRET = crypto.randomBytes(32).toString('hex');
+
+function hashTelegramLinkCode(code: string, chatId: number | string): string {
+  const secret = process.env.TELEGRAM_LINK_SECRET || process.env.SESSION_SECRET || EPHEMERAL_TELEGRAM_LINK_SECRET;
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${String(chatId)}:${code.trim()}`)
+    .digest('hex');
+}
+
+function verifyTelegramLinkCodeHash(code: string, chatId: number | string, expectedHash: string): boolean {
+  try {
+    const actualHex = hashTelegramLinkCode(code, chatId);
+    const a = Buffer.from(actualHex, 'hex');
+    const b = Buffer.from(String(expectedHash || ''), 'hex');
+    if (a.length !== b.length || a.length === 0) return false;
+    return crypto.timingSafeEqual(a, b);
+  } catch {
+    return false;
+  }
+}
+
+async function resolveCloudBotAccountByEmail(emailInput: string): Promise<{ uid: string; email: string; displayName: string } | null> {
+  const emailLower = String(emailInput || '').trim().toLowerCase();
+  if (!emailLower) return null;
+
+  // 1. Check SQLite profiles first
+  try {
+    const prof = db.prepare("SELECT user_id, email, displayName FROM profiles WHERE LOWER(email) = ? LIMIT 1").get(emailLower) as any;
+    if (prof && prof.user_id) {
+      return {
+        uid: String(prof.user_id),
+        email: String(prof.email || emailLower).toLowerCase(),
+        displayName: String(prof.displayName || '')
+      };
+    }
+  } catch (_) {}
+
+  // 2. Check Firestore profiles if available
+  if (adminDb && !isFirestoreQuotaExhausted()) {
+    try {
+      const snap = await adminDb.collection('profiles').where('email', '==', emailLower).limit(1).get();
+      if (!snap.empty) {
+        const d = snap.docs[0];
+        const data = d.data() || {};
+        return {
+          uid: String(data.user_id || data.uid || d.id),
+          email: String(data.email || emailLower).toLowerCase(),
+          displayName: String(data.displayName || '')
+        };
+      }
+    } catch (_) {}
+  }
+
+  // 3. Check Firebase Auth admin SDK if available
+  if (adminAuth) {
+    try {
+      const userRec = await adminAuth.getUserByEmail(emailLower);
+      if (userRec && userRec.uid) {
+        return {
+          uid: userRec.uid,
+          email: String(userRec.email || emailLower).toLowerCase(),
+          displayName: String(userRec.displayName || '')
+        };
+      }
+    } catch (_) {}
+  }
+
+  // 4. Fallback: check existing subscriptions/user_roles by email
+  try {
+    const roleRow = db.prepare("SELECT user_id, email FROM user_roles WHERE LOWER(email) = ? LIMIT 1").get(emailLower) as any;
+    if (roleRow?.user_id) {
+      return {
+        uid: String(roleRow.user_id),
+        email: emailLower,
+        displayName: ''
+      };
+    }
+  } catch (_) {}
+
+  return null;
+}
+
+async function pushUserNotification(params: {
+  userId: string;
+  userEmail: string;
+  title: string;
+  message: string;
+  type: string;
+  meta?: Record<string, any>;
+}) {
+  const createdAt = new Date().toISOString();
+  const metaJson = params.meta ? JSON.stringify(params.meta) : null;
+
+  try {
+    db.prepare(`
+      INSERT INTO notifications (userId, userEmail, title, message, type, createdAt, read, meta)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+    `).run(
+      params.userId,
+      params.userEmail.toLowerCase(),
+      params.title,
+      params.message,
+      params.type,
+      createdAt,
+      metaJson
+    );
+  } catch (e) {
+    console.warn("[pushUserNotification SQLite error]:", e);
+  }
+
+  if (adminDb && !isFirestoreQuotaExhausted()) {
+    try {
+      await adminDb.collection('notifications').add({
+        userId: params.userId,
+        userEmail: params.userEmail.toLowerCase(),
+        title: params.title,
+        message: params.message,
+        type: params.type,
+        createdAt,
+        read: false,
+        ...(params.meta ? { meta: params.meta } : {})
+      });
+    } catch (e) {
+      console.warn("[pushUserNotification Firestore warning]:", e);
+    }
+  }
+}
+
+async function applyStarsSubscriptionToUser(params: {
+  userId: string;
+  userEmail: string;
+  plan: 'pro' | 'vip';
+  days: number;
+  starsAmount: number;
+  chargeId: string;
+}): Promise<{ dueDateFormatted: string; dueDateISO: string }> {
+  const now = new Date();
+  let baseDate = now;
+  const effectivePlan = params.plan;
+
+  try {
+    const curSub = db.prepare("SELECT * FROM subscriptions WHERE user_id = ?").get(params.userId) as any;
+    if (curSub && curSub.dueDateISO) {
+      const existingDue = new Date(curSub.dueDateISO);
+      // Agar foydalanuvchida faol VIP/PRO bo'lsa muddatni ustiga qo'shish (VIP ni PRO ga tushirmaslik)
+      if (existingDue.getTime() > now.getTime()) {
+        if (curSub.plan === 'vip' && effectivePlan === 'pro') {
+          baseDate = existingDue;
+        } else if (curSub.plan === effectivePlan) {
+          baseDate = existingDue;
+        }
+      }
+    }
+  } catch (_) {}
+
+  const dueDate = new Date(baseDate.getTime() + params.days * 24 * 60 * 60 * 1000);
+  const dueDateISO = dueDate.toISOString();
+  const dueDateFormatted = formatDateTimeStars(dueDate);
+  const assignedDateFormatted = formatDateTimeStars(now);
+
+  // Never downgrade an active VIP subscription when buying a PRO trial/pack
+  let finalPlan: 'pro' | 'vip' = effectivePlan;
+  try {
+    const curSub = db.prepare("SELECT plan, dueDateISO FROM subscriptions WHERE user_id = ?").get(params.userId) as any;
+    if (curSub?.plan === 'vip' && effectivePlan === 'pro' && curSub.dueDateISO && new Date(curSub.dueDateISO).getTime() > now.getTime()) {
+      finalPlan = 'vip';
+    }
+  } catch (_) {}
+
+  db.prepare(`
+    INSERT OR REPLACE INTO subscriptions (
+      user_id, plan, assignedDateFormatted, dueDateFormatted, assignedAt, dueDateISO, updatedAt
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(params.userId, finalPlan, assignedDateFormatted, dueDateFormatted, now.toISOString(), dueDateISO, now.toISOString());
+
+  await pushUserNotification({
+    userId: params.userId,
+    userEmail: params.userEmail,
+    title: `⭐️ Telegram Stars orqali ${finalPlan.toUpperCase()} faollashtirildi!`,
+    message: `Siz Telegram Stars orqali ${params.starsAmount} XTR to'lov qildingiz. ${finalPlan.toUpperCase()} obunangiz ${dueDateFormatted} gacha uzaytirildi.`,
+    type: 'sub_activated'
+  });
+
+  if (adminDb && !isFirestoreQuotaExhausted()) {
+    try {
+      await adminDb.collection('subscriptions').doc(params.userId).set({
+        plan: finalPlan,
+        assignedDateFormatted,
+        dueDateFormatted,
+        assignedAt: now.toISOString(),
+        dueDateISO,
+        updatedAt: now.toISOString(),
+        paidWithStars: true,
+        starsAmount: params.starsAmount,
+        starsChargeId: params.chargeId
+      }, { merge: true });
+    } catch (_) {}
+  }
+
+  return { dueDateFormatted, dueDateISO };
+}
+
+async function handleTelegramPreCheckout(botToken: string, adminId: string, preCheckout: any) {
   try {
     const queryId = preCheckout.id;
     const currency = preCheckout.currency;
-    const totalAmount = preCheckout.total_amount;
-    console.log(`[Telegram PreCheckout]: QueryId=${queryId}, Currency=${currency}, Amount=${totalAmount}`);
+    const totalAmount = Number(preCheckout.total_amount);
+    const fromId = String(preCheckout.from?.id || '');
+    console.log(`[Telegram PreCheckout]: QueryId=${queryId}, Currency=${currency}, Amount=${totalAmount}, From=${fromId}`);
 
-    // XTR Stars to'lovini darhol qabul qilish
-    if (currency === 'XTR') {
-      await answerPreCheckoutQuery(botToken, queryId, true);
-    } else {
+    if (currency !== 'XTR') {
       await answerPreCheckoutQuery(botToken, queryId, false, "Faqat Telegram Stars (XTR) to'lovlari qabul qilinadi.");
+      return;
     }
+
+    let parsedPayload: any = null;
+    try {
+      parsedPayload = JSON.parse(preCheckout.invoice_payload || '{}');
+    } catch (_) {
+      parsedPayload = null;
+    }
+
+    if (!parsedPayload || !parsedPayload.key) {
+      await answerPreCheckoutQuery(botToken, queryId, false, "To'lov ma'lumotlari noto'g'ri. Iltimos, /stars buyrug'i orqali qayta urinib ko'ring.");
+      return;
+    }
+
+    if (parsedPayload.key === 'test') {
+      const isUserAdmin = adminId && fromId === String(adminId);
+      if (!isUserAdmin || totalAmount !== 1) {
+        await answerPreCheckoutQuery(botToken, queryId, false, "Test to'loviga ruxsat berilmagan.");
+        return;
+      }
+      await answerPreCheckoutQuery(botToken, queryId, true);
+      return;
+    }
+
+    const planConfig = TELEGRAM_STARS_PLANS[String(parsedPayload.key)];
+    if (!planConfig) {
+      await answerPreCheckoutQuery(botToken, queryId, false, "Tanlangan tarif topilmadi. Iltimos, /stars menyusidan qaytadan tanlang.");
+      return;
+    }
+
+    if (!Number.isFinite(totalAmount) || totalAmount !== planConfig.stars) {
+      await answerPreCheckoutQuery(botToken, queryId, false, "To'lov summasi tarif narxiga mos kelmadi. Iltimos, qaytadan urinib ko'ring.");
+      return;
+    }
+
+    await answerPreCheckoutQuery(botToken, queryId, true);
   } catch (e: any) {
     console.error("[handleTelegramPreCheckout error]:", e);
     try {
@@ -3703,44 +4287,62 @@ async function handleTelegramCallbackQuery(botToken: string, adminId: string, qu
   const data = query.data || '';
   const message = query.message;
   const chatId = message.chat.id;
+  const businessConnectionId: string | undefined = message.business_connection_id || undefined;
   const fromUser = query.from || {};
   const fromId = fromUser.id || chatId;
 
   await answerTelegramCallbackQuery(botToken, callbackId);
 
   if (data === 'menu_main') {
-    await sendTelegramMainMenu(botToken, chatId, fromUser.first_name);
+    await sendTelegramMainMenu(botToken, chatId, fromUser.first_name, businessConnectionId);
     return;
   }
 
   if (data === 'menu_stars') {
-    await sendTelegramStarsMenu(botToken, chatId);
+    await sendTelegramStarsMenu(botToken, chatId, businessConnectionId);
     return;
   }
 
   if (data === 'menu_tariffs') {
-    await sendTelegramTariffsInfo(botToken, chatId);
+    await sendTelegramTariffsInfo(botToken, chatId, businessConnectionId);
     return;
   }
 
   if (data === 'menu_profile') {
-    await sendTelegramUserProfile(botToken, chatId, fromUser);
+    await sendTelegramUserProfile(botToken, chatId, fromUser, businessConnectionId);
+    return;
+  }
+
+  if (data === 'cancel_link') {
+    try {
+      db.prepare("DELETE FROM telegram_link_verifications WHERE chat_id = ?").run(chatId);
+    } catch (_) {}
+    await sendTelegramMessage(
+      botToken,
+      chatId,
+      "❌ Akkaunt ulash so'rovi bekor qilindi. Qaytadan boshlash uchun <code>/link emailingiz@gmail.com</code> buyrug'ini yuboring.",
+      'HTML',
+      businessConnectionId,
+      {
+        inline_keyboard: [[{ text: "🔙 Bosh menyu", callback_data: "menu_main" }]]
+      }
+    );
     return;
   }
 
   if (data === 'menu_link') {
     const linkMsg = `
-🔗 <b>CloudBot.uz saytidagi profilingizni ulash</b>
+🔐 <b>CloudBot.uz saytidagi profilingizni ulash (2 bosqichli tasdiqlash)</b>
 
-Telegram bot orqali Stars bilan to'laganingizda obuna to'g'ridan-to'g'ri platformadagi hisobingizga birikishi uchun emailingizni bog'lang.
-
-<b>Ulash buyrug'i:</b>
+1️⃣ Botga quyidagi buyruqni yuboring:
 <code>/link sizning_emailingiz@gmail.com</code>
 
-<i>Misol:</i>
-<code>/link shohjahon@gmail.com</code>
+2️⃣ CloudBot.uz saytidagi <b>Bildirishnomalar panelida (🔔)</b> 6 xonali tasdiqlash kodi chiqadi (5 daqiqa amal qiladi).
 
-✅ Bog'langaningizdan so'ng xarid qilgan barcha Stars obunalaringiz saytingizda faol bo'ladi!
+3️⃣ O'sha 6 xonali kodni shu chatga yuboring — akkauntingiz xavfsiz bog'lanadi!
+
+<i>Misol:</i>
+<code>/link example@gmail.com</code>
 `.trim();
     const keyboard = {
       inline_keyboard: [
@@ -3748,7 +4350,7 @@ Telegram bot orqali Stars bilan to'laganingizda obuna to'g'ridan-to'g'ri platfor
         [{ text: "🔙 Bosh menyu", callback_data: "menu_main" }]
       ]
     };
-    await sendTelegramMessage(botToken, chatId, linkMsg, 'HTML', undefined, keyboard);
+    await sendTelegramMessage(botToken, chatId, linkMsg, 'HTML', businessConnectionId, keyboard);
     return;
   }
 
@@ -3756,24 +4358,35 @@ Telegram bot orqali Stars bilan to'laganingizda obuna to'g'ridan-to'g'ri platfor
     const planKey = data.replace('buy_', '');
     const planConfig = TELEGRAM_STARS_PLANS[planKey];
     if (planConfig) {
-      const invoicePayload = JSON.stringify({
-        key: planKey,
-        plan: planConfig.plan,
-        days: planConfig.days,
-        stars: planConfig.stars,
-        chatId: chatId,
-        fromId: fromId,
-        ts: Date.now()
-      });
+      if (businessConnectionId) {
+        await sendTelegramBusinessInvoiceCard(botToken, chatId, planKey, businessConnectionId, false);
+        return;
+      }
 
-      await sendTelegramInvoice(botToken, chatId, {
+      const invoicePayload = buildStarsInvoicePayload(planKey, chatId);
+      const invRes = await sendTelegramInvoice(botToken, chatId, {
         title: planConfig.name,
         description: planConfig.desc,
         payload: invoicePayload,
         stars: planConfig.stars
       });
+      if (!invRes || !invRes.ok) {
+        console.warn("[sendTelegramInvoice failed]:", invRes);
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          `⚠️ To'lov invoysini yuborishda xatolik yuz berdi${invRes?.description ? `: <i>${escapeTelegramHtml(invRes.description)}</i>` : ''}.\nIltimos, birozdan so'ng qayta urinib ko'ring yoki @I_Shohjahon ga murojaat qiling.`,
+          'HTML'
+        );
+      }
     } else {
-      await sendTelegramMessage(botToken, chatId, "Tanlangan tarif topilmadi. Iltimos, /stars orqali qaytadan urinib ko'ring.");
+      await sendTelegramMessage(
+        botToken,
+        chatId,
+        "Tanlangan tarif topilmadi. Iltimos, /stars orqali qaytadan urinib ko'ring.",
+        'HTML',
+        businessConnectionId
+      );
     }
     return;
   }
@@ -3782,16 +4395,33 @@ Telegram bot orqali Stars bilan to'laganingizda obuna to'g'ridan-to'g'ri platfor
 async function handleTelegramSuccessfulPayment(botToken: string, adminId: string, message: any) {
   const sp = message.successful_payment;
   const chatId = message.chat.id;
+  const bizConnId: string | undefined = message.business_connection_id || undefined;
   const fromUser = message.from || {};
   const fromId = fromUser.id || chatId;
   const username = fromUser.username || '';
   const firstName = fromUser.first_name || '';
 
-  const totalAmount = sp.total_amount; // stars miqdori
+  const totalAmount = Number(sp.total_amount);
   const currency = sp.currency; // 'XTR'
-  const chargeId = sp.telegram_payment_charge_id;
-  const providerChargeId = sp.provider_payment_charge_id || '';
+  const chargeId = String(sp.telegram_payment_charge_id || '').trim();
+  const providerChargeId = String(sp.provider_payment_charge_id || '').trim();
   const invoicePayloadStr = sp.invoice_payload || '{}';
+
+  if (currency !== 'XTR') {
+    console.warn(`[Telegram Stars Payment ignored]: Unexpected currency ${currency} for chat ${chatId}`);
+    return;
+  }
+
+  // Idempotency: ignore duplicate charge_id deliveries
+  if (chargeId) {
+    try {
+      const existing = db.prepare("SELECT id FROM telegram_stars_payments WHERE charge_id = ? LIMIT 1").get(chargeId) as any;
+      if (existing) {
+        console.log(`[Telegram Stars Payment]: Duplicate charge_id ${chargeId} skipped.`);
+        return;
+      }
+    } catch (_) {}
+  }
 
   let parsedPayload: any = {};
   try {
@@ -3800,102 +4430,76 @@ async function handleTelegramSuccessfulPayment(botToken: string, adminId: string
     parsedPayload = {};
   }
 
-  const plan = (parsedPayload.plan || (totalAmount >= 350 ? 'vip' : 'pro')) as 'pro' | 'vip';
-  const days = Number(parsedPayload.days) || (totalAmount >= 900 ? 90 : (totalAmount <= 50 ? 7 : 30));
+  const catalogPlan = parsedPayload.key ? TELEGRAM_STARS_PLANS[String(parsedPayload.key)] : null;
+  const plan: 'pro' | 'vip' = catalogPlan
+    ? catalogPlan.plan
+    : (parsedPayload.plan === 'vip' || totalAmount >= 2700 ? 'vip' : 'pro');
+  const days = catalogPlan
+    ? catalogPlan.days
+    : (parsedPayload.key === 'test' ? 1 : (Number(parsedPayload.days) || (totalAmount >= 4000 ? 90 : (totalAmount <= 400 ? 7 : 31))));
 
   console.log(`[Telegram Stars Payment]: User ${firstName} (${chatId}) paid ${totalAmount} ${currency} for ${plan} (${days} days). ChargeId=${chargeId}`);
 
-  // Bog'langan foydalanuvchini aniqlash
+  // Bog'langan foydalanuvchini aniqlash (va haqiqiy UID ni topish)
   let linkedEmail = '';
   let linkedUserId = '';
   try {
     const linkRow = db.prepare("SELECT email, user_id FROM telegram_user_links WHERE chat_id = ?").get(chatId) as any;
     if (linkRow && linkRow.email) {
-      linkedEmail = linkRow.email;
-      linkedUserId = linkRow.user_id || linkRow.email;
+      linkedEmail = String(linkRow.email).toLowerCase();
+      linkedUserId = String(linkRow.user_id || linkRow.email);
     }
   } catch (_) {}
 
-  // Agar telegram_user_links bo'lmasa, profiles jadvalidan qidirish
-  if (!linkedUserId && linkedEmail) {
-    try {
-      const prof = db.prepare("SELECT user_id FROM profiles WHERE email = ?").get(linkedEmail) as any;
-      if (prof?.user_id) linkedUserId = prof.user_id;
-    } catch (_) {}
+  if (linkedEmail) {
+    const resolved = await resolveCloudBotAccountByEmail(linkedEmail);
+    if (resolved?.uid) {
+      linkedUserId = resolved.uid;
+      try {
+        db.prepare("UPDATE telegram_user_links SET user_id = ? WHERE chat_id = ?").run(linkedUserId, chatId);
+      } catch (_) {}
+    }
   }
 
   // To'lovni bazaga saqlash
-  const paymentId = 'stars_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
+  const paymentId = 'stars_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
   try {
     db.prepare(`
       INSERT INTO telegram_stars_payments (
         id, chat_id, from_id, username, first_name, plan, duration_days, stars, currency, charge_id, provider_charge_id, status, linked_email, created_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?, datetime('now'))
     `).run(paymentId, chatId, fromId, username, firstName, plan, days, totalAmount, currency, chargeId, providerChargeId, linkedEmail || null);
-  } catch (e) {
+  } catch (e: any) {
+    if (String(e?.message || '').includes('UNIQUE')) {
+      console.log(`[Telegram Stars Payment]: Duplicate charge_id ${chargeId} blocked by unique index.`);
+      return;
+    }
     console.error("Failed to insert telegram_stars_payments:", e);
   }
 
-  // Obuna muddatini hisoblash (agar foydalanuvchida avvaldan aktiv obuna bo'lsa, davomi qilib qo'shiladi)
-  const now = new Date();
-  let baseDate = now;
-  if (linkedUserId) {
-    try {
-      const curSub = db.prepare("SELECT * FROM subscriptions WHERE user_id = ?").get(linkedUserId) as any;
-      if (curSub && (curSub.plan === plan || curSub.plan === 'vip')) {
-        if (curSub.dueDateISO) {
-          const d = new Date(curSub.dueDateISO);
-          if (d.getTime() > now.getTime()) baseDate = d;
-        }
-      }
-    } catch (_) {}
-  }
-
-  const dueDate = new Date(baseDate.getTime() + days * 24 * 60 * 60 * 1000);
-  const dueDateISO = dueDate.toISOString();
-  const dueDateFormatted = formatDateTimeStars(dueDate);
-  const assignedDateFormatted = formatDateTimeStars(now);
+  let dueDateFormatted = formatDateTimeStars(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 
   // Platformadagi obunani yangilash
-  if (linkedUserId) {
+  if (linkedUserId && linkedEmail) {
     try {
-      db.prepare(`
-        INSERT OR REPLACE INTO subscriptions (
-          user_id, plan, assignedDateFormatted, dueDateFormatted, assignedAt, dueDateISO, updatedAt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(linkedUserId, plan, assignedDateFormatted, dueDateFormatted, now.toISOString(), dueDateISO, now.toISOString());
-
-      // Bildirishnoma qoldirish
-      db.prepare(`
-        INSERT INTO notifications (userId, userEmail, title, message, type, createdAt, read)
-        VALUES (?, ?, ?, ?, 'sub_activated', datetime('now'), 0)
-      `).run(
-        linkedUserId,
-        linkedEmail,
-        `⭐️ Telegram Stars orqali ${plan.toUpperCase()} faollashtirildi!`,
-        `Siz Telegram Stars orqali ${totalAmount} XTR to'lov qildingiz. ${plan.toUpperCase()} obunangiz ${dueDateFormatted} gacha uzaytirildi.`
-      );
-
-      // Firestore ga sinxronizatsiya
-      if (adminDb && !isFirestoreQuotaExhausted()) {
-        try {
-          await adminDb.collection('subscriptions').doc(linkedUserId).set({
-            plan,
-            assignedDateFormatted,
-            dueDateFormatted,
-            assignedAt: now.toISOString(),
-            dueDateISO,
-            updatedAt: now.toISOString(),
-            paidWithStars: true,
-            starsAmount: totalAmount,
-            starsChargeId: chargeId
-          }, { merge: true });
-        } catch (_) {}
-      }
+      const applied = await applyStarsSubscriptionToUser({
+        userId: linkedUserId,
+        userEmail: linkedEmail,
+        plan,
+        days,
+        starsAmount: totalAmount,
+        chargeId
+      });
+      dueDateFormatted = applied.dueDateFormatted;
     } catch (err) {
       console.error("Error activating subscription for linked user:", err);
     }
   }
+
+  const safeLinkedEmail = escapeTelegramHtml(linkedEmail);
+  const safeChargeId = escapeTelegramHtml(chargeId);
+  const safeFirstName = escapeTelegramHtml(firstName);
+  const safeUsername = escapeTelegramHtml(username || 'mavjud emas');
 
   // Foydalanuvchiga tasdiqlov xabari
   const successMsg = `
@@ -3906,9 +4510,11 @@ To'lovingiz uchun katta rahmat! Obunangiz faollashtirildi.
 ⭐️ <b>To'langan miqdor:</b> <b>${totalAmount} Stars (XTR)</b>
 📦 <b>Tarif:</b> <b>${plan.toUpperCase()}</b> (${days} kun)
 📅 <b>Amal qilish muddati:</b> <b>${dueDateFormatted}</b> gacha
-🧾 <b>To'lov ID:</b> <code>${chargeId}</code>
+🧾 <b>To'lov ID:</b> <code>${safeChargeId}</code>
 
-${linkedEmail ? `✅ <b>Bog'langan sayt akkaunti:</b> <code>${linkedEmail}</code>\nBarcha xizmatlar (ko'p bot joylash, 24/7 monitoring, Botly AI) saytdagi hisobingizga biriktirildi!` : `💡 <b>Muhim eslatma:</b> CloudBot.uz saytidagi profilingizga ushbu obunani bog'lash uchun <code>/link sizning_emailingiz@gmail.com</code> buyrug'ini yuboring.`}
+${linkedEmail
+    ? `✅ <b>Bog'langan sayt akkaunti:</b> <code>${safeLinkedEmail}</code>\nBarcha xizmatlar (ko'p servis joylash, 24/7 monitoring, Botly AI) saytdagi hisobingizga biriktirildi!`
+    : `💡 <b>Muhim eslatma:</b> CloudBot.uz saytidagi profilingizga ushbu obunani bog'lash uchun <code>/link sizning_emailingiz@gmail.com</code> buyrug'ini yuboring (2 bosqichli tasdiqlash kodi sayt bildirishnoma panelida chiqadi).`}
 
 Savollaringiz bo'lsa @I_Shohjahon ga murojaat qilishingiz mumkin.
 `.trim();
@@ -3916,25 +4522,25 @@ Savollaringiz bo'lsa @I_Shohjahon ga murojaat qilishingiz mumkin.
   const keyboard = {
     inline_keyboard: [
       [{ text: "👤 Mening hisobim", callback_data: "menu_profile" }],
-      [{ text: "🔗 Sayt hisobini ulash", callback_data: "menu_link" }],
+      ...(linkedEmail ? [] : [[{ text: "🔗 Sayt hisobini ulash", callback_data: "menu_link" }]]),
       [{ text: "🌐 CloudBot.uz ga o'tish", url: "https://cloudbot.uz" }]
     ]
   };
 
-  await sendTelegramMessage(botToken, chatId, successMsg, 'HTML', undefined, keyboard);
+  await sendTelegramMessage(botToken, chatId, successMsg, 'HTML', bizConnId, keyboard);
 
   // Administratorga xabar berish
   const realAdminId = adminId || "8453381252";
   const adminAlert = `
 🌟 <b>YANGI TELEGRAM STARS TO'LOVI!</b> 🌟
 
-👤 <b>Foydalanuvchi:</b> ${firstName} (@${username || 'mavjud emas'})
+👤 <b>Foydalanuvchi:</b> ${safeFirstName} (@${safeUsername})
 🆔 <b>Chat ID:</b> <code>${chatId}</code>
 ⭐️ <b>Miqdor:</b> <b>${totalAmount} Stars (XTR)</b>
 📦 <b>Tarif:</b> <b>${plan.toUpperCase()}</b> (${days} kun)
 📅 <b>Amal qilish muddati:</b> ${dueDateFormatted}
-📧 <b>Bog'langan email:</b> ${linkedEmail ? `<code>${linkedEmail}</code>` : "Hali bog'lanmagan (chat_id orqali saqlandi)"}
-🧾 <b>Charge ID:</b> <code>${chargeId}</code>
+📧 <b>Bog'langan email:</b> ${linkedEmail ? `<code>${safeLinkedEmail}</code>` : "Hali bog'lanmagan (chat_id orqali saqlandi)"}
+🧾 <b>Charge ID:</b> <code>${safeChargeId}</code>
 🕒 <b>Vaqt:</b> ${new Date().toLocaleString('uz-UZ', { timeZone: 'Asia/Tashkent' })}
 `.trim();
 
@@ -3943,6 +4549,153 @@ Savollaringiz bo'lsa @I_Shohjahon ga murojaat qilishingiz mumkin.
   } catch (err) {
     console.warn("Failed to alert admin of Stars payment:", err);
   }
+}
+
+async function finalizeTelegramLinkVerification(botToken: string, chatId: number | string, codeInput: string, businessConnectionId?: string): Promise<boolean> {
+  let pending: any = null;
+  try {
+    pending = db.prepare("SELECT * FROM telegram_link_verifications WHERE chat_id = ?").get(chatId) as any;
+  } catch (_) {
+    return false;
+  }
+  if (!pending) return false;
+
+  const nowMs = Date.now();
+  if (nowMs > Number(pending.expires_at)) {
+    try {
+      db.prepare("DELETE FROM telegram_link_verifications WHERE chat_id = ?").run(chatId);
+    } catch (_) {}
+    await sendTelegramMessage(
+      botToken,
+      chatId,
+      "⏰ Tasdiqlash kodining muddati (5 daqiqa) tugadi.\nIltimos, qaytadan <code>/link emailingiz@gmail.com</code> buyrug'ini yuboring.",
+      'HTML',
+      businessConnectionId
+    );
+    return true;
+  }
+
+  if (Number(pending.attempts || 0) >= 5) {
+    try {
+      db.prepare("DELETE FROM telegram_link_verifications WHERE chat_id = ?").run(chatId);
+    } catch (_) {}
+    await sendTelegramMessage(
+      botToken,
+      chatId,
+      "🚫 Juda ko'p noto'g'ri urinish qilindi. Xavfsizlik uchun so'rov bekor qilindi.\nIltimos, <code>/link emailingiz@gmail.com</code> buyrug'ini qaytadan yuboring.",
+      'HTML',
+      businessConnectionId
+    );
+    return true;
+  }
+
+  const cleanCode = codeInput.replace(/\s+/g, '');
+  if (!verifyTelegramLinkCodeHash(cleanCode, chatId, pending.code_hash)) {
+    const nextAttempts = Number(pending.attempts || 0) + 1;
+    const remaining = Math.max(0, 5 - nextAttempts);
+    if (remaining === 0) {
+      try {
+        db.prepare("DELETE FROM telegram_link_verifications WHERE chat_id = ?").run(chatId);
+      } catch (_) {}
+      await sendTelegramMessage(
+        botToken,
+        chatId,
+        "🚫 5 marta noto'g'ri kod kiritildi. So'rov bekor qilindi. Qaytadan <code>/link emailingiz@gmail.com</code> yuboring.",
+        'HTML',
+        businessConnectionId
+      );
+    } else {
+      try {
+        db.prepare("UPDATE telegram_link_verifications SET attempts = ? WHERE chat_id = ?").run(nextAttempts, chatId);
+      } catch (_) {}
+      await sendTelegramMessage(
+        botToken,
+        chatId,
+        `❌ Noto'g'ri kod! Iltimos, saytdagi <b>Bildirishnomalar paneli (🔔)</b> dagi 6 xonali kodni tekshirib qayta yuboring.\nQolgan urinishlar: <b>${remaining}</b> ta.`,
+        'HTML',
+        businessConnectionId,
+        {
+          inline_keyboard: [[{ text: "❌ Bekor qilish", callback_data: "cancel_link" }]]
+        }
+      );
+    }
+    return true;
+  }
+
+  // Kod to'g'ri! Akkauntni bog'lash
+  const linkedEmail = String(pending.email).toLowerCase();
+  const resolved = await resolveCloudBotAccountByEmail(linkedEmail);
+  const linkedUserId = resolved?.uid || String(pending.user_id || linkedEmail);
+
+  try {
+    db.prepare("DELETE FROM telegram_link_verifications WHERE chat_id = ?").run(chatId);
+    db.prepare(`
+      INSERT INTO telegram_user_links (chat_id, email, user_id, created_at)
+      VALUES (?, ?, ?, datetime('now'))
+      ON CONFLICT(chat_id) DO UPDATE SET
+        email = excluded.email,
+        user_id = excluded.user_id,
+        created_at = datetime('now')
+    `).run(chatId, linkedEmail, linkedUserId);
+  } catch (err) {
+    console.error("Finalize link error:", err);
+    await sendTelegramMessage(botToken, chatId, "Ulash jarayonida xatolik yuz berdi. Iltimos, qaytadan urinib ko'ring.", 'HTML', businessConnectionId);
+    return true;
+  }
+
+  // Oldingi bog'lanmagan Stars to'lovlarini faqat bir marta biriktirish va faollashtirish
+  let activatedCount = 0;
+  try {
+    const unlinkedPayments = db.prepare(
+      "SELECT * FROM telegram_stars_payments WHERE chat_id = ? AND status = 'completed' AND (linked_email IS NULL OR linked_email = '') ORDER BY created_at ASC"
+    ).all(chatId) as any[];
+
+    for (const pay of unlinkedPayments) {
+      db.prepare("UPDATE telegram_stars_payments SET linked_email = ? WHERE id = ?").run(linkedEmail, pay.id);
+      await applyStarsSubscriptionToUser({
+        userId: linkedUserId,
+        userEmail: linkedEmail,
+        plan: pay.plan === 'vip' ? 'vip' : 'pro',
+        days: Number(pay.duration_days) || 31,
+        starsAmount: Number(pay.stars) || 0,
+        chargeId: String(pay.charge_id || pay.id)
+      });
+      activatedCount++;
+    }
+  } catch (e) {
+    console.warn("Backfill unlinked Stars payments error:", e);
+  }
+
+  // Mark pending verification notification read in SQLite & send linked confirmation notification
+  try {
+    db.prepare("UPDATE notifications SET read = 1 WHERE (userId = ? OR LOWER(userEmail) = ?) AND type = 'telegram_link_code'").run(linkedUserId, linkedEmail);
+  } catch (_) {}
+
+  await pushUserNotification({
+    userId: linkedUserId,
+    userEmail: linkedEmail,
+    title: "✅ Telegram akkauntingiz ulandi",
+    message: `Sizning CloudBot.uz hisobingiz Telegram ID ${chatId} bilan 2 bosqichli tasdiqlash orqali muvaffaqiyatli bog'landi.`,
+    type: 'telegram_linked'
+  });
+
+  const safeEmail = escapeTelegramHtml(linkedEmail);
+  const successLinkMsg = `
+🎉 <b>Ikki bosqichli tasdiqlash muvaffaqiyatli o'tdi!</b>
+
+Sizning Telegram profilingiz CloudBot.uz dagi <code>${safeEmail}</code> hisobiga xavfsiz ulandi.${activatedCount > 0 ? `\n\n⭐️ Oldingi <b>${activatedCount}</b> ta Stars to'lovingiz ham ushbu hisobga biriktirilib, obuna faollashtirildi!` : ''}
+
+Endi bot orqali amalga oshiradigan barcha Stars to'lovlaringiz to'g'ridan-to'g'ri saytdagi profilingizda faollashadi! 🚀
+`.trim();
+
+  const keyboard = {
+    inline_keyboard: [
+      [{ text: "⭐️ Stars orqali to'lash", callback_data: "menu_stars" }],
+      [{ text: "👤 Mening profilim", callback_data: "menu_profile" }]
+    ]
+  };
+  await sendTelegramMessage(botToken, chatId, successLinkMsg, 'HTML', businessConnectionId, keyboard);
+  return true;
 }
 
 async function handleTelegramSupportMessage(botToken: string, adminId: string, message: any, businessConnectionId?: string) {
@@ -3960,8 +4713,29 @@ async function handleTelegramSupportMessage(botToken: string, adminId: string, m
   if (message.chat.type === 'channel') return;
   if (message.sender_chat && message.sender_chat.type === 'channel') return;
 
-  // Telegram Business ulanishi tekshiruvi: Agar xabarni biznes hisob egasining o'zi (Admin Shohjahon) yozayotgan bo'lsa, bot javob qaytarmaydi
-  if (businessConnectionId && adminId && (String(fromId) === String(adminId) || String(chatId) === String(adminId))) {
+  const text = (message.text || '').trim();
+  const bizOwnerId = getBusinessConnectionOwnerId(businessConnectionId);
+  const isBizOwner = Boolean(
+    businessConnectionId && (
+      (adminId && String(fromId) === String(adminId)) ||
+      (bizOwnerId && String(fromId) === String(bizOwnerId))
+    )
+  );
+  const starsCmd = parseTelegramStarsCommand(text);
+
+  // Telegram Business ulanishi: egasi /stars yoki /pay [pro|pro90|vip|vip90|trial] yozsa — bot uning nomidan mijozga to'lov tugmasini yuboradi!
+  if (isBizOwner) {
+    if (starsCmd.isCommand && text) {
+      if (starsCmd.planKey) {
+        await sendTelegramBusinessInvoiceCard(botToken, chatId, starsCmd.planKey, businessConnectionId!, true);
+      } else {
+        await sendTelegramStarsMenu(botToken, chatId, businessConnectionId!, true);
+      }
+    }
+    return;
+  }
+
+  if (businessConnectionId && adminId && String(chatId) === String(adminId)) {
     return;
   }
 
@@ -3971,7 +4745,6 @@ async function handleTelegramSupportMessage(botToken: string, adminId: string, m
     return;
   }
 
-  const text = (message.text || '').trim();
   if (!text) return;
 
   // Foydalanuvchini ro'yxatga olish / yangilash
@@ -3987,26 +4760,45 @@ async function handleTelegramSupportMessage(botToken: string, adminId: string, m
     `).run(chatId, username, firstName);
   } catch (_) {}
 
+  // 0.5 /cancel — pending ulash jarayonini bekor qilish
+  if (text === '/cancel' || text === '/bekor') {
+    const existing = db.prepare("SELECT chat_id FROM telegram_link_verifications WHERE chat_id = ?").get(chatId) as any;
+    if (existing) {
+      db.prepare("DELETE FROM telegram_link_verifications WHERE chat_id = ?").run(chatId);
+      await sendTelegramMessage(botToken, chatId, "❌ Akkaunt ulash so'rovi bekor qilindi.", 'HTML', businessConnectionId);
+    } else {
+      await sendTelegramMessage(botToken, chatId, "Hozirda bekor qilinadigan faol so'rov yo'q.", 'HTML', businessConnectionId);
+    }
+    return;
+  }
+
+  // 0.6 Ikki bosqichli tasdiqlash kodi kiritilgan bo'lsa (6 xonali kod yoki /verify 123456)
+  if (text.startsWith('/verify ') || text.startsWith('/kod ') || /^\d{6}$/.test(text.replace(/\s+/g, ''))) {
+    const codeCandidate = text.startsWith('/') ? (text.split(/\s+/)[1] || '') : text;
+    if (/^\d{6}$/.test(codeCandidate.replace(/\s+/g, ''))) {
+      const handled = await finalizeTelegramLinkVerification(botToken, chatId, codeCandidate, businessConnectionId);
+      if (handled) return;
+    }
+  }
+
   // 1. /start buyrug'i
   if (text === '/start' || text.startsWith('/start ')) {
     const isStarsDeepLink = text.includes('stars') || text.includes('pay') || text.includes('sub');
     if (isStarsDeepLink) {
-      await sendTelegramStarsMenu(botToken, chatId);
+      await sendTelegramStarsMenu(botToken, chatId, businessConnectionId);
       return;
     }
-    await sendTelegramMainMenu(botToken, chatId, firstName);
+    await sendTelegramMainMenu(botToken, chatId, firstName, businessConnectionId);
     return;
   }
 
-  // 2. /stars, /pay, /buy, /obuna buyruqlari
-  if (
-    text === '/stars' || text.startsWith('/stars ') ||
-    text === '/pay' || text.startsWith('/pay ') ||
-    text === '/buy' || text.startsWith('/buy ') ||
-    text === '/obuna' || text.startsWith('/obuna ') ||
-    text === '/yulduz' || text.startsWith('/yulduz ')
-  ) {
-    await sendTelegramStarsMenu(botToken, chatId);
+  // 2. /stars, /pay, /buy, /obuna, /tolov [plan] buyruqlari
+  if (starsCmd.isCommand) {
+    if (businessConnectionId && starsCmd.planKey) {
+      await sendTelegramBusinessInvoiceCard(botToken, chatId, starsCmd.planKey, businessConnectionId, false);
+      return;
+    }
+    await sendTelegramStarsMenu(botToken, chatId, businessConnectionId);
     return;
   }
 
@@ -4017,7 +4809,7 @@ async function handleTelegramSupportMessage(botToken: string, adminId: string, m
     text === '/tarif' || text.startsWith('/tarif ') ||
     text === '/rejalar' || text.startsWith('/rejalar ')
   ) {
-    await sendTelegramTariffsInfo(botToken, chatId);
+    await sendTelegramTariffsInfo(botToken, chatId, businessConnectionId);
     return;
   }
 
@@ -4028,81 +4820,115 @@ async function handleTelegramSupportMessage(botToken: string, adminId: string, m
     text === '/me' || text.startsWith('/me ') ||
     text === '/account' || text.startsWith('/account ')
   ) {
-    await sendTelegramUserProfile(botToken, chatId, fromUser);
+    await sendTelegramUserProfile(botToken, chatId, fromUser, businessConnectionId);
     return;
   }
 
-  // 5. /link buyrug'i - saytdagi emailingizni bog'lash
+  // 5. /link buyrug'i — ikki bosqichli tasdiqlash kodi saytdagi bildirishnomalar paneliga yuboriladi!
   if (text === '/link' || text.startsWith('/link ') || text.startsWith('/boglash ') || text.startsWith('/ulan')) {
     const parts = text.split(/\s+/);
     const emailCandidate = (parts[1] || '').trim().toLowerCase();
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(emailCandidate);
 
-    if (!emailCandidate || !emailCandidate.includes('@') || !emailCandidate.includes('.')) {
+    if (!emailCandidate || !emailValid) {
       const msg = `
-🔗 <b>CloudBot.uz saytidagi profilingizni ulash</b>
+🔐 <b>CloudBot.uz saytidagi profilingizni ulash</b>
 
 Iltimos, emailingizni quyidagi formatda yuboring:
 <code>/link sizning_emailingiz@gmail.com</code>
 
 <i>Misol:</i>
-<code>/link shohjahon@gmail.com</code>
+<code>/link example@gmail.com</code>
 
-✅ Bu orqali Telegram botda Stars bilan to'lagan obunangiz to'g'ridan-to'g'ri saytdagi akkauntingizga biriktiriladi.
+🛡 Xavfsizlik uchun <b>2 bosqichli tasdiqlash</b> ishlaydi:
+Bot sizga 6 xonali kod so'raydi — ushbu kod saytdagi <b>Bildirishnomalar panelida (🔔)</b> chiqadi.
 `.trim();
-      await sendTelegramMessage(botToken, chatId, msg, 'HTML');
+      await sendTelegramMessage(botToken, chatId, msg, 'HTML', businessConnectionId);
       return;
     }
 
     try {
+      // Rate limit: 30s cooldown per chatId
+      const existingPending = db.prepare("SELECT created_at, expires_at FROM telegram_link_verifications WHERE chat_id = ?").get(chatId) as any;
+      if (existingPending && Date.now() - Number(existingPending.created_at) < 30_000) {
+        const waitSec = Math.ceil((30_000 - (Date.now() - Number(existingPending.created_at))) / 1000);
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          `⏳ Yangi kod so'rash uchun <b>${waitSec} soniya</b> kuting yoki avval yuborilgan 6 xonali kodni kiriting.`,
+          'HTML',
+          businessConnectionId
+        );
+        return;
+      }
+
+      // Check registered CloudBot.uz account
+      const account = await resolveCloudBotAccountByEmail(emailCandidate);
+      if (!account) {
+        await sendTelegramMessage(
+          botToken,
+          chatId,
+          `❌ <code>${escapeTelegramHtml(emailCandidate)}</code> email manzili bilan CloudBot.uz saytida ro'yxatdan o'tilgan akkaunt topilmadi.\n\nIltimos, avval <a href="https://cloudbot.uz/auth">cloudbot.uz</a> saytida ro'yxatdan o'ting, so'ngra qayta <code>/link</code> buyrug'ini yuboring.`,
+          'HTML',
+          businessConnectionId
+        );
+        return;
+      }
+
+      // Generate secure 6-digit OTP code
+      const otpCode = String(crypto.randomInt(100000, 1000000));
+      const codeHash = hashTelegramLinkCode(otpCode, chatId);
+      const nowMs = Date.now();
+      const expiresAt = nowMs + 5 * 60 * 1000; // 5 minutes
+
       db.prepare(`
-        INSERT INTO telegram_user_links (chat_id, email, user_id, created_at)
-        VALUES (?, ?, ?, datetime('now'))
+        INSERT INTO telegram_link_verifications (chat_id, email, user_id, code_hash, attempts, expires_at, created_at)
+        VALUES (?, ?, ?, ?, 0, ?, ?)
         ON CONFLICT(chat_id) DO UPDATE SET
           email = excluded.email,
           user_id = excluded.user_id,
-          created_at = datetime('now')
-      `).run(chatId, emailCandidate, emailCandidate);
+          code_hash = excluded.code_hash,
+          attempts = 0,
+          expires_at = excluded.expires_at,
+          created_at = excluded.created_at
+      `).run(chatId, account.email, account.uid, codeHash, expiresAt, nowMs);
 
-      // Agar ushbu chat_id dan avval to'lov qilingan bo'lsa, uni ham bog'lash
-      db.prepare("UPDATE telegram_stars_payments SET linked_email = ? WHERE chat_id = ? AND (linked_email IS NULL OR linked_email = '')").run(emailCandidate, chatId);
+      const tgLabel = username ? `@${username}` : `ID: ${chatId}`;
+      await pushUserNotification({
+        userId: account.uid,
+        userEmail: account.email,
+        title: "🔐 Telegram ulash kodi",
+        message: `Telegram akkauntingizni (${tgLabel}) CloudBot.uz ga ulash uchun tasdiqlash kodi: ${otpCode}\nUshbu kodni Telegram botga yuboring. Kod 5 daqiqa amal qiladi. Agar bu siz bo'lmasangiz, kodni hech kimga bermang.`,
+        type: 'telegram_link_code',
+        meta: {
+          code: otpCode,
+          chatId: String(chatId),
+          telegramUsername: username || '',
+          expiresAt: new Date(expiresAt).toISOString()
+        }
+      });
 
-      // Agar eng oxirgi to'lov bo'lsa, obunani zudlik bilan faollashtirish
-      const lastPayment = db.prepare("SELECT * FROM telegram_stars_payments WHERE chat_id = ? AND status = 'completed' ORDER BY created_at DESC LIMIT 1").get(chatId) as any;
-      if (lastPayment) {
-        const plan = lastPayment.plan || 'pro';
-        const days = lastPayment.duration_days || 30;
-        const now = new Date();
-        const dueDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
-        const dueDateISO = dueDate.toISOString();
-        const dueDateFormatted = formatDateTimeStars(dueDate);
-        const assignedDateFormatted = formatDateTimeStars(now);
+      const promptMsg = `
+🔐 <b>Ikki bosqichli tasdiqlash kodi yuborildi!</b>
 
-        db.prepare(`
-          INSERT OR REPLACE INTO subscriptions (
-            user_id, plan, assignedDateFormatted, dueDateFormatted, assignedAt, dueDateISO, updatedAt
-          ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        `).run(emailCandidate, plan, assignedDateFormatted, dueDateFormatted, now.toISOString(), dueDateISO, now.toISOString());
-      }
+<code>${escapeTelegramHtml(account.email)}</code> hisobingizning CloudBot.uz saytidagi <b>Bildirishnomalar paneliga (🔔)</b> <b>6 xonali tasdiqlash kodi</b> chiqarildi.
 
-      const successLinkMsg = `
-🎉 <b>Akkaunt muvaffaqiyatli ulandi!</b>
+1️⃣ Saytga kiring va yuqori o'ng burchakdagi <b>qo'ng'iroqcha (🔔)</b> tugmasini bosing.
+2️⃣ U yerda ko'ringan <b>6 xonali kodni</b> shu chatga yuboring.
 
-Sizning Telegram profilingiz CloudBot.uz dagi <code>${emailCandidate}</code> hisobiga bog'landi.
-
-Endi bot orqali amalga oshiradigan barcha Stars to'lovlaringiz to'g'ridan-to'g'ri saytdagi profilingizda faollashadi! 🚀
+<i>⏳ Kod 5 daqiqa amal qiladi. Bekor qilish uchun /cancel yozing.</i>
 `.trim();
 
       const keyboard = {
         inline_keyboard: [
-          [{ text: "⭐️ Stars orqali to'lash", callback_data: "menu_stars" }],
-          [{ text: "👤 Mening profilim", callback_data: "menu_profile" }]
+          [{ text: "❌ Bekor qilish", callback_data: "cancel_link" }]
         ]
       };
-      await sendTelegramMessage(botToken, chatId, successLinkMsg, 'HTML', undefined, keyboard);
+      await sendTelegramMessage(botToken, chatId, promptMsg, 'HTML', businessConnectionId, keyboard);
       return;
     } catch (err) {
-      console.error("Link email error:", err);
-      await sendTelegramMessage(botToken, chatId, "Ulash jarayonida xatolik yuz berdi. Iltimos qayta urinib ko'ring.");
+      console.error("Link email 2FA error:", err);
+      await sendTelegramMessage(botToken, chatId, "Tasdiqlash kodini yuborishda xatolik yuz berdi. Iltimos, qayta urinib ko'ring.", 'HTML', businessConnectionId);
       return;
     }
   }
@@ -4115,7 +4941,8 @@ Endi bot orqali amalga oshiradigan barcha Stars to'lovlaringiz to'g'ridan-to'g'r
 ⭐️ /stars — Telegram Stars orqali PRO va VIP obunani sotib olish
 📋 /tariffs — Platforma tariflari va xizmatlar taqqoslashi
 👤 /profile — Shaxsiy hisobingiz va faol tarifingizni ko'rish
-🔗 /link email — Saytdagi akkauntingizni botga ulash
+🔐 /link email — Saytdagi akkauntingizni 2 bosqichli kod bilan ulash
+❌ /cancel — Kutilayotgan ulash jarayonini bekor qilish
 ℹ️ /help — Ushbu yordam xabari
 
 Savollaringiz bormi? Shunchaki savolingizni yozing, Botly AI sizga darhol yordam beradi!
@@ -4127,7 +4954,7 @@ Texnik yordam: @I_Shohjahon
         [{ text: "📋 Tariflar narxi", callback_data: "menu_tariffs" }]
       ]
     };
-    await sendTelegramMessage(botToken, chatId, helpMsg, 'HTML', undefined, keyboard);
+    await sendTelegramMessage(botToken, chatId, helpMsg, 'HTML', businessConnectionId, keyboard);
     return;
   }
 
@@ -4306,7 +5133,41 @@ Texnik yordam: @I_Shohjahon
     db.prepare("INSERT INTO telegram_support_logs (chat_id, username, role, text) VALUES (?, ?, 'assistant', ?)").run(chatId, username, replyText);
   } catch (_) {}
 
-  await sendTelegramMessage(botToken, chatId, formattedHtml, 'HTML', businessConnectionId);
+  // Attach a real 1-tap Stars payment button on the owner's behalf if the customer asks to pay in Business DM
+  let aiReplyMarkup: any = undefined;
+  if (businessConnectionId) {
+    const intent = detectBusinessPaymentIntent(text);
+    if (intent.wantsPayment) {
+      if (intent.planKey && TELEGRAM_STARS_PLANS[intent.planKey]) {
+        const cfg = TELEGRAM_STARS_PLANS[intent.planKey];
+        const inv = await createTelegramInvoiceLink(botToken, {
+          title: cfg.name,
+          description: cfg.desc,
+          payload: buildStarsInvoicePayload(intent.planKey, chatId),
+          stars: cfg.stars,
+          businessConnectionId
+        });
+        if (inv.ok && inv.link) {
+          aiReplyMarkup = {
+            inline_keyboard: [
+              [{ text: `⭐️ To'lash — ${cfg.name} (${cfg.stars} Stars)`, url: inv.link }],
+              [{ text: "📦 Barcha Stars paketlari", callback_data: "menu_stars" }]
+            ]
+          };
+        } else {
+          aiReplyMarkup = {
+            inline_keyboard: [[{ text: "⭐️ Stars orqali to'lash", callback_data: "menu_stars" }]]
+          };
+        }
+      } else {
+        aiReplyMarkup = {
+          inline_keyboard: [[{ text: "⭐️ Stars orqali to'lash", callback_data: "menu_stars" }]]
+        };
+      }
+    }
+  }
+
+  await sendTelegramMessage(botToken, chatId, formattedHtml, 'HTML', businessConnectionId, aiReplyMarkup);
   await sendTelegramVoice(botToken, chatId, replyText, businessConnectionId);
 }
 
@@ -4405,7 +5266,7 @@ async function startTelegramSupportBotWorker() {
 
           // 1. Telegram Stars Pre-Checkout so'rovi (To'lovni zudlik bilan tasdiqlash)
           if (update.pre_checkout_query) {
-            handleTelegramPreCheckout(config.botToken, update.pre_checkout_query).catch(e => {
+            handleTelegramPreCheckout(config.botToken, config.adminId, update.pre_checkout_query).catch(e => {
               console.warn("[Telegram pre_checkout_query error]:", e);
             });
           }
@@ -4432,6 +5293,7 @@ async function startTelegramSupportBotWorker() {
           // 5. Telegram Biznes ulanishi holati
           else if (update.business_connection) {
             const conn = update.business_connection;
+            upsertBusinessConnection(conn);
             console.log(`[Telegram Business Connection Update]: ID=${conn.id}, User=${conn.user_id}, CanReply=${conn.can_reply}, IsEnabled=${conn.is_enabled}`);
           }
         }
@@ -5044,8 +5906,8 @@ async function startServer() {
 
       const normalizedPlanId = String(planId || '').toLowerCase().trim();
       const canonicalPlans: Record<string, { name: string; priceUsd: number; duration: string; stars: string }> = {
-        pro: { name: 'Pro', priceUsd: 20, duration: '31 kun', stars: '150 ⭐️ Stars' },
-        vip: { name: 'VIP', priceUsd: 35, duration: '31 kun', stars: '350 ⭐️ Stars' }
+        pro: { name: 'Pro', priceUsd: 20, duration: '31 kun', stars: '1 550 ⭐️ Stars' },
+        vip: { name: 'VIP', priceUsd: 35, duration: '31 kun', stars: '2 700 ⭐️ Stars' }
       };
 
       const rateInfo = await getUsdToUzsRate();
@@ -6285,11 +7147,27 @@ async function startServer() {
   // Foydalanuvchining Telegram Stars to'lovlari va bog'lanish holati
   app.get("/api/telegram-stars/user-info", requireAuth, async (req: AuthRequest, res) => {
     try {
-      const email = req.user?.email || '';
-      if (!email) return res.json({ linked: false, payments: [] });
+      const uid = String(req.user?.uid || '').trim();
+      const emailLower = String(req.user?.email || '').trim().toLowerCase();
+      if (!uid && !emailLower) return res.json({ linked: false, payments: [] });
 
-      const linkRow = db.prepare("SELECT * FROM telegram_user_links WHERE email = ?").get(email) as any;
-      const payments = db.prepare("SELECT * FROM telegram_stars_payments WHERE linked_email = ? ORDER BY id DESC LIMIT 20").all(email);
+      const linkRow = db.prepare(`
+        SELECT chat_id, email, user_id, created_at
+        FROM telegram_user_links
+        WHERE (? != '' AND user_id = ?) OR (? != '' AND LOWER(email) = ?)
+        ORDER BY created_at DESC
+        LIMIT 1
+      `).get(uid, uid, emailLower, emailLower) as any;
+
+      const payments = emailLower
+        ? db.prepare(`
+            SELECT id, plan, duration_days, stars, currency, charge_id, status, linked_email, created_at
+            FROM telegram_stars_payments
+            WHERE LOWER(linked_email) = ?
+            ORDER BY id DESC
+            LIMIT 20
+          `).all(emailLower)
+        : [];
 
       res.json({
         linked: !!linkRow,
@@ -6297,7 +7175,205 @@ async function startServer() {
         payments: payments || []
       });
     } catch (err: any) {
-      res.status(500).json({ error: err?.message });
+      res.status(500).json({ error: "Ma'lumotlarni olishda xatolik" });
+    }
+  });
+
+  // SQLite-backed Notification API (ensures 2FA link codes & Stars alerts work even if Firestore quota is unavailable)
+  const checkReqIsAdmin = async (req: AuthRequest): Promise<boolean> => {
+    const emailLower = String(req.user?.email || '').trim().toLowerCase();
+    if (emailLower === 'ismoilovshohjahon750@gmail.com') return true;
+    const uid = String(req.user?.uid || '').trim();
+    if (!uid) return false;
+    try {
+      const roleRow = db.prepare("SELECT role FROM user_roles WHERE user_id = ? LIMIT 1").get(uid) as any;
+      if (roleRow?.role === 'admin') return true;
+    } catch (_) {}
+    if (adminDb && !isFirestoreQuotaExhausted()) {
+      try {
+        const roleDoc = await adminDb.collection('user_roles').doc(uid).get();
+        if (roleDoc.exists && roleDoc.data()?.role === 'admin') return true;
+      } catch (_) {}
+    }
+    return false;
+  };
+
+  app.get("/api/notifications", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = String(req.user?.uid || '').trim();
+      const emailLower = String(req.user?.email || '').trim().toLowerCase();
+      if (!uid && !emailLower) return res.json({ notifications: [] });
+
+      const userIsAdmin = await checkReqIsAdmin(req);
+      const rows = userIsAdmin
+        ? db.prepare(`
+            SELECT id, userId, userEmail, title, message, type, createdAt, read, meta
+            FROM notifications
+            WHERE userId = ?
+               OR LOWER(userId) = ?
+               OR LOWER(userEmail) = ?
+               OR userId = 'admin'
+            ORDER BY createdAt DESC, id DESC
+            LIMIT 100
+          `).all(uid, emailLower, emailLower) as any[]
+        : db.prepare(`
+            SELECT id, userId, userEmail, title, message, type, createdAt, read, meta
+            FROM notifications
+            WHERE userId = ?
+               OR LOWER(userId) = ?
+               OR LOWER(userEmail) = ?
+            ORDER BY createdAt DESC, id DESC
+            LIMIT 100
+          `).all(uid, emailLower, emailLower) as any[];
+
+      const notifications = rows.map((row) => {
+        let parsedMeta: Record<string, any> | undefined;
+        if (row.meta && typeof row.meta === 'string') {
+          try {
+            const obj = JSON.parse(row.meta);
+            if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+              parsedMeta = obj;
+            }
+          } catch (_) {}
+        }
+        return {
+          id: `sqlite_${row.id}`,
+          userId: String(row.userId || ''),
+          userEmail: row.userEmail ? String(row.userEmail) : undefined,
+          title: String(row.title || ''),
+          message: String(row.message || ''),
+          type: row.type ? String(row.type) : undefined,
+          createdAt: String(row.createdAt || ''),
+          read: !!row.read,
+          meta: parsedMeta,
+          source: 'sqlite' as const,
+        };
+      });
+
+      res.json({ notifications });
+    } catch (err: any) {
+      console.error("GET /api/notifications error:", err);
+      res.status(500).json({ error: "Bildirishnomalarni yuklashda xatolik" });
+    }
+  });
+
+  app.post("/api/notifications/mark-all-read", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = String(req.user?.uid || '').trim();
+      const emailLower = String(req.user?.email || '').trim().toLowerCase();
+      if (!uid && !emailLower) return res.json({ success: true });
+
+      const userIsAdmin = await checkReqIsAdmin(req);
+      if (userIsAdmin) {
+        db.prepare(`
+          UPDATE notifications
+          SET read = 1
+          WHERE read = 0 AND (userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ? OR userId = 'admin')
+        `).run(uid, emailLower, emailLower);
+      } else {
+        db.prepare(`
+          UPDATE notifications
+          SET read = 1
+          WHERE read = 0 AND (userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ?)
+        `).run(uid, emailLower, emailLower);
+      }
+
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error("POST /api/notifications/mark-all-read error:", err);
+      res.status(500).json({ error: "Yangilashda xatolik" });
+    }
+  });
+
+  app.post("/api/notifications/:id/read", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const rawId = String(req.params.id || '').replace(/^sqlite_/, '');
+      const numericId = Number(rawId);
+      if (!Number.isInteger(numericId) || numericId <= 0) {
+        return res.status(400).json({ error: "Noto'g'ri bildirishnoma ID" });
+      }
+
+      const uid = String(req.user?.uid || '').trim();
+      const emailLower = String(req.user?.email || '').trim().toLowerCase();
+      const userIsAdmin = await checkReqIsAdmin(req);
+
+      const info = userIsAdmin
+        ? db.prepare(`
+            UPDATE notifications
+            SET read = 1
+            WHERE id = ? AND (userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ? OR userId = 'admin')
+          `).run(numericId, uid, emailLower, emailLower)
+        : db.prepare(`
+            UPDATE notifications
+            SET read = 1
+            WHERE id = ? AND (userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ?)
+          `).run(numericId, uid, emailLower, emailLower);
+
+      if (info.changes === 0) {
+        return res.status(404).json({ error: "Bildirishnoma topilmadi" });
+      }
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error("POST /api/notifications/:id/read error:", err);
+      res.status(500).json({ error: "Yangilashda xatolik" });
+    }
+  });
+
+  app.delete("/api/notifications/:id", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const rawId = String(req.params.id || '').replace(/^sqlite_/, '');
+      const numericId = Number(rawId);
+      if (!Number.isInteger(numericId) || numericId <= 0) {
+        return res.status(400).json({ error: "Noto'g'ri bildirishnoma ID" });
+      }
+
+      const uid = String(req.user?.uid || '').trim();
+      const emailLower = String(req.user?.email || '').trim().toLowerCase();
+      const userIsAdmin = await checkReqIsAdmin(req);
+
+      const info = userIsAdmin
+        ? db.prepare(`
+            DELETE FROM notifications
+            WHERE id = ? AND (userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ? OR userId = 'admin')
+          `).run(numericId, uid, emailLower, emailLower)
+        : db.prepare(`
+            DELETE FROM notifications
+            WHERE id = ? AND (userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ?)
+          `).run(numericId, uid, emailLower, emailLower);
+
+      if (info.changes === 0) {
+        return res.status(404).json({ error: "Bildirishnoma topilmadi" });
+      }
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error("DELETE /api/notifications/:id error:", err);
+      res.status(500).json({ error: "O'chirishda xatolik" });
+    }
+  });
+
+  app.delete("/api/notifications", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const uid = String(req.user?.uid || '').trim();
+      const emailLower = String(req.user?.email || '').trim().toLowerCase();
+      if (!uid && !emailLower) return res.json({ success: true });
+
+      const userIsAdmin = await checkReqIsAdmin(req);
+      if (userIsAdmin) {
+        db.prepare(`
+          DELETE FROM notifications
+          WHERE userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ? OR userId = 'admin'
+        `).run(uid, emailLower, emailLower);
+      } else {
+        db.prepare(`
+          DELETE FROM notifications
+          WHERE userId = ? OR LOWER(userId) = ? OR LOWER(userEmail) = ?
+        `).run(uid, emailLower, emailLower);
+      }
+
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error("DELETE /api/notifications error:", err);
+      res.status(500).json({ error: "O'chirishda xatolik" });
     }
   });
 

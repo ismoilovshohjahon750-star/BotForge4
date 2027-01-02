@@ -19,14 +19,14 @@ export const PAID_PLAN_META: Record<PaidPlanId, SubscriptionPlanMeta> = {
     name: 'Pro',
     priceUsd: 20,
     durationLabel: '31 kun',
-    starsPrice: '150 ⭐️ Stars',
+    starsPrice: '1 550 ⭐️ Stars',
   },
   vip: {
     id: 'vip',
     name: 'VIP',
     priceUsd: 35,
     durationLabel: '31 kun',
-    starsPrice: '350 ⭐️ Stars',
+    starsPrice: '2 700 ⭐️ Stars',
   },
 };
 
